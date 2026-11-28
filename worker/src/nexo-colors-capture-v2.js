@@ -75,7 +75,7 @@ export async function captureAdmin(req,env,path,latest){
 }
 export async function captureResult(env,evt,{groups,sent,send,reply}){
  // Only post-settlement records; no new signals, no links, no new recipients.
- if(!['blitz-double','brabet-double'].includes(evt.gameId)||!['win_black','win_red','win_white','red'].includes(evt.type)||!valid(evt)||!Number.isSafeInteger(evt.at)||fresh()-evt.at>MAX_AGE||fresh()<evt.at-5)return;
+ if(evt.gameId!=='blitz-double'||!['win_black','win_red','win_white','red'].includes(evt.type)||!valid(evt)||!Number.isSafeInteger(evt.at)||fresh()-evt.at>MAX_AGE||fresh()<evt.at-5)return;
  const cfg={...defaults,...await get(env,CONFIG,{})};if(!cfg.enabled||!cfg.previewAt||evt.at<(cfg.enabledSince||0)||(evt.type==='red'&&!cfg.includeRed))return;
  const eligible=[];
  for(const g of (await groups()).filter(g=>g.selected&&g.admin&&/^-\d{1,20}$/.test(String(g.id))).slice(0,5)){
@@ -104,7 +104,7 @@ export async function captureResult(env,evt,{groups,sent,send,reply}){
 
 // Enqueue only an already-settled, stored result. No browser or Telegram call here.
 export async function queueCapture(env,evt){
- if(!['blitz-double','brabet-double'].includes(evt?.gameId)||!['win_black','win_red','win_white','red'].includes(evt.type)||!valid(evt)||!Number.isSafeInteger(evt.at)||fresh()-evt.at>MAX_AGE||fresh()<evt.at-5||typeof evt.id!=='string'||!evt.id||!/^[a-zA-Z0-9_-]{1,90}$/.test(String(evt.roundId)))return false;
+ if(evt?.gameId!=='blitz-double'||!['win_black','win_red','win_white','red'].includes(evt.type)||!valid(evt)||!Number.isSafeInteger(evt.at)||fresh()-evt.at>MAX_AGE||fresh()<evt.at-5||typeof evt.id!=='string'||!evt.id||!/^[a-zA-Z0-9_-]{1,90}$/.test(String(evt.roundId)))return false;
  const cfg={...defaults,...await get(env,CONFIG,{})};
  if(!cfg.enabled||!cfg.previewAt||evt.at<(cfg.enabledSince||0)||(evt.type==='red'&&!cfg.includeRed))return false;
  const key=QUEUE+String(evt.seq).padStart(16,'0')+'-'+evt.roundId+'.json';

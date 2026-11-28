@@ -1,3 +1,4 @@
+import {scheduledColorsCapture as scheduledBrabetCapture78} from './brabet-cores-v64.js'; // NEXO_BRABET_CAPTURE_V78
 import {brabetLiveControl} from './brabet-cores-v64.js'; // NEXO_BRABET_LIVE_V74
 import {brabetBrancoSync} from './brabet-branco.js';
 import {enabled as cloudMainEnabled,planCloudRows} from './nexo-cloud-main-history.js';
@@ -403,6 +404,7 @@ export default {
  },
  async scheduled(event,env,ctx){
    ctx.waitUntil(scheduledColorsCapture(env).catch(()=>console.warn('Captura Cores: falha isolada no cron')));
+   ctx.waitUntil(scheduledBrabetCapture78(env).catch(()=>console.warn('Captura BRABET: falha isolada no cron')));
    ctx.waitUntil(cloudHeartbeat(env).catch(err=>console.warn('Cloud V5 kick:',String(err?.message||err).slice(0,90))));
    if(env.NEXO_COORDINATOR){const id=env.NEXO_COORDINATOR.idFromName(env.NEXO_ACTIVE_GAME==='blitz-double'?'nexo-blitz-double-v11':'nexo-brabet-double-v11');ctx.waitUntil(env.NEXO_COORDINATOR.get(id).fetch('https://nexo.internal/v11/cron',{method:'POST'}));}
    else ctx.waitUntil(Promise.allSettled(V17_WHITE_PAUSED?[scheduledAdmin(env)]:[scheduledAdmin(env),scheduledWhite(env)]));

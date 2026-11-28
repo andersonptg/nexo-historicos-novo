@@ -17,7 +17,7 @@ import {crashAdmin} from './crash-v2.js';
 import {cloudAdmin} from './nexo-cloud-v5.js';
 import {crashV3Admin} from './crash-v3.js';
 import {fortuneAdmin} from './nexo-fortune-v71-server.js';
-import {captureAdmin,queueCapture,drainCaptureQueue,confirmedEntryText} from './nexo-colors-capture-v2.js';
+import {captureAdmin,queueCapture,drainCaptureQueue,confirmedEntryText} from './nexo-brabet-colors-capture-v78.js';
 const ROOT='nexo-brabet-cores/v64/';
 const K={settings:ROOT+'admin/settings.json',strategies:ROOT+'admin/strategies.json',groups:ROOT+'telegram/groups.json',media:ROOT+'media/catalog.json',bot:ROOT+'telegram/bot-encrypted.json',owner:ROOT+'telegram/owner.json',pair:ROOT+'telegram/pair.json'};
 const activeGame=env=>'brabet-double';
@@ -748,7 +748,7 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
  if(type==='attention'&&settings.botEnabled)await beginAttention(env,evt);
  await dispatch(env,settings,evt);
  // NEXO_COLORS_CAPTURE_V2: apenas fila de registros encerrados; nenhuma captura nesta execução.
- if(settings.botEnabled&&evt.gameId==='blitz-double'&&['win_black','win_red','win_white','red'].includes(evt.type)){try{await queueCapture(env,{...evt,entryRoundId});}catch(e){console.warn('Fila Cores: falha isolada');}}
+ if(settings.botEnabled&&evt.gameId==='brabet-double'&&['win_black','win_red','win_white','red'].includes(evt.type)){try{await queueCapture(env,{...evt,entryRoundId});}catch(e){console.warn('Fila Cores: falha isolada');}}
  console.log('NEXO V26.4 EVENTO',JSON.stringify({type,seq:r.seq,totalMs:Date.now()-v26FireStart,preDespachoMs:v26EventSavedAt-v26FireStart,despachoMs:Date.now()-v26EventSavedAt}));
 }
 async function simulate(s,rows){const state={recent:[],active:null};const score=scoreDefault(dayBR());const events=[];
@@ -1161,19 +1161,9 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
   if(path==='/api/adm/media/dedup'&&req.method==='POST'){
   const old=await getDoc(env,K.media,[]),result=cleanMedia(old,usedAssets(await strategies(),await getDoc(env,K.strategies,[]),await globalDoc(env)));
   if(result.removed.length){await putDoc(env,ROOT+'media/backup-'+crypto.randomUUID()+'.json',old);await putDoc(env,K.media,result.items)}return json({ok:true,removed:result.removed.length});}
-  // NEXO_V73_CAPTURE_PREFS: only preferences, no capture queue or automatic sending.
-  if(path==='/api/adm/capture-preferences'){
-   const key=ROOT+'capture/preferences-v73.json';
-   const defaults={enabled:false,includeRed:false,replyToEntry:false};
-   const clean=x=>({enabled:x?.enabled===true,includeRed:x?.includeRed===true,replyToEntry:x?.replyToEntry===true});
-   if(req.method==='GET')return json({ok:true,config:clean(await getDoc(env,key,defaults)),operational:false});
-   if(req.method==='PUT'){
-    const b=await req.json().catch(()=>null);
-    if(!b||!Object.keys(defaults).every(k=>typeof b[k]==='boolean'))return err('Preferencias invalidas',400);
-    const config=clean(b);await putDoc(env,key,config);return json({ok:true,config,operational:false});
-   }
-  }
- if(path==='/api/adm/history-preview'&&req.method==='GET')return historyPreview(env);
+  // NEXO_BRABET_CAPTURE_V78: isolated queue/config, explicit fresh preview.
+  if(path==='/api/adm/capture-preferences')return captureAdmin(req,env,'/api/adm/colors-capture',()=>recentR2(env,'brabet-double'));
+ if(path==='/api/adm/history-preview'&&req.method==='GET')return captureAdmin(new Request(req.url,{method:'POST'}),env,'/api/adm/colors-capture/preview',()=>recentR2(env,'brabet-double'));
  if(path==='/api/adm/bootstrap'&&req.method==='GET'){
    const [st,ss,gs,media]=await Promise.all([settings(),strategies(),groups(),getDoc(env,K.media,[])]);
    const active=ss.filter(x=>!x.archived);
@@ -1614,7 +1604,7 @@ export async function scheduledAdmin(env){
 
 export async function scheduledColorsCapture(env){
  const st=await getDoc(env,K.settings,settingsDefault);if(!st.botEnabled||!await hasBot(env))return;
- await drainCaptureQueue(env,{groups:()=>getDoc(env,K.groups,[]),sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:form=>tg(env,'sendPhoto',form)});
+ await drainCaptureQueue(env,{groups:async()=>{const settings=await getDoc(env,K.settings,settingsDefault);if(!settings.botEnabled)return [];const owner=await getDoc(env,K.owner,null);const groups=settings.brabetGroups===true?await getDoc(env,K.groups,[]):[];return [...(owner?.id?[{id:String(owner.id),selected:true,admin:true}]:[]),...groups];},sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:form=>tg(env,'sendPhoto',form)});
 }
 
 // NEXO_BRABET_LIVE_V74: independent Cloud snapshot, never BLITZ or old replay.
