@@ -322,7 +322,7 @@ export class NexoCloudCollector {
   const conf=await this.config();if(!conf.running)return;
   try{
    const states=await this.ctx.storage.get('statuses')||{};
-   const due=selectDueGames(GAMES.filter(g=>g.id==='blitz-double'),states,Date.now(),1); // NEXO_BLITZ_TESTES_V3
+   const due=selectDueGames(GAMES.filter(g=>g.id==='blitz-double'||g.id==='brabet-double'),states,Date.now(),2); // NEXO_BRABET_COLETA_V3
     // Consultas paralelas limitadas; nenhuma chamada ao Telegram.
     await Promise.all(due.map(({g})=>this.runOne(g,states,true)));
     await this.ctx.storage.put('statuses',states);

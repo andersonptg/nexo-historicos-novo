@@ -45,7 +45,21 @@ test('V6.7: novas chamadas nao enviam Telegram e rotas ADM sao links',()=>{
  assert.doesNotMatch(js,/method:\s*['"]POST['"]/);
 });
 test('V6.9: coletor prioriza Crash e mantem jogos elegiveis',()=>{
- assert.match(cloud,/GAMES\.filter\(g=>g\.eligible\)/);assert.match(cloud,/selectDueGames\(GAMES\.filter\(g=>g\.id==='blitz-double'\),states/);
+ assert.match(cloud,/GAMES\.filter\(g=>g\.eligible\)/);assert.match(cloud,/selectDueGames\(GAMES\.filter\(g=>g\.id==='blitz-double'\|\|g\.id==='brabet-double'\),states,Date\.now\(\),2\)/);
  assert.match(cloud,/blitz-double/);
  assert.match(cloud,/batch:5/);
+});
+
+test('V3: o alarme coleta Blitz e Brabet, respeitando intervalo e pausas',async()=>{
+ const {NexoCloudCollector}=await import('../worker/src/nexo-cloud-v5.js');
+ const data=new Map([['config',{running:true,tickSeconds:5}]]);
+ const storage={get:async k=>data.get(k),put:async(k,v)=>data.set(k,v),setAlarm:async()=>{}};
+ const engine=new NexoCloudCollector({storage},{});
+ const called=[];engine.publish=async()=>{};
+ engine.runOne=async(g,states,mirror)=>{called.push([g.id,mirror]);states[g.id]={last_attempt:Date.now(),added:1};return {ok:true};};
+ await engine.alarm();
+ assert.deepEqual(called.map(x=>x[0]).sort(),['blitz-double','brabet-double']);
+ assert.ok(called.every(x=>x[1]===true));
+ called.length=0;await engine.alarm();assert.equal(called.length,0);
+ data.set('config',{running:false});data.delete('statuses');await engine.alarm();assert.equal(called.length,0);
 });
