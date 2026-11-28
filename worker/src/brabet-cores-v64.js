@@ -3,7 +3,7 @@ import {openToken as blitzWhiteToken} from './branco-vip.js';
 import {openToken as brabetWhiteToken} from './brabet-branco.js';
 import {colorsTokenForIsolation} from './adm.js';
 import {historyPreview} from './brabet-cores-preview-v64.js';
-function allowed(p,m){const fixed={'/api/adm/bootstrap':['GET'],'/api/adm/global-signals':['GET','PUT'],'/api/adm/strategies':['POST'],'/api/adm/bot/save':['POST'],'/api/adm/bot/pair':['POST'],'/api/adm/webhook/register':['POST'],'/api/adm/groups/selection':['PUT'],'/api/adm/media':['GET'],'/api/adm/media/dedup':['POST'],'/api/adm/history-preview':['GET']};return fixed[p]?.includes(m)||(/^\/api\/adm\/strategies\/[a-f0-9]{32}$/.test(p)&&m==='DELETE')||(/^\/api\/adm\/strategies\/[a-f0-9]{32}\/simulate$/.test(p)&&m==='POST')||(/^\/api\/adm\/media\/[a-f0-9]{32}$/.test(p)&&m==='GET');}
+function allowed(p,m){const fixed={'/api/adm/bootstrap':['GET'],'/api/adm/global-signals':['GET','PUT'],'/api/adm/strategies':['POST'],'/api/adm/bot/save':['POST'],'/api/adm/bot/pair':['POST'],'/api/adm/webhook/register':['POST'],'/api/adm/groups/selection':['PUT'],'/api/adm/media':['GET'],'/api/adm/media/dedup':['POST'],'/api/adm/history-preview':['GET']};return fixed[p]?.includes(m)||(/^\/api\/adm\/strategies\/[a-f0-9]{32}$/.test(p)&&['DELETE','PUT'].includes(m))||(/^\/api\/adm\/strategies\/[a-f0-9]{32}\/simulate$/.test(p)&&m==='POST')||(/^\/api\/adm\/media\/[a-f0-9]{32}$/.test(p)&&m==='GET');}
 async function alreadyUsed(env,token){const ids=await Promise.all([blitzWhiteToken(env),brabetWhiteToken(env),colorsTokenForIsolation(env)]);return ids.some(x=>x&&String(x).split(':')[0]===String(token).split(':')[0]);}
 import {brabetBrancoAdmin} from './brabet-branco.js';
 import {localRetired,effectiveLocalControl,localControlSafety} from './nexo-local-retired.js';
@@ -1286,7 +1286,7 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
     return await v26ScheduleStrategyPurge(env,[id]);
    }
    if(req.method==='PUT'&&!match[2]){
-    const b=await req.json();const was=all[idx].enabled;const previous=all[idx],s=validateStrategy(b,previous);
+    const b=await req.json();const was=all[idx].enabled;const previous=all[idx],s=validateStrategy({...b,gameId:activeGame(env),enabled:false},previous);
     const changed=JSON.stringify(s.pattern)!==JSON.stringify(previous.pattern)||s.jokerWhite!==previous.jokerWhite;
     const reset=changed||(s.enabled&&!was);
     if(reset||!s.enabled){
