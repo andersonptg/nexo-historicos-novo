@@ -4,7 +4,7 @@ import {openToken as blitzWhiteToken} from './branco-vip.js';
 import {openToken as brabetWhiteToken} from './brabet-branco.js';
 import {colorsTokenForIsolation} from './adm.js';
 import {historyPreview} from './brabet-cores-preview-v64.js';
-function allowed(p,m){const fixed={'/api/adm/bootstrap':['GET'],'/api/adm/global-signals':['GET','PUT'],'/api/adm/strategies':['POST'],'/api/adm/bot/save':['POST'],'/api/adm/bot/pair':['POST'],'/api/adm/webhook/register':['POST'],'/api/adm/groups/selection':['PUT'],'/api/adm/media':['GET'],'/api/adm/media/dedup':['POST'],'/api/adm/history-preview':['GET']};return fixed[p]?.includes(m)||(/^\/api\/adm\/strategies\/[a-f0-9]{32}$/.test(p)&&['DELETE','PUT'].includes(m))||(/^\/api\/adm\/strategies\/[a-f0-9]{32}\/simulate$/.test(p)&&m==='POST')||(/^\/api\/adm\/media\/[a-f0-9]{32}$/.test(p)&&m==='GET');}
+function allowed(p,m){const fixed={"/api/adm/bootstrap":["GET"],"/api/adm/global-signals":["GET","PUT"],"/api/adm/settings":["PUT"],"/api/adm/strategies":["POST"],"/api/adm/strategies/import-batch":["POST"],"/api/adm/strategies/gale-all":["POST"],"/api/adm/strategies/toggle-batch":["POST"],"/api/adm/strategies/purge-batch":["POST"],"/api/adm/bot/save":["POST"],"/api/adm/bot/pair":["POST"],"/api/adm/webhook/register":["POST"],"/api/adm/telegram/owner-id":["PUT"],"/api/adm/telegram/owner/unlink":["POST"],"/api/adm/telegram/bot/remove":["POST"],"/api/adm/telegram/status":["GET"],"/api/adm/telegram/deactivate":["POST"],"/api/adm/telegram/test":["POST"],"/api/adm/telegram/scoreboard":["POST"],"/api/adm/groups":["GET"],"/api/adm/groups/selection":["PUT"],"/api/adm/groups/refresh":["POST"],"/api/adm/scores":["GET"],"/api/adm/scores/reset":["POST"],"/api/adm/media":["GET","POST"],"/api/adm/media/dedup":["POST"],"/api/adm/history-preview":["GET"],"/api/adm/events":["GET"],"/api/adm/v11/status":["GET"],"/api/adm/v11/discard-delivery":["POST"],"/api/adm/v11/reset-cycles":["POST"]};return fixed[p]?.includes(m)||(/^\/api\/adm\/strategies\/[a-f0-9]{32}$/.test(p)&&['PUT','DELETE'].includes(m))||(/^\/api\/adm\/strategies\/[a-f0-9]{32}\/(simulate|purge)$/.test(p)&&m==='POST')||(/^\/api\/adm\/media\/[a-f0-9]{32}$/.test(p)&&m==='GET');} // NEXO_BRABET_PARIDADE_V72
 async function alreadyUsed(env,token){const ids=await Promise.all([blitzWhiteToken(env),brabetWhiteToken(env),colorsTokenForIsolation(env)]);return ids.some(x=>x&&String(x).split(':')[0]===String(token).split(':')[0]);}
 import {brabetBrancoAdmin} from './brabet-branco.js';
 import {localRetired,effectiveLocalControl,localControlSafety} from './nexo-local-retired.js';
@@ -125,7 +125,7 @@ function validateStrategy(input,previous){
  if(!input||typeof input!=='object')throw Error('Dados da estrategia invalidos');
  const x={...(previous||strategyDefault())};
  x.name=textLimit(input.name,70).trim();if(x.name.length<2)throw Error('Informe nome da estrategia (2 a 70 caracteres).');
- if(input.gameId!==undefined){if(!['brabet-double','blitz-double'].includes(input.gameId))throw Error('Jogo Double invalido.');x.gameId=input.gameId;}
+ if(input.gameId!==undefined&&input.gameId!=='brabet-double')throw Error('Somente BRABET Double.');x.gameId='brabet-double';
  x.target=TARGETS.includes(input.target)?input.target:'black';
  x.maxGale=Number(input.maxGale);if(![0,1,2].includes(x.maxGale))throw Error('Gale deve ser 0, 1 ou 2.');
  if(!Array.isArray(input.pattern)||input.pattern.length<1||input.pattern.length>MAX_PATTERN_STONES||input.pattern.some(z=>!(['red','black','white','*'].includes(z)||/^(?:n:)(?:[0-9]|1[0-4])$/.test(z))))throw Error('Padrão inválido (1 a '+MAX_PATTERN_STONES+' pedras).');
@@ -1287,7 +1287,7 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
     return await v26ScheduleStrategyPurge(env,[id]);
    }
    if(req.method==='PUT'&&!match[2]){
-    const b=await req.json();const was=all[idx].enabled;const previous=all[idx],s=validateStrategy({...b,gameId:activeGame(env),enabled:false},previous);
+    const b=await req.json();const was=all[idx].enabled;const previous=all[idx],s=validateStrategy({...b,gameId:activeGame(env)},previous);
     const changed=JSON.stringify(s.pattern)!==JSON.stringify(previous.pattern)||s.jokerWhite!==previous.jokerWhite;
     const reset=changed||(s.enabled&&!was);
     if(reset||!s.enabled){

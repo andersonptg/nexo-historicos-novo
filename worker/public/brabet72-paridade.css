@@ -1,0 +1,12 @@
+/* NEXO_BRABET_PARIDADE_V72 — somente carregado no painel BRABET */
+body.nx-brabet72 :is(.nexo-blitz-v5-orange,.nexo-blitz-orange,.nexo-v7-orange,.n67-stone-orange){background:#df243e!important;background-image:none!important;border-color:#ef4b60!important}
+body.nx-brabet72 #page-estrategias #strategy-form .nexo-v7-orange,body.nx-brabet72 #pattern-palette [data-stone=red]:not(.nexo-blitz-host),body.nx-brabet72 .v6-stone.red:not(.nexo-v10-host),body.nx-brabet72 #stones .stone.red:not(.nexo-blitz-host),body.nx-brabet72 .v11-stone-box.red{background:#df243e!important;background-image:none!important;border-color:#ef4b60!important}
+body.nx-brabet72 :is(.nexo-blitz-v5-bolt,.nexo-blitz-flash-badge,.nexo-v7-flash){background:transparent url('/nexo-brabet-branco-v1.png') center/contain no-repeat!important;width:75%!important;height:75%!important;border:none!important;box-shadow:none!important}
+body.nx-brabet72 :is(.nexo-blitz-v5-bolt,.nexo-blitz-flash-badge,.nexo-v7-flash) svg{visibility:hidden!important}
+body.nx-brabet72 #nexo-recent-preview .n67-stone-white::after{background-image:url('/nexo-brabet-branco-v1.png')!important}
+body.nx-brabet72 #v5-dock{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:4px!important;z-index:105!important}
+body.nx-brabet72 #v5-dock .v5-dock-item{min-width:0;white-space:normal;text-align:center;padding:6px 2px!important;overflow:hidden;font-size:clamp(8px,1.8vw,12px)!important}
+body.nx-brabet72 #nexo-nav-restauro-link{bottom:calc(100px + env(safe-area-inset-bottom,0px))!important}
+body.nx-brabet72 #nx-brabet-notice{padding:12px 15px;margin:0 0 16px;border:1px solid #a7475b;border-radius:14px;background:#2b2031;color:#ffe4e9;font-size:14px}
+body.nx-brabet72 #nxcc-image{object-fit:contain}
+body.nx-brabet72 button[data-nx-blocked]{opacity:.52!important;cursor:not-allowed!important}
