@@ -1,0 +1,11 @@
+.nexo-recent-preview{margin:0 0 18px;padding:12px 0 16px;border-bottom:1px solid #476071;min-width:0;max-width:100%;overflow:hidden}
+.nexo-recent-preview h2{margin:0 0 8px;font-size:1.2rem}.nexo-recent-status{font-size:.85rem;color:#9eb6c7;margin:0 0 12px}.nexo-recent-strip{display:flex;gap:10px;overflow-x:auto;padding:3px 3px 10px;overscroll-behavior-x:contain;scrollbar-width:thin}
+.nexo-recent-preview .n67-stone{flex:0 0 clamp(62px,12vw,100px);min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px}
+.nexo-recent-preview .n67-stone-tile{position:relative;box-sizing:border-box;width:100%;aspect-ratio:1;display:grid;place-items:center;border:1px solid #415467;border-radius:10px;box-shadow:inset 0 1px #ffffff29,0 4px 10px #0006;color:white;font-weight:900;font-size:clamp(15px,3.4vw,23px);letter-spacing:-.5px}
+.nexo-recent-preview .n67-stone-tile.n67-stone-double .n67-circle{box-sizing:border-box;display:grid;place-items:center;width:76%;aspect-ratio:1;border-radius:50%;border:2px solid currentColor}
+.nexo-recent-preview .n67-stone-time{font-size:clamp(10px,2.4vw,13px);line-height:1.3;white-space:nowrap;font-variant-numeric:tabular-nums;padding:2px 4px;border-radius:5px;color:#bccfe1;background:#1a2d40}
+.nexo-recent-preview .n67-stone-orange{background:#f90;border-color:#ff9e10}.nexo-recent-preview .n67-stone-black{background:linear-gradient(145deg,#333c4d,#151b29);border-color:#334152}
+.nexo-recent-preview .n67-stone-tile.n67-stone-white{background:#fff!important;position:relative!important;isolation:isolate;color:transparent!important;border-color:#dfeef0!important}
+.nexo-recent-preview .n67-stone-tile.n67-stone-white::after{content:"";display:block;position:absolute;inset:5%;z-index:3;pointer-events:none;background:transparent url('/nexo-pro-white.png') center/contain no-repeat}
+.nexo-recent-preview[data-game="brabet-double"] .n67-stone-tile.n67-stone-white::after{background-image:url('/nexo-brabet-branco-v1.png')}
+.nexo-recent-preview .n67-stone-tile.n67-stone-white .n67-circle{visibility:hidden}
