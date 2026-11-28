@@ -1,3 +1,4 @@
+// NEXO_PRIVATE_V76
 import {redTemplates,brabetRed} from './nexo-brabet-red-v71.js'; // NEXO_BRABET_VERMELHO_V71
 import {sameMedia,cleanMedia,usedAssets} from './nexo-media-own.js'; // NEXO_V64_OWN_MEDIA
 import {whitePhoto} from './nexo-white-photo-v63.js'; // NEXO_PHOTO_V63
