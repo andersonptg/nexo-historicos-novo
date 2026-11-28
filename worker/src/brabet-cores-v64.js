@@ -1,3 +1,4 @@
+import {brabetRed,redGlobal} from './nexo-brabet-red-v71.js'; // NEXO_BRABET_VERMELHO_V71
 import {cleanMedia,usedAssets} from './nexo-media-own.js';
 import {openToken as blitzWhiteToken} from './branco-vip.js';
 import {openToken as brabetWhiteToken} from './brabet-branco.js';
@@ -41,7 +42,7 @@ const GLOBAL_KEYS=['entry_black','entry_red','entry_white','green','white','red'
 const GLOBAL_MAP={entry_black:'entry_black',entry_red:'entry_red',entry_white:'entry_white',win_black:'green',win_red:'green',win_white:'white',red:'red',attention:'attention',gale1:'gale1',gale2:'gale2',bot_on:'bot_on'};
 const V12_2_AFTER_PATTERN_DEFAULT='🎲 Após pedra: {pedra}';
 const emptyGlobal=()=>({version:3,registration:{enabled:false,url:'',label:'🔗 CADASTRE-SE'},afterPattern:{enabled:true,text:V12_2_AFTER_PATTERN_DEFAULT},stone:{enabled:true,text:'🎲 Pedra sorteada: {pedra}'},templates:{},updatedAt:0});
-const globalDoc=env=>getDoc(env,GLOBAL_KEY,emptyGlobal());
+const globalDoc=async env=>redGlobal(await getDoc(env,GLOBAL_KEY,emptyGlobal()));
 function validRegistration(r){
  if(!r||typeof r!=='object')throw Error('Dados do link inválidos.');
  const url=String(r.url||'').trim(),label=String(r.label||'🔗 CADASTRE-SE').trim();
@@ -457,7 +458,7 @@ function matchPat(history,pattern,joker=false){
 const validName=(n)=>E.includes(n);
 function formatMessage(template,r,s,step){
  const values={quadrado_espaco:(r.color==='red'?'🟥':r.color==='black'?'⬛':'⬜')+' '+String(r.number),pedra:(r.color==='red'?'🔴':r.color==='black'?'⚫':'⚪')+String(r.number),quadrado:(r.color==='red'?'🟥':r.color==='black'?'⬛':'⬜')+String(r.number),numero:String(r.number),cor:r.color==='red'?'VERMELHO':r.color==='black'?'PRETO':'BRANCO',gale:String(step),limite_gale:String(s.maxGale??0),estrategia:s.name,hora:isoTime(r.minute_epoch),data:dayBR(r.minute_epoch)};
- return String(template||'').replace(/\{(pedra|quadrado|quadrado_espaco|numero|cor|gale|limite_gale|estrategia|hora|data)\}/g,(_,k)=>values[k]);
+ return brabetRed(String(template||'').replace(/\{(pedra|quadrado|quadrado_espaco|numero|cor|gale|limite_gale|estrategia|hora|data)\}/g,(_,k)=>values[k]));
 }
 function stoneText(r,withNumber){return '🎲 Pedra sorteada: '+(r.color==='red'?'🟥':r.color==='black'?'⬛':'⬜')+(withNumber?' '+r.number:'');}
 // V10: aviso de ATENÇÃO é temporário. Guarda SOMENTE message_id retornados pelo Telegram.

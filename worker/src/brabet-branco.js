@@ -1,3 +1,4 @@
+import {redTemplates,brabetRed} from './nexo-brabet-red-v71.js'; // NEXO_BRABET_VERMELHO_V71
 import {sameMedia,cleanMedia,usedAssets} from './nexo-media-own.js'; // NEXO_V64_OWN_MEDIA
 import {whitePhoto} from './nexo-white-photo-v63.js'; // NEXO_PHOTO_V63
 // NEXO_BRANCO_V11_UNIFICADO
@@ -18,7 +19,7 @@ const defs=[
 ];
 // NEXO_V62_BRANCOS
 const defaults=()=>({version:1,enabled:false,revision:0,protection:true,offset:4,houses4:4,houses11:4,captureEnabled:false,captureCaption:'',sendPrivate:false,redNotifications:true,entryLinkEnabled:false,entryLinkReply:false,entryLinkName:'Entre aqui',entryLinkUrl:'',replyToEntry:true,debtPriority:true,debtEnterNow:true,debtHouseMessages:true,deleteHouseMessages:true,templates:{attention:{text:'⚠️ ATENÇÃO · BRANCO',type:'text',assetId:''},entry:{text:'BRABET PRO BRANCO\nJanela: {janela}',type:'text',assetId:''},green:{text:'✅ GREEN BRANCO',type:'text',assetId:''},red:{text:'🔴 RED BRANCO',type:'text',assetId:''}},strategies:defs.map((x,i)=>({...x,enabled:i<6})),updatedAt:0});
-const normalizeCfg=x=>({...defaults(),...x,captureEnabled:x?.captureEnabled===true,redNotifications:x?.redNotifications!==false,replyToEntry:x?.replyToEntry!==false,debtPriority:x?.debtPriority!==false,debtEnterNow:x?.debtEnterNow!==false,debtHouseMessages:x?.debtHouseMessages!==false,deleteHouseMessages:x?.deleteHouseMessages!==false,protection:true,offset:4,strategies:defs.map((d,i)=>({...d,enabled:x?.strategies?.find(s=>s.id===d.id)?.enabled??(i<6)})),houses4:Number.isInteger(x?.houses4)?x.houses4:4,houses11:Number.isInteger(x?.houses11)?x.houses11:4});
+const normalizeCfg=x=>({...defaults(),...x,templates:redTemplates(x?.templates??defaults().templates),captureCaption:brabetRed(x?.captureCaption??''),captureEnabled:x?.captureEnabled===true,redNotifications:x?.redNotifications!==false,replyToEntry:x?.replyToEntry!==false,debtPriority:x?.debtPriority!==false,debtEnterNow:x?.debtEnterNow!==false,debtHouseMessages:x?.debtHouseMessages!==false,deleteHouseMessages:x?.deleteHouseMessages!==false,protection:true,offset:4,strategies:defs.map((d,i)=>({...d,enabled:x?.strategies?.find(s=>s.id===d.id)?.enabled??(i<6)})),houses4:Number.isInteger(x?.houses4)?x.houses4:4,houses11:Number.isInteger(x?.houses11)?x.houses11:4});
 const j=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail=(e,status=400)=>j({ok:false,error:e},status);
 const get=async(env,k,d)=>{const r=await env.R2.get(k);if(!r)return structuredClone(d);try{return await r.json()}catch{throw Error('JSON corrompido em '+k)}};

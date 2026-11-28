@@ -1,0 +1,4 @@
+// NEXO_BRABET_VERMELHO_V71: somente textos BRABET; preserva URLs e chaves internas.
+export function brabetRed(text){if(typeof text!=='string')return text;return text.replace(/https?:\/\/[^\s<>"']+|\blaranjas?\b|🟠|🟧/giu,m=>{if(/^https?:/i.test(m))return m;if(m==='🟠')return '🔴';if(m==='🟧')return '🟥';let v=m.toLowerCase().endsWith('s')?'vermelhas':'vermelho';if(m.toUpperCase()===m)return v.toUpperCase();if(m[0]===m[0].toUpperCase())return v[0].toUpperCase()+v.slice(1);return v;});}
+export function redTemplates(templates){return Object.fromEntries(Object.entries(templates||{}).map(([k,v])=>[k,v&&typeof v==='object'?{...v,text:brabetRed(v.text)}:v]));}
+export function redGlobal(g){return {...g,templates:redTemplates(g.templates),...Object.fromEntries(['afterPattern','stone'].filter(k=>g[k]&&typeof g[k]==='object').map(k=>[k,{...g[k],text:brabetRed(g[k].text)}]))};}

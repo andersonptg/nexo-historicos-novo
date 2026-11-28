@@ -9,3 +9,7 @@
 .nexo-recent-preview .n67-stone-tile.n67-stone-white::after{content:"";display:block;position:absolute;inset:5%;z-index:3;pointer-events:none;background:transparent url('/nexo-pro-white.png') center/contain no-repeat}
 .nexo-recent-preview[data-game="brabet-double"] .n67-stone-tile.n67-stone-white::after{background-image:url('/nexo-brabet-branco-v1.png')}
 .nexo-recent-preview .n67-stone-tile.n67-stone-white .n67-circle{visibility:hidden}
+
+/* NEXO_BRABET_VERMELHO_V71 */
+.nexo-recent-preview[data-game="brabet-double"] .n67-stone-orange{background:#df243e!important;border-color:#ef4b60!important}
+
