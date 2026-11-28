@@ -4,7 +4,7 @@ import {openToken as blitzWhiteToken} from './branco-vip.js';
 import {openToken as brabetWhiteToken} from './brabet-branco.js';
 import {colorsTokenForIsolation} from './adm.js';
 import {historyPreview} from './brabet-cores-preview-v64.js';
-function allowed(p,m){const fixed={"/api/adm/bootstrap":["GET"],"/api/adm/global-signals":["GET","PUT"],"/api/adm/settings":["PUT"],"/api/adm/strategies":["POST"],"/api/adm/strategies/import-batch":["POST"],"/api/adm/strategies/gale-all":["POST"],"/api/adm/strategies/toggle-batch":["POST"],"/api/adm/strategies/purge-batch":["POST"],"/api/adm/bot/save":["POST"],"/api/adm/bot/pair":["POST"],"/api/adm/webhook/register":["POST"],"/api/adm/telegram/owner-id":["PUT"],"/api/adm/telegram/owner/unlink":["POST"],"/api/adm/telegram/bot/remove":["POST"],"/api/adm/telegram/status":["GET"],"/api/adm/telegram/deactivate":["POST"],"/api/adm/telegram/test":["POST"],"/api/adm/telegram/scoreboard":["POST"],"/api/adm/groups":["GET"],"/api/adm/groups/selection":["PUT"],"/api/adm/groups/refresh":["POST"],"/api/adm/scores":["GET"],"/api/adm/scores/reset":["POST"],"/api/adm/media":["GET","POST"],"/api/adm/media/dedup":["POST"],"/api/adm/history-preview":["GET"],"/api/adm/events":["GET"],"/api/adm/v11/status":["GET"],"/api/adm/v11/discard-delivery":["POST"],"/api/adm/v11/reset-cycles":["POST"]};return fixed[p]?.includes(m)||(/^\/api\/adm\/strategies\/[a-f0-9]{32}$/.test(p)&&['PUT','DELETE'].includes(m))||(/^\/api\/adm\/strategies\/[a-f0-9]{32}\/(simulate|purge)$/.test(p)&&m==='POST')||(/^\/api\/adm\/media\/[a-f0-9]{32}$/.test(p)&&m==='GET');} // NEXO_BRABET_PARIDADE_V72
+function allowed(p,m){const fixed={"/api/adm/capture-preferences":["GET","PUT"],"/api/adm/bootstrap":["GET"],"/api/adm/global-signals":["GET","PUT"],"/api/adm/settings":["PUT"],"/api/adm/strategies":["POST"],"/api/adm/strategies/import-batch":["POST"],"/api/adm/strategies/gale-all":["POST"],"/api/adm/strategies/toggle-batch":["POST"],"/api/adm/strategies/purge-batch":["POST"],"/api/adm/bot/save":["POST"],"/api/adm/bot/pair":["POST"],"/api/adm/webhook/register":["POST"],"/api/adm/telegram/owner-id":["PUT"],"/api/adm/telegram/owner/unlink":["POST"],"/api/adm/telegram/bot/remove":["POST"],"/api/adm/telegram/status":["GET"],"/api/adm/telegram/deactivate":["POST"],"/api/adm/telegram/test":["POST"],"/api/adm/telegram/scoreboard":["POST"],"/api/adm/groups":["GET"],"/api/adm/groups/selection":["PUT"],"/api/adm/groups/refresh":["POST"],"/api/adm/scores":["GET"],"/api/adm/scores/reset":["POST"],"/api/adm/media":["GET","POST"],"/api/adm/media/dedup":["POST"],"/api/adm/history-preview":["GET"],"/api/adm/events":["GET"],"/api/adm/v11/status":["GET"],"/api/adm/v11/discard-delivery":["POST"],"/api/adm/v11/reset-cycles":["POST"]};return fixed[p]?.includes(m)||(/^\/api\/adm\/strategies\/[a-f0-9]{32}$/.test(p)&&['PUT','DELETE'].includes(m))||(/^\/api\/adm\/strategies\/[a-f0-9]{32}\/(simulate|purge)$/.test(p)&&m==='POST')||(/^\/api\/adm\/media\/[a-f0-9]{32}$/.test(p)&&m==='GET');} // NEXO_BRABET_PARIDADE_V72
 async function alreadyUsed(env,token){const ids=await Promise.all([blitzWhiteToken(env),brabetWhiteToken(env),colorsTokenForIsolation(env)]);return ids.some(x=>x&&String(x).split(':')[0]===String(token).split(':')[0]);}
 import {brabetBrancoAdmin} from './brabet-branco.js';
 import {localRetired,effectiveLocalControl,localControlSafety} from './nexo-local-retired.js';
@@ -1161,6 +1161,18 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
   if(path==='/api/adm/media/dedup'&&req.method==='POST'){
   const old=await getDoc(env,K.media,[]),result=cleanMedia(old,usedAssets(await strategies(),await getDoc(env,K.strategies,[]),await globalDoc(env)));
   if(result.removed.length){await putDoc(env,ROOT+'media/backup-'+crypto.randomUUID()+'.json',old);await putDoc(env,K.media,result.items)}return json({ok:true,removed:result.removed.length});}
+  // NEXO_V73_CAPTURE_PREFS: only preferences, no capture queue or automatic sending.
+  if(path==='/api/adm/capture-preferences'){
+   const key=ROOT+'capture/preferences-v73.json';
+   const defaults={enabled:false,includeRed:false,replyToEntry:false};
+   const clean=x=>({enabled:x?.enabled===true,includeRed:x?.includeRed===true,replyToEntry:x?.replyToEntry===true});
+   if(req.method==='GET')return json({ok:true,config:clean(await getDoc(env,key,defaults)),operational:false});
+   if(req.method==='PUT'){
+    const b=await req.json().catch(()=>null);
+    if(!b||!Object.keys(defaults).every(k=>typeof b[k]==='boolean'))return err('Preferencias invalidas',400);
+    const config=clean(b);await putDoc(env,key,config);return json({ok:true,config,operational:false});
+   }
+  }
  if(path==='/api/adm/history-preview'&&req.method==='GET')return historyPreview(env);
  if(path==='/api/adm/bootstrap'&&req.method==='GET'){
    const [st,ss,gs,media]=await Promise.all([settings(),strategies(),groups(),getDoc(env,K.media,[])]);
