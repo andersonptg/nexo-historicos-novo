@@ -79,7 +79,7 @@ function watchWhite(){
    previous=key;
    if(isNew&&white){
     if(state.alerts&&'Notification' in window&&Notification.permission==='granted'){
-     try{new Notification('⚪ Branco confirmado no NEXO',{body:stamp,icon:'/nexo-pro-192.png',tag:'npro-white-'+Date.now()})}catch{}
+     try{new Notification('⚪ Branco confirmado no NEXO',{body:stamp,icon:'/nexo-brand-v1-192.png',tag:'npro-white-'+Date.now()})}catch{}
     }
     fireworkSound();
    }
@@ -98,7 +98,7 @@ function installPWA(){if('serviceWorker' in navigator)navigator.serviceWorker.re
 function privateAdmin(){fetch('/api/adm/me',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(!j?.ok)return;const b=document.createElement('a');b.className='n12-float-nav';b.textContent='⚙ ADM';b.href='/adm.html';b.setAttribute('aria-label','Painel administrativo');document.body.append(b);}).catch(()=>{});
  document.querySelectorAll('a[href="/adm.html"],a[href="/adm.html#estrategias"]').forEach(x=>{if(x.closest('.n67-drawer')||x.closest('.n67-footer')||x.closest('.n67-header-right'))x.hidden=true;});
 }
-function logos(){const brand=document.querySelector('.n67-brand .n67-mark');if(brand){let img=document.createElement('img');img.src='/nexo-pro-192.png';img.alt='NEXO PRO';img.className='npro-icon';brand.replaceWith(img);}const splash=document.querySelector('.n67-splash-emblem');if(splash){let img=document.createElement('img');img.src='/nexo-pro-logo.png';img.className='npro-splash-logo';img.alt='NEXO HISTÓRICO PRO';splash.replaceWith(img);}
+function logos(){const brand=document.querySelector('.n67-brand .n67-mark');if(brand){let img=document.createElement('img');img.src='/nexo-brand-v1-192.png';img.alt='NEXO PRO';img.className='npro-icon';brand.replaceWith(img);}const splash=document.querySelector('.n67-splash-emblem');if(splash){let img=document.createElement('img');img.src='/nexo-brand-v1-logo.png';img.className='npro-splash-logo';img.alt='NEXO HISTÓRICO PRO';splash.replaceWith(img);}
 }
 function illustratedPlatforms(){const root=$('n67-platform-cards');if(!root)return;const draw=()=>{for(const c of root.querySelectorAll('.n67-platform-card')){if(c.dataset.nproDecorated)return;const title=(c.querySelector('strong')?.textContent||'').toLowerCase();const platform=title.includes('blitz')?'blitz':title.includes('brabet')?'brabet':title.includes('813bet')?'813bet':'other';const art=platform==='blitz'?'⚡':platform==='brabet'?'◇':platform==='813bet'?'◉':'✧';c.dataset.nproPlatform=platform;c.dataset.nproDecorated='1';const deco=document.createElement('span');deco.className='npro-platform-illustration';deco.textContent=art;deco.setAttribute('aria-hidden','true');c.append(deco);}};
  new MutationObserver(draw).observe(root,{childList:true});draw();}
