@@ -1,0 +1,11 @@
+/* NEXO Space V1 — somente a pagina de historicos, quando ativado */
+body.n67.nexo-space-on{isolation:isolate;background:#02040d!important;color:#eef5ff!important}
+#nexo-space-sky{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 22% 38%,#17214c99,transparent 55%),radial-gradient(ellipse at 90% 75%,#15444766,transparent 50%),radial-gradient(ellipse at 70% 0%,#34204c66,transparent 55%),#02040d}
+#nexo-space-sky[hidden]{display:none!important}
+body.n67.nexo-space-on .n67-shell,body.n67.nexo-space-on .n67-main,body.n67.nexo-space-on #n67-history{background:transparent!important}
+body.n67.nexo-space-on .n67-top{background:rgba(5,12,27,.86)!important;border-color:#406b9870!important}
+body.n67.nexo-space-on .n67-board{background:rgba(5,11,28,.26)!important;border-color:#6a9be465!important;box-shadow:0 0 28px #3b84d51a}
+body.n67.nexo-space-on .n67-controls,body.n67.nexo-space-on .npro-toolbar{background:rgba(9,19,39,.72)!important;border-color:#466c9b70!important}
+body.n67.nexo-space-on .n67-controls select,body.n67.nexo-space-on .n67-controls input{background:#111e36!important;border-color:#557aaf80!important;color:#f2f7ff!important}
+body.n67.nexo-space-on .n67-stone-tile{box-shadow:inset 0 1px #ffffff29,0 4px 12px #0009,0 0 12px #8fbfff25}
+body.n67 .npro-toolbar #nexo-space-toggle[aria-pressed="true"]{background:#18395a!important;border-color:#a0d5ff!important;color:#fff!important;box-shadow:0 0 10px #73b8ff55!important}
