@@ -18,7 +18,7 @@ const defs=[
  {id:'branco-r9',name:'Soma em duas etapas',description:'Duas pretas e branco no mesmo minuto da última preta: somar a preta ao minuto; aguardar o minuto calculado fechar e somar suas coloridas. Apenas horário futuro; proteção +4.'}
 ];
 // NEXO_V62_BRANCOS
-const defaults=()=>({version:1,enabled:false,revision:0,protection:true,offset:4,houses4:4,houses11:4,captureEnabled:false,captureCaption:'',sendPrivate:false,redNotifications:true,entryLinkEnabled:false,entryLinkReply:false,entryLinkName:'Entre aqui',entryLinkUrl:'',replyToEntry:true,debtPriority:true,debtEnterNow:true,debtHouseMessages:true,deleteHouseMessages:true,templates:{attention:{text:'⚠️ ATENÇÃO · BRANCO',type:'text',assetId:''},entry:{text:'BRABET PRO BRANCO\nJanela: {janela}',type:'text',assetId:''},green:{text:'✅ GREEN BRANCO',type:'text',assetId:''},red:{text:'🔴 RED BRANCO',type:'text',assetId:''}},strategies:defs.map((x,i)=>({...x,enabled:i<6})),updatedAt:0});
+const defaults=()=>({version:1,privateOnly:false,captureDirection:null,enabled:false,revision:0,protection:true,offset:4,houses4:4,houses11:4,captureEnabled:false,captureCaption:'',sendPrivate:false,redNotifications:true,entryLinkEnabled:false,entryLinkReply:false,entryLinkName:'Entre aqui',entryLinkUrl:'',replyToEntry:true,debtPriority:true,debtEnterNow:true,debtHouseMessages:true,deleteHouseMessages:true,templates:{attention:{text:'⚠️ ATENÇÃO · BRANCO',type:'text',assetId:''},entry:{text:'BRABET PRO BRANCO\nJanela: {janela}',type:'text',assetId:''},green:{text:'✅ GREEN BRANCO',type:'text',assetId:''},red:{text:'🔴 RED BRANCO',type:'text',assetId:''}},strategies:defs.map((x,i)=>({...x,enabled:i<6})),updatedAt:0});
 const normalizeCfg=x=>({...defaults(),...x,templates:redTemplates(x?.templates??defaults().templates),captureCaption:brabetRed(x?.captureCaption??''),captureEnabled:x?.captureEnabled===true,redNotifications:x?.redNotifications!==false,replyToEntry:x?.replyToEntry!==false,debtPriority:x?.debtPriority!==false,debtEnterNow:x?.debtEnterNow!==false,debtHouseMessages:x?.debtHouseMessages!==false,deleteHouseMessages:x?.deleteHouseMessages!==false,protection:true,offset:4,strategies:defs.map((d,i)=>({...d,enabled:x?.strategies?.find(s=>s.id===d.id)?.enabled??(i<6)})),houses4:Number.isInteger(x?.houses4)?x.houses4:4,houses11:Number.isInteger(x?.houses11)?x.houses11:4});
 const j=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail=(e,status=400)=>j({ok:false,error:e},status);
@@ -32,12 +32,15 @@ const un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function saveToken(env,token){const iv=crypto.getRandomValues(new Uint8Array(12));const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf.encode('NEXO-BRABET-BRANCO-1')},await cryptoKey(env),utf.encode(token));await put(env,KEY.token,{v:1,iv:b64(iv),cipher:b64(cipher)})}
 export async function openToken(env){const stored=await get(env,KEY.token,null);if(!stored)return null;const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(stored.iv),additionalData:utf.encode('NEXO-BRABET-BRANCO-1')},await cryptoKey(env),un64(stored.cipher));return new TextDecoder().decode(raw)}
 async function stats(env){return get(env,ROOT+'scores.json',{})}
-function validCfg(b,prev){
+export function validCfg(b,prev){ // NEXO_WHITE_V75
  if(!b||typeof b!=='object')throw Error('JSON invalido');
  const cfg={...prev};
  // NEXO_V6_PRIVADO
- if(b.privateOnly!==undefined){if(typeof b.privateOnly!=="boolean")throw Error("Modo privado invalido");if(prev.enabled)throw Error("Pause o robo antes de alterar o modo privado");cfg.privateOnly=b.privateOnly;}
+ if(b.privateOnly!==undefined){if(typeof b.privateOnly!=="boolean")throw Error("Modo privado invalido");cfg.privateOnly=b.privateOnly;}
  if(typeof b.enabled==='boolean')cfg.enabled=b.enabled;
+ // Changing destinations never authorizes a running motor to send to new chats.
+ if(b.privateOnly!==undefined&&b.privateOnly!==(prev.privateOnly===true))cfg.enabled=false;
+ if(b.captureDirection!==undefined){if(!['left','right'].includes(b.captureDirection))throw Error('Direcao da captura invalida');cfg.captureDirection=b.captureDirection;}
  if(b.captureCaption!==undefined){if(typeof b.captureCaption!=='string'||b.captureCaption.length>900)throw Error('Legenda excede 900 caracteres');cfg.captureCaption=b.captureCaption;}
  if(b.captureEnabled!==undefined){if(typeof b.captureEnabled!=='boolean')throw Error('Captura deve ser verdadeiro ou falso');cfg.captureEnabled=b.captureEnabled;}
  if(b.entryLinkReply!==undefined){if(typeof b.entryLinkReply!=='boolean')throw Error('Marcacao do link invalida');cfg.entryLinkReply=b.entryLinkReply;}
@@ -84,6 +87,7 @@ export async function brabetBrancoAdmin(req,env,url){
  if(p==='/api/adm/brabet-branco/config'&&req.method==='POST'){
   const b=await req.json().catch(()=>null);let next;try{next=validCfg(b,cfg)}catch(e){return fail(e.message)}
   if(Object.values(next.templates).some(x=>x.type!=='text'&&!media.some(m=>m.id===x.assetId&&m.kind===x.type)))return fail('Selecione uma midia existente para o evento');
+  if(next.privateOnly===true&&!owner?.id)return fail('Vincule primeiro o privado do bot',409);
   if(next.enabled&&!await get(env,KEY.token,null))return fail('Cadastre um token antes de ligar o branco',409);
   if(next.enabled&&!(next.privateOnly===true?owner?.id:(next.sendPrivate&&owner?.id)||groups.some(x=>x.selected&&x.admin)))return fail('Vincule o privado ou selecione grupo autorizado',409);
   await put(env,KEY.cfg,next);return j({ok:true,config:next})
@@ -184,7 +188,7 @@ export async function brabetBrancoSync(req,env,url,tokenOK){
   let token=null;try{token=await openToken(env)}catch(e){return fail('Chave de criptografia indisponivel',503)}
   return j({ok:true,config:{...cfg,sendPrivate:cfg.privateOnly===true||cfg.sendPrivate===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
  }
- if(p==='/api/brabet-branco/photo-v63'&&req.method==='POST'){if(!cfg.enabled||!cfg.captureEnabled)return fail('Captura pausada',409);return whitePhoto(req,env,'brabet-double');}
+ if(p==='/api/brabet-branco/photo-v63'&&req.method==='POST'){if(!cfg.enabled||!cfg.captureEnabled)return fail('Captura pausada',409);return whitePhoto(req,env,'brabet-double',cfg.captureDirection||'right');}
  if(p==='/api/brabet-branco/capture-events'&&req.method==='GET'){
   const queue=await get(env,ROOT+'capture-queue.json',[]);
   const nowMs=Date.now();
