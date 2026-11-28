@@ -51,9 +51,11 @@
     const dock = el('nav','v5-dock');
     dock.id = 'v5-dock';
     for (const [id,icon,label] of [
-      ['geral','⌂','Início'], ['branco','🤖','Robô Branco'], ['estrategias','◇','Regras Cores'],
+      ['geral','⌂','Início'], ['cores','🔴⚫','BLITZ Cores'], ['branco','⚪','BLITZ Branco'], ['brabet','⚪','BRABET Branco'],
       ['midias','▣','Mídias']
     ]) {
+      if(id==='cores'){const b=el('button','v5-dock-item');b.type='button';b.append(el('span','v5-dock-icon',icon),el('span','',label));b.onclick=()=>{const p=get('nexo-cores-menu');p.hidden=!p.hidden;};dock.append(b);continue;}
+      if(id==='brabet'){const a=el('a','v5-dock-item');a.href='/brabet-branco.html';a.append(el('span','v5-dock-icon',icon),el('span','',label));dock.append(a);continue;}
       if (id==='branco') { const a=el('a','v5-dock-item');a.href='/branco-vip.html';a.append(el('span','v5-dock-icon',icon),el('span','',label));dock.append(a);continue; }
       const b = el('button','v5-dock-item');
       b.type = 'button';b.dataset.v5Page = id;
@@ -62,6 +64,10 @@
       dock.append(b);
     }
     get('shell').append(dock);
+    const menu=el('section','nexo-cores-menu');menu.id='nexo-cores-menu';menu.hidden=true;
+    menu.append(el('strong','','BLITZ PRO CORES'));
+    for(const [id,label] of [['estrategias','Estratégias'],['padroes','Padrões'],['mensagens','Mensagens'],['pedras','Pedras e captura'],['telegram','Token e Telegram'],['placares','Placares']]){const b=el('button','outline',label);b.type='button';b.onclick=()=>{menu.hidden=true;page(id)};menu.append(b);}
+    const close=el('button','outline','Fechar');close.type='button';close.onclick=()=>menu.hidden=true;menu.append(close);get('shell').append(menu);
     const overlay = el('button','v5-backdrop');
     overlay.id='v5-backdrop';overlay.type='button';overlay.ariaLabel='Fechar menu';
     overlay.addEventListener('click', () => get('sidebar')?.classList.remove('open'));

@@ -1,3 +1,4 @@
+import {brabetBrancoAdmin} from './brabet-branco.js';
 import {localRetired,effectiveLocalControl,localControlSafety} from './nexo-local-retired.js';
 // NEXO V3 ADM. Isolated from the V2 history archive and ingestion authentication.
 // NEXO V13 BRANCO POR MINUTO
@@ -1166,6 +1167,7 @@ export async function routeAdmin(req,env,url){
   if(matched){matched.colorsId=id;await putDoc(env,'nexo-branco-vip/v1/media.json',list)}
   return json({ok:true,id:result.id,kind:item.kind,reused:false});
  }
+ const brabetAdm=await brabetBrancoAdmin(req,env,url);if(brabetAdm)return brabetAdm;
  const brancoAdm=await brancoVipAdmin(req,env,url);if(brancoAdm)return brancoAdm;
  if(path.startsWith('/api/adm/fortune/')){const fortuneReply=await fortuneAdmin(req,env,url);if(fortuneReply)return fortuneReply;}
   if(path.startsWith('/api/adm/crash/v3/')){const owner=(await getDoc(env,K.owner,null))?.id;const reply=await crashV3Admin(req,env,url,{ownerId:owner});if(reply)return reply;}

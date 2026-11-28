@@ -1,0 +1,216 @@
+// NEXO_BRANCO_V11_UNIFICADO
+// NEXO BRANCO VIP V1 — isolated R2 namespace, standalone Telegram bot.
+const ROOT='nexo-brabet-branco/v1/';
+const KEY={cfg:ROOT+'config.json',token:ROOT+'bot-aes.json',groups:ROOT+'groups.json',media:ROOT+'media.json',owner:'nexo-v3/telegram/owner.json'};
+const events=['attention','entry','green','red'];
+const defs=[
+ {id:'branco-r1',name:'Pedra 4 → próxima dezena',description:'Depois da pedra 4, use o minuto da pedra seguinte e calcule a próxima dezena.'},
+ {id:'branco-r2',name:'Pedra 11 → minuto final 4',description:'Pedra 11: uma rodada anterior (3 minutos) como referência; próximo minuto terminado em 4.'},
+ {id:'branco-r3',name:'Branco + vizinhos',description:'Padrão: vizinhos do branco. Ao confirmar, sinal imediato no minuto atual com proteção +3.'},
+ {id:'branco-r4',name:'Branco no minuto 0',description:'Padrão do branco no minuto 00/10/20/30/40/50; sinal no minuto em que fechar e proteção +3.'},
+ {id:'branco-r5',name:'Pedra devedora após 4',description:'Número imediatamente depois da pedra 4: branco nas próximas N rodadas.'},
+ {id:'branco-r6',name:'Pedra devedora antes do 11',description:'Número imediatamente antes da pedra 11: branco nas próximas N rodadas.'}
+];
+const defaults=()=>({version:1,enabled:false,revision:0,protection:true,offset:3,houses4:4,houses11:4,captureEnabled:false,sendPrivate:false,redNotifications:true,entryLinkEnabled:false,entryLinkName:'Entre aqui',entryLinkUrl:'',replyToEntry:true,debtPriority:true,debtEnterNow:true,debtHouseMessages:true,deleteHouseMessages:true,templates:{attention:{text:'⚠️ ATENÇÃO · BRANCO',type:'text',assetId:''},entry:{text:'BRABET PRO BRANCO\nJanela: {janela}',type:'text',assetId:''},green:{text:'✅ GREEN BRANCO',type:'text',assetId:''},red:{text:'🔴 RED BRANCO',type:'text',assetId:''}},strategies:defs.map(x=>({...x,enabled:true})),updatedAt:0});
+const normalizeCfg=x=>({...defaults(),...x,captureEnabled:x?.captureEnabled===true,redNotifications:x?.redNotifications!==false,replyToEntry:x?.replyToEntry!==false,debtPriority:x?.debtPriority!==false,debtEnterNow:x?.debtEnterNow!==false,debtHouseMessages:x?.debtHouseMessages!==false,deleteHouseMessages:x?.deleteHouseMessages!==false,protection:true,offset:3,strategies:defs.map(d=>({...d,enabled:x?.strategies?.find(s=>s.id===d.id)?.enabled??true})),houses4:Number.isInteger(x?.houses4)?x.houses4:4,houses11:Number.isInteger(x?.houses11)?x.houses11:4});
+const j=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+const fail=(e,status=400)=>j({ok:false,error:e},status);
+const get=async(env,k,d)=>{const r=await env.R2.get(k);if(!r)return structuredClone(d);try{return await r.json()}catch{throw Error('JSON corrompido em '+k)}};
+const put=(env,k,o)=>env.R2.put(k,JSON.stringify(o),{httpMetadata:{contentType:'application/json'}});
+const utf=new TextEncoder();
+const secret=env=>env.NEXO_BOT_ENCRYPTION_KEY || env.NEXO_BRANCO_KEY || '';
+async function cryptoKey(env){if(secret(env).length<32)throw Error('Configure o secret NEXO_BOT_ENCRYPTION_KEY ou NEXO_BRANCO_KEY (minimo 32 caracteres).');const digest=await crypto.subtle.digest('SHA-256',utf.encode(secret(env)));return crypto.subtle.importKey('raw',digest,{name:'AES-GCM'},false,['encrypt','decrypt'])}
+const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a)));
+const un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function saveToken(env,token){const iv=crypto.getRandomValues(new Uint8Array(12));const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf.encode('NEXO-BRABET-BRANCO-1')},await cryptoKey(env),utf.encode(token));await put(env,KEY.token,{v:1,iv:b64(iv),cipher:b64(cipher)})}
+async function openToken(env){const stored=await get(env,KEY.token,null);if(!stored)return null;const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(stored.iv),additionalData:utf.encode('NEXO-BRABET-BRANCO-1')},await cryptoKey(env),un64(stored.cipher));return new TextDecoder().decode(raw)}
+async function stats(env){return get(env,ROOT+'scores.json',{})}
+function validCfg(b,prev){
+ if(!b||typeof b!=='object')throw Error('JSON invalido');
+ const cfg={...prev};
+ if(typeof b.enabled==='boolean')cfg.enabled=b.enabled;
+ if(b.captureEnabled!==undefined){if(typeof b.captureEnabled!=='boolean')throw Error('Captura deve ser verdadeiro ou falso');cfg.captureEnabled=b.captureEnabled;}
+ if(b.entryLinkEnabled!==undefined){if(typeof b.entryLinkEnabled!=='boolean')throw Error('Link ativo invalido');cfg.entryLinkEnabled=b.entryLinkEnabled}
+ if(b.entryLinkName!==undefined){if(typeof b.entryLinkName!=='string'||b.entryLinkName.trim().length>70)throw Error('Nome do link muito longo');cfg.entryLinkName=b.entryLinkName.trim()}
+ if(b.entryLinkUrl!==undefined){if(typeof b.entryLinkUrl!=='string'||b.entryLinkUrl.trim().length>600)throw Error('URL de entrada excede 600 caracteres');const s=b.entryLinkUrl.trim();if(s){let u;try{u=new URL(s)}catch{throw Error('URL de entrada invalida')}if(u.protocol!=='https:'||u.username||u.password||!u.hostname||u.hostname==='localhost')throw Error('Use link externo HTTPS');cfg.entryLinkUrl=u.href}else cfg.entryLinkUrl=''}
+ if(cfg.entryLinkEnabled&&(!cfg.entryLinkUrl||!cfg.entryLinkName))throw Error('Informe nome e link antes de habilitar');
+
+ for(const key of ['sendPrivate','redNotifications','replyToEntry','debtPriority','debtEnterNow','debtHouseMessages','deleteHouseMessages']){if(b[key]!==undefined){if(typeof b[key]!=='boolean')throw Error('Opcao '+key+' deve ser booleana');cfg[key]=b[key]}}
+ cfg.protection=true;
+ cfg.offset=3;
+ for(const field of ['houses4','houses11']){if(b[field]!==undefined){if(!Number.isInteger(b[field])||b[field]<1||b[field]>30)throw Error('Casas devem ficar de 1 a 30');cfg[field]=b[field]}}
+ if(b.strategies!==undefined){if(!Array.isArray(b.strategies)||b.strategies.length!==6||defs.some((d,i)=>b.strategies[i]?.id!==d.id||typeof b.strategies[i].enabled!=='boolean'))throw Error('As seis estrategias sao fixas e nao podem ser excluidas');cfg.strategies=defs.map((d,i)=>({...d,enabled:b.strategies[i].enabled}))}
+ if(b.templates!==undefined){if(!b.templates||typeof b.templates!=='object')throw Error('Modelos invalidos');const all=cfg.templates={...cfg.templates};for(const e of events){if(!b.templates[e])continue;const x=b.templates[e],type=x.type||'text';if(!['text','sticker','gif'].includes(type)||typeof x.text!=='string'||x.text.length>1500)throw Error('Modelo invalido em '+e);all[e]={type,text:type==='text'?x.text:'',assetId:type==='text'?'':String(x.assetId||'')}; /* NEXO_BIBLIOTECA_CENTRAL_V7 */}}
+ cfg.revision=(Number(prev.revision)||0)+1;cfg.updatedAt=Math.floor(Date.now()/1000);return cfg;
+}
+// Called from routeAdmin AFTER cookie authorization.
+export async function brabetBrancoAdmin(req,env,url){
+ const p=url.pathname;if(!p.startsWith('/api/adm/brabet-branco'))return null;
+ if(!env.R2)return fail('R2 indisponivel',503);
+ const cfg=normalizeCfg(await get(env,KEY.cfg,defaults())),owner=await get(env,KEY.owner,null);
+ const groups=await get(env,KEY.groups,[]),media=await get(env,KEY.media,[]);
+ if(p==='/api/adm/brabet-branco'&&req.method==='GET')return j({ok:true,config:cfg,ownerIdConfigured:!!owner?.id,tokenConfigured:!!await get(env,KEY.token,null),groups,media,scores:await stats(env),heartbeat:await get(env,ROOT+'heartbeat.json',null),captureHeartbeat:await get(env,ROOT+'capture-heartbeat.json',null)});
+ if(p.startsWith('/api/adm/brabet-branco/preview/')&&req.method==='GET'){
+  const id=p.split('/').pop(),item=media.find(x=>x.id===id);if(!item)return fail('Midia nao encontrada',404);
+  const file=await env.R2.get(ROOT+'preview/'+id);if(!file)return fail('Previa ainda nao enviada',404);
+  return new Response(file.body,{headers:{'Content-Type':item.mime||'application/octet-stream','Cache-Control':'private,max-age=120','X-Content-Type-Options':'nosniff','Content-Disposition':'inline'}})
+ }
+ if(p==='/api/adm/brabet-branco/token'&&req.method==='POST'){
+  const b=await req.json().catch(()=>null),token=String(b?.token||'').trim();
+  if(!/^\d{5,15}:[A-Za-z0-9_-]{20,}$/.test(token))return fail('Token de Telegram invalido');
+  const reply=await fetch('https://api.telegram.org/bot'+token+'/getMe');const result=await reply.json().catch(()=>({}));
+  if(!reply.ok||!result.ok)return fail('Telegram nao reconheceu o token',400);
+  // Nao reutilizar o bot Branco da Blitz. A chave original usa AAD diferente.
+  const old=await get(env,'nexo-branco-vip/v1/bot-aes.json',null);
+  if(old){const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(old.iv),additionalData:utf.encode('NEXO-BRANCO-VIP-1')},await cryptoKey(env),un64(old.cipher));if(new TextDecoder().decode(raw).split(':')[0]===token.split(':')[0])return fail('Use um bot diferente do Branco BLITZ',409);}
+  const colors=await get(env,'nexo-v3/telegram/bot-encrypted.json',null);
+  let ct=env.NEXO_TELEGRAM_BOT_TOKEN||'';
+  if(colors?.ciphertext){const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(colors.iv),additionalData:utf.encode('NEXO-V4-BOT')},await cryptoKey(env),un64(colors.ciphertext));ct=new TextDecoder().decode(raw);}
+  if(ct&&ct.split(':')[0]===token.split(':')[0])return fail('Use um bot diferente do bot Cores',409);
+  if(cfg.enabled)return fail('Pause o motor antes de trocar o token',409);
+  await saveToken(env,token);return j({ok:true,username:result.result.username||'',notice:'Token salvo criptografado; nao e retornado ao navegador.'})
+ }
+ if(p==='/api/adm/brabet-branco/config'&&req.method==='POST'){
+  const b=await req.json().catch(()=>null);let next;try{next=validCfg(b,cfg)}catch(e){return fail(e.message)}
+  if(Object.values(next.templates).some(x=>x.type!=='text'&&!media.some(m=>m.id===x.assetId&&m.kind===x.type)))return fail('Selecione uma midia existente para o evento');
+  if(next.enabled&&!await get(env,KEY.token,null))return fail('Cadastre um token antes de ligar o branco',409);
+  if(next.enabled&&!(next.sendPrivate&&owner?.id)&&!groups.some(x=>x.selected&&x.admin))return fail('Vincule o privado ou selecione grupo autorizado',409);
+  await put(env,KEY.cfg,next);return j({ok:true,config:next})
+ }
+ // NEXO_BRANCO_MEDIA_V5: isolated under nexo-brabet-branco/v1/, never touches Crash or Cores.
+ if(p==='/api/adm/brabet-branco/media/import'&&req.method==='POST'){
+  const b=await req.json().catch(()=>null);
+  if(!b||typeof b.data!=='string'||b.data.length>6800000||typeof b.mime!=='string'||typeof b.name!=='string')return fail('Arquivo invalido ou excede limite',400);
+  if(!owner?.id)return fail('Vincule primeiro o ID privado do administrador',409);
+  const mime=b.mime,kind=b.kind;
+  if(!(kind==='sticker'&&['image/webp','image/png','application/x-tgsticker','video/webm'].includes(mime)||kind==='gif'&&['image/gif','video/mp4'].includes(mime)))return fail('Stickers: PNG/WEBP/TGS/WEBM; GIFs: GIF/MP4',400);
+  if(!/^[A-Za-z0-9+/]*={0,2}$/.test(b.data))return fail('Arquivo codificado incorretamente',400);
+  let raw;try{raw=Uint8Array.from(atob(b.data),c=>c.charCodeAt(0))}catch{return fail('Arquivo invalido',400)}
+  if(raw.length<30||raw.length>4*1024*1024)return fail('Arquivo deve ter entre 30 bytes e 4 MB',413);
+  const webp=raw.length>12&&String.fromCharCode(...raw.slice(0,4))==='RIFF'&&String.fromCharCode(...raw.slice(8,12))==='WEBP';
+  const png=raw.length>8&&raw[0]===137&&raw[1]===80&&raw[2]===78&&raw[3]===71;
+  const gif=raw.length>6&&String.fromCharCode(...raw.slice(0,3))==='GIF';
+  const mp4=raw.length>8&&String.fromCharCode(...raw.slice(4,8))==='ftyp';
+  const tgs=raw.length>10&&raw[0]===31&&raw[1]===139&&raw[2]===8;
+  const webm=raw.length>10&&raw[0]===26&&raw[1]===69&&raw[2]===223&&raw[3]===163;
+  if(!(mime==='image/webp'&&webp||mime==='image/png'&&png||mime==='image/gif'&&gif||mime==='video/mp4'&&mp4||mime==='application/x-tgsticker'&&tgs||mime==='video/webm'&&webm))return fail('Extensao e formato real do arquivo nao correspondem',400);
+  if(media.length>=100)return fail('Biblioteca cheia (100). Exclua uma midia nao utilizada antes de importar',409);
+  let token;try{token=await openToken(env)}catch{return fail('Chave do bot Branco indisponivel',503)}
+  if(!token)return fail('Cadastre o bot Branco antes de importar',409);
+  const method=kind==='sticker'?'sendSticker':'sendAnimation',field=kind==='sticker'?'sticker':'animation';
+  const form=new FormData();form.append('chat_id',String(owner.id));form.append(field,new Blob([raw],{type:mime}),kind==='sticker'?'branco.'+(webp?'webp':png?'png':tgs?'tgs':'webm'):'branco.'+(gif?'gif':'mp4'));
+  let telegramResp;
+  try{const r=await fetch('https://api.telegram.org/bot'+token+'/'+method,{method:'POST',body:form,signal:AbortSignal.timeout(25000)});telegramResp=await r.json();if(!r.ok||!telegramResp.ok)throw Error(String(telegramResp?.description||r.status).slice(0,120))}
+  catch(e){return fail('Telegram recusou importar: '+String(e.message||e).slice(0,130),502)}
+  const x=telegramResp.result?.sticker||telegramResp.result?.animation;
+  if(!x?.file_id)return fail('Telegram aceitou mas nao informou file_id; revise o privado do bot',502);
+  const id='b'+crypto.randomUUID().replaceAll('-',''),name=b.name.slice(0,60).trim()||('BRANCO '+kind);
+  try{
+   await env.R2.put(ROOT+'preview/'+id,raw,{httpMetadata:{contentType:mime}});
+   await put(env,KEY.media,[...media,{id,kind,fileId:x.file_id,mime,name,createdAt:Date.now(),origin:'admin-upload-branco'}].slice(-100));
+  }catch(e){return fail('Telegram recebeu, mas R2 nao salvou. Nao repita sem conferir biblioteca: '+String(e.message||e).slice(0,90),502)}
+  return j({ok:true,id,name,kind,notice:'Importado para a biblioteca Branco VIP e enviado ao privado do bot Branco.'});
+ }
+ if(p==='/api/adm/brabet-branco/media/remove'&&req.method==='POST'){
+  const b=await req.json().catch(()=>null),id=String(b?.id||'');
+  if(!/^b[a-f0-9]{32}$/.test(id))return fail('ID invalido',400);
+  const item=media.find(x=>x.id===id);if(!item)return fail('Midia nao encontrada',404);
+  if(Object.values(cfg.templates||{}).some(t=>t.assetId===id))return fail('Midia esta sendo utilizada em uma mensagem: altere a mensagem primeiro',409);
+  await put(env,KEY.media,media.filter(x=>x.id!==id));await env.R2.delete(ROOT+'preview/'+id);
+  return j({ok:true,notice:'Removida somente da biblioteca do Branco VIP'});
+ }
+ if(p==='/api/adm/brabet-branco/media/bot-status'&&req.method==='GET'){
+  let token;try{token=await openToken(env)}catch{return fail('Chave do bot Branco indisponivel',503)}
+  if(!token)return j({ok:true,configured:false});
+  try{
+   const [meReq,webReq]=await Promise.all([fetch('https://api.telegram.org/bot'+token+'/getMe',{signal:AbortSignal.timeout(9000)}),fetch('https://api.telegram.org/bot'+token+'/getWebhookInfo',{signal:AbortSignal.timeout(9000)})]);
+   const me=await meReq.json(),web=await webReq.json();
+   if(!me.ok||!web.ok)return fail('Telegram nao confirmou o bot ou webhook',502);
+   return j({ok:true,configured:true,username:me.result.username||'',webhookActive:!!web.result?.url,ownerConfigured:!!owner?.id,mediaCount:media.length});
+  }catch{return fail('Nao foi possivel consultar Telegram agora',502)}
+ }
+
+ // NEXO_BRANCO_PUXAR_V6: admin commands, authenticated by routeAdmin.
+ if(p==='/api/adm/brabet-branco/pull'&&req.method==='POST'){
+  const current=await get(env,ROOT+'pull-request-v6.json',{revision:0});
+  const desired={revision:(Number(current.revision)||0)+1,requestedAt:Date.now()};
+  await put(env,ROOT+'pull-request-v6.json',desired);
+  return j({ok:true,revision:desired.revision,notice:'Consulta solicitada. O Termux ja consulta o bot a cada ciclo. Mensagens antigas consumidas nao podem ser restauradas.'});
+ }
+ if(p==='/api/adm/brabet-branco/pull'&&req.method==='GET'){
+  const [desired,report]=await Promise.all([get(env,ROOT+'pull-request-v6.json',{revision:0}),get(env,ROOT+'pull-report-v6.json',null)]);
+  return j({ok:true,requested:desired,report,mediaCount:media.length});
+ }
+ if(p==='/api/adm/brabet-branco/groups'&&req.method==='POST'){
+  const b=await req.json().catch(()=>null);if(!Array.isArray(b?.selected))return fail('Lista invalida');const ids=new Set(b.selected.map(String));
+  if([...ids].some(id=>!groups.some(g=>g.id===id&&g.admin)))return fail('Grupo nao autorizado',409);
+  await put(env,KEY.groups,groups.map(g=>({...g,selected:g.admin&&ids.has(g.id)})));return j({ok:true})
+ }
+ return fail('Rota desconhecida',404)
+}
+const mediaKind=x=>x==='sticker'||x==='gif';
+// Called before routeAdmin, authenticated using the existing ingestion token.
+export async function brabetBrancoSync(req,env,url,tokenOK){
+ const p=url.pathname;if(!p.startsWith('/api/brabet-branco/'))return null;
+ if(!tokenOK(req,env))return fail('Nao autorizado',401);
+ if(!env.R2)return fail('R2 indisponivel',503);
+ const cfg=normalizeCfg(await get(env,KEY.cfg,defaults())),groups=await get(env,KEY.groups,[]),owner=await get(env,KEY.owner,null),media=await get(env,KEY.media,[]);
+ // NEXO_BRANCO_PUXAR_V6: ingest token required by brabetBrancoSync.
+ if(p==='/api/brabet-branco/pull-report'&&req.method==='POST'){
+  const x=await req.json().catch(()=>null);
+  if(!x||!['consultando','erro','capturado'].includes(x.status))return fail('Estado invalido',400);
+  const report={status:x.status,detail:String(x.detail||'').slice(0,95),captured:Math.max(0,Number(x.captured)||0),at:Math.floor(Date.now()/1000)};
+  await put(env,ROOT+'pull-report-v6.json',report);return j({ok:true});
+ }
+ if(p==='/api/brabet-branco/sync'&&req.method==='GET'){
+  let token=null;try{token=await openToken(env)}catch(e){return fail('Chave de criptografia indisponivel',503)}
+  return j({ok:true,config:cfg,groups,media,ownerId:String(owner?.id||''),botToken:token});
+ }
+ if(p==='/api/brabet-branco/capture-events'&&req.method==='GET'){
+  const queue=await get(env,ROOT+'capture-queue.json',[]);
+  const nowMs=Date.now();
+  return j({ok:true,enabled:cfg.captureEnabled,items:cfg.captureEnabled?queue.filter(x=>nowMs-x.at<600000):[]});
+ }
+ if(p==='/api/brabet-branco/capture-ack'&&req.method==='POST'){
+  const body=await req.json().catch(()=>null),id=String(body?.id||'');
+  if(!/^\d{4}-\d{2}-\d{2}-\d{1,12}$/.test(id))return fail('ID invalido');
+  const queue=await get(env,ROOT+'capture-queue.json',[]);
+  await put(env,ROOT+'capture-queue.json',queue.filter(x=>x.id!==id));
+  return j({ok:true});
+ }
+ if(p==='/api/brabet-branco/capture-status'&&req.method==='POST'){
+  const body=await req.json().catch(()=>null);
+  if(!body||typeof body.running!=='boolean'||typeof body.last!=='string')return fail('Status invalido');
+  await put(env,ROOT+'capture-heartbeat.json',{running:body.running,last:body.last.slice(0,60),at:Math.floor(Date.now()/1000)});
+  return j({ok:true});
+ }
+ if(p==='/api/brabet-branco/status'&&req.method==='POST'){
+  const b=await req.json().catch(()=>null);if(!b||!Number.isSafeInteger(b.seq)||b.seq<0||typeof b.running!=='boolean')return fail('Status invalido');
+  await put(env,ROOT+'heartbeat.json',{seq:b.seq,running:b.running,at:Math.floor(Date.now()/1000)});return j({ok:true})
+ }
+ if(p==='/api/brabet-branco/groups'&&req.method==='POST'){
+  const b=await req.json().catch(()=>null);if(!b||!/^[-]?\d{5,20}$/.test(String(b.id))||typeof b.name!=='string'||typeof b.admin!=='boolean')return fail('Grupo invalido');
+  const id=String(b.id),all=await get(env,KEY.groups,[]),prev=all.find(x=>x.id===id);
+  await put(env,KEY.groups,[...all.filter(x=>x.id!==id),{id,name:b.name.slice(0,120),admin:b.admin,selected:b.admin&&!!prev?.selected,updatedAt:Date.now()}].slice(-100));return j({ok:true})
+ }
+ if(p==='/api/brabet-branco/media'&&req.method==='POST'){
+  const b=await req.json().catch(()=>null),m=b?.media;
+  if(!m||!/^b[a-f0-9]{32}$/.test(m.id)||!mediaKind(m.kind)||typeof m.fileId!=='string'||m.fileId.length>350||!['image/webp','image/jpeg','image/png','image/gif','video/mp4','application/x-tgsticker','video/webm'].includes(m.mime)||typeof b.data!=='string'||b.data.length>7_000_000)return fail('Midia invalida');
+  if(!/^[-A-Za-z0-9_+/=]+$/.test(b.data))return fail('Base64 invalido');
+  const raw=Uint8Array.from(atob(b.data),c=>c.charCodeAt(0));if(raw.length>5*1024*1024||raw.length<30)return fail('Previa excede 5MB ou esta vazia');
+  const list=await get(env,KEY.media,[]);if(list.some(x=>x.id===m.id))return j({ok:true,duplicate:true});
+  await env.R2.put(ROOT+'preview/'+m.id,raw,{httpMetadata:{contentType:m.mime}});
+  await put(env,KEY.media,[...list,{id:m.id,kind:m.kind,fileId:m.fileId,mime:m.mime,name:String(m.name||m.kind).slice(0,60),createdAt:Date.now()}].slice(-100));return j({ok:true})
+ }
+ if(p==='/api/brabet-branco/scores'&&req.method==='POST'){
+  const b=await req.json().catch(()=>null);if(!b||!Number.isSafeInteger(b.seq)||b.seq<0||!/^\d{4}-\d{2}-\d{2}$/.test(b.day)||!Array.isArray(b.scores)||b.scores.length!==6)return fail('Placar invalido');
+  const previous=await get(env,ROOT+'scores-checkpoint.json',null);
+  if(previous&&previous.day===b.day&&b.seq<previous.seq)return fail('Snapshot anterior',409);
+  const out={};for(const x of b.scores){if(!defs.some(d=>d.id===x.id)||out[x.id]||!['entries','green','red'].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0&&x[k]<=1000000))return fail('Contador invalido');out[x.id]={day:b.day,entries:x.entries,green:x.green,red:x.red,accuracy:(x.green+x.red)?Math.round(x.green*1000/(x.green+x.red))/10:null}}
+  await put(env,ROOT+'scores.json',out);
+  await put(env,ROOT+'scores-checkpoint.json',{day:b.day,seq:b.seq,updatedAt:Date.now()});
+  await put(env,ROOT+'capture-score-snapshot.json',{day:b.day,scores:out});
+  return j({ok:true,updated:Object.keys(out).length})
+ }
+ return fail('Rota nao encontrada',404)
+}

@@ -1,3 +1,4 @@
+import {brabetBrancoSync} from './brabet-branco.js';
 import {enabled as cloudMainEnabled,planCloudRows} from './nexo-cloud-main-history.js';
 import {effectiveLocalControl} from './nexo-local-retired.js';
 import catalog from '../../catalog.json' with {type:'json'};
@@ -272,6 +273,7 @@ export default {
  async fetch(request,env){
   const url=new URL(request.url);const path=url.pathname;
   try{
+   const brabetReply=await brabetBrancoSync(request,env,url,tokenOK);if(brabetReply)return brabetReply;
    const brancoReply=await brancoVipSync(request,env,url,tokenOK);if(brancoReply)return brancoReply;
    const cloudReply=await cloudPublic(request,env,url);if(cloudReply)return cloudReply;
    const crashReply=await crashPublic(request,env,url);if(crashReply)return crashReply;
