@@ -1,3 +1,4 @@
+import {brabetLiveControl} from './brabet-cores-v64.js'; // NEXO_BRABET_LIVE_V74
 import {brabetBrancoSync} from './brabet-branco.js';
 import {enabled as cloudMainEnabled,planCloudRows} from './nexo-cloud-main-history.js';
 import {effectiveLocalControl} from './nexo-local-retired.js';
@@ -228,6 +229,7 @@ export class NexoCoordinator {
  fetch(request){
   const run=this.serial.then(async()=>{
    const path=new URL(request.url).pathname;
+   if(path==='/v11/brabet-colors-v74'&&request.method==='POST'){const b=await request.json();return brabetLiveControl(this.env,b.action,b.body);}
    if(path==='/v11/cloud-main-history'){
     if(!cloudMainEnabled(this.env)||this.env.NEXO_ACTIVE_GAME!=='blitz-double'||request.method!=='POST')return out({error:'Integracao cloud indisponivel'},403);
     const storage=this.state.storage,key='nexo-cloud-main-v1-pending';

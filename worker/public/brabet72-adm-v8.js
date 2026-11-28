@@ -69,8 +69,9 @@
     const control=el('section','v8-card');control.append(el('h2','','3 · Controle de envio'),el('p','v8-sub','Ligue e desligue sem editar chaves. Seu privado verificado recebe os sinais primeiro. Grupos salvos também recebem, depois da confirmação.'));
     const toggle=el('div','v8-control-actions');toggle.append(btn('▶ Ligar robô + privado','v8-btn v8-main',()=>withLock(async()=>{
       if(!state.ownerPaired){say('Primeiro confirme seu ID: abra o privado do robô e envie /start. Depois ligue os sinais.',true);return;}
-      if(!confirm('ATIVAR o robô? Primeiro ele avisará no seu privado do Telegram. Depois enviará sinais novos para seu privado e para os grupos que você selecionou. É necessário ter uma estratégia ativa.'))return;
-      const x=await api('telegram/activate',payload('POST',{confirm:true}));await refresh(true);say(x.privateFirst?'Robô ligado: confira a confirmação no seu privado do Telegram.':'Robô ligado. Vincule seu ID para receber no privado.');
+      if(!confirm('ATIVAR o robô? Primeiro ele avisará no seu privado do Telegram. Depois você poderá escolher somente privado ou privado e grupos selecionados. É necessário ter uma estratégia ativa.'))return;
+      const groups=confirm('Enviar também aos grupos selecionados? Cancelar = somente privado (recomendado para o primeiro teste).'); const x=await api('telegram/activate',payload('POST',{confirm:true,groups})); // NEXO_BRABET_LIVE_V74
+      await refresh(true);say(x.privateFirst?'Robô ligado: confira a confirmação no seu privado do Telegram.':'Robô ligado. Vincule seu ID para receber no privado.');
     })),btn('⏸ Desligar envios','v8-btn v8-stop',()=>withLock(async()=>{
       await api('telegram/deactivate',{method:'POST'});await refresh(true);say('Envios do Telegram desligados.');
     })));

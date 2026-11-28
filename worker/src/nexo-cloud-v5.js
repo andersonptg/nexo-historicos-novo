@@ -299,6 +299,9 @@ export class NexoCloudCollector {
   if(!g.eligible){statuses[g.id]={...prior,status:'sem_adaptador',last_attempt:now};return {ok:false};}
   try{
    const result=await collectGame(this.env,g,mirror);
+   // NEXO_BRABET_LIVE_V74: isolate processing from collection and from BLITZ.
+   if(g.id==='brabet-double'&&this.env.NEXO_COORDINATOR){try{const stub=this.env.NEXO_COORDINATOR.get(this.env.NEXO_COORDINATOR.idFromName('nexo-brabet-colors-v74'));const live=await stub.fetch('https://nexo.internal/v11/brabet-colors-v74',{method:'POST',body:JSON.stringify({action:'tick'})});if(!live.ok)console.warn('BRABET Cores tick recusado',live.status);}catch{console.warn('BRABET Cores tick indisponivel');}}
+
    const freshness=Number(result.latest)>0?Math.max(0,Math.floor(Date.now()/1000)-Number(result.latest)):null;
     statuses[g.id]={...prior,status:freshness!==null&&freshness>150?'atrasado':'atualizado',
      last_attempt:now,last_success:Date.now(),last_epoch:result.latest,

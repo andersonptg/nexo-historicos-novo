@@ -4,7 +4,7 @@ import {openToken as blitzWhiteToken} from './branco-vip.js';
 import {openToken as brabetWhiteToken} from './brabet-branco.js';
 import {colorsTokenForIsolation} from './adm.js';
 import {historyPreview} from './brabet-cores-preview-v64.js';
-function allowed(p,m){const fixed={"/api/adm/capture-preferences":["GET","PUT"],"/api/adm/bootstrap":["GET"],"/api/adm/global-signals":["GET","PUT"],"/api/adm/settings":["PUT"],"/api/adm/strategies":["POST"],"/api/adm/strategies/import-batch":["POST"],"/api/adm/strategies/gale-all":["POST"],"/api/adm/strategies/toggle-batch":["POST"],"/api/adm/strategies/purge-batch":["POST"],"/api/adm/bot/save":["POST"],"/api/adm/bot/pair":["POST"],"/api/adm/webhook/register":["POST"],"/api/adm/telegram/owner-id":["PUT"],"/api/adm/telegram/owner/unlink":["POST"],"/api/adm/telegram/bot/remove":["POST"],"/api/adm/telegram/status":["GET"],"/api/adm/telegram/deactivate":["POST"],"/api/adm/telegram/test":["POST"],"/api/adm/telegram/scoreboard":["POST"],"/api/adm/groups":["GET"],"/api/adm/groups/selection":["PUT"],"/api/adm/groups/refresh":["POST"],"/api/adm/scores":["GET"],"/api/adm/scores/reset":["POST"],"/api/adm/media":["GET","POST"],"/api/adm/media/dedup":["POST"],"/api/adm/history-preview":["GET"],"/api/adm/events":["GET"],"/api/adm/v11/status":["GET"],"/api/adm/v11/discard-delivery":["POST"],"/api/adm/v11/reset-cycles":["POST"]};return fixed[p]?.includes(m)||(/^\/api\/adm\/strategies\/[a-f0-9]{32}$/.test(p)&&['PUT','DELETE'].includes(m))||(/^\/api\/adm\/strategies\/[a-f0-9]{32}\/(simulate|purge)$/.test(p)&&m==='POST')||(/^\/api\/adm\/media\/[a-f0-9]{32}$/.test(p)&&m==='GET');} // NEXO_BRABET_PARIDADE_V72
+function allowed(p,m){const fixed={"/api/adm/telegram/activate":["POST"],"/api/adm/capture-preferences":["GET","PUT"],"/api/adm/bootstrap":["GET"],"/api/adm/global-signals":["GET","PUT"],"/api/adm/settings":["PUT"],"/api/adm/strategies":["POST"],"/api/adm/strategies/import-batch":["POST"],"/api/adm/strategies/gale-all":["POST"],"/api/adm/strategies/toggle-batch":["POST"],"/api/adm/strategies/purge-batch":["POST"],"/api/adm/bot/save":["POST"],"/api/adm/bot/pair":["POST"],"/api/adm/webhook/register":["POST"],"/api/adm/telegram/owner-id":["PUT"],"/api/adm/telegram/owner/unlink":["POST"],"/api/adm/telegram/bot/remove":["POST"],"/api/adm/telegram/status":["GET"],"/api/adm/telegram/deactivate":["POST"],"/api/adm/telegram/test":["POST"],"/api/adm/telegram/scoreboard":["POST"],"/api/adm/groups":["GET"],"/api/adm/groups/selection":["PUT"],"/api/adm/groups/refresh":["POST"],"/api/adm/scores":["GET"],"/api/adm/scores/reset":["POST"],"/api/adm/media":["GET","POST"],"/api/adm/media/dedup":["POST"],"/api/adm/history-preview":["GET"],"/api/adm/events":["GET"],"/api/adm/v11/status":["GET"],"/api/adm/v11/discard-delivery":["POST"],"/api/adm/v11/reset-cycles":["POST"]};return fixed[p]?.includes(m)||(/^\/api\/adm\/strategies\/[a-f0-9]{32}$/.test(p)&&['PUT','DELETE'].includes(m))||(/^\/api\/adm\/strategies\/[a-f0-9]{32}\/(simulate|purge)$/.test(p)&&m==='POST')||(/^\/api\/adm\/media\/[a-f0-9]{32}$/.test(p)&&m==='GET');} // NEXO_BRABET_PARIDADE_V72
 async function alreadyUsed(env,token){const ids=await Promise.all([blitzWhiteToken(env),brabetWhiteToken(env),colorsTokenForIsolation(env)]);return ids.some(x=>x&&String(x).split(':')[0]===String(token).split(':')[0]);}
 import {brabetBrancoAdmin} from './brabet-branco.js';
 import {localRetired,effectiveLocalControl,localControlSafety} from './nexo-local-retired.js';
@@ -606,7 +606,7 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   const deliver=async(stage,method,body)=>{
   if(progress.confirmed[stage])return;
   const v26StageStart=Date.now(); // NEXO V26.4 TELEMETRIA
-   if(v22ExpiredEvent(evt)){console.warn('V22: etapa Telegram vencida, omitida',evt.type,stage);return;}
+   if(v22ExpiredEvent(evt))throw Error('Etapa vencida; nao reenviar');
   if(tracked){
    progress.inFlight=stage;progress.updatedAt=now();
    await putDoc(env,stageKey,progress);
@@ -675,7 +675,7 @@ async function dispatch(env,config,evt,{privateOnly=false}={}){
  // V26.5: ler privado e grupos juntos; decidir os destinos somente apos ambas as leituras.
  const [owner,all]=await Promise.all([
   getDoc(env,K.owner,null),
-  privateOnly?Promise.resolve([]):getDoc(env,K.groups,[])
+  (privateOnly||config.brabetGroups!==true)?Promise.resolve([]):getDoc(env,K.groups,[])
  ]);
  const privateChat=owner?.id&&/^[1-9][0-9]{4,19}$/.test(String(owner.id))
    ? [{id:String(owner.id),private:true}] : [];
@@ -1403,55 +1403,8 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
       ready:localState.safe&&age!==null&&age>=-180&&age<=180&&a.length>0&&await hasBot(env)&&
          (!!owner?.id||gs.some(g=>g.selected&&g.admin))});
   }
-  if(path==='/api/adm/telegram/activate'&&req.method==='POST'){
-   // NEXO_BLITZ_RECOVERY_V2: previne Cloudflare + Termux simultaneos e dados obsoletos.
-   const localDesired=await getDoc(env,'nexo-v3/local-control/desired-v5.json',null);
-   const heartbeat=await getDoc(env,'nexo-v3/local-control/heartbeat-v5.json',null);
-   const localState=localControlSafety(env,localDesired,heartbeat,now());
-   if(!localState.safe)return err(localState.retired?'Conflito: o serviço legado informou atividade recente. Encerre-o antes de continuar.':'Controle local sem confirmação de parada.',409);
-   const last=await recentR2(env,'blitz-double');
-   const recent=(last.items||[])[0];
-   const age=recent?.minute_epoch?now()-Number(recent.minute_epoch):Infinity;
-   if(!Number.isFinite(age)||age>180||age< -180)
-     return err('API principal do Blitz Double sem rodada recente. Verifique a integração da coleta com o histórico principal antes de continuar.',409);
-
-   const b=await req.json();if(b.confirm!==true)return err('Confirme explicitamente a ativacao.');
-   const all=await groups(),selected=all.filter(g=>g.selected&&g.admin);
-   const owner=await getDoc(env,K.owner,null);
-   const privateReady=!!(owner?.id&&/^[1-9][0-9]{4,19}$/.test(String(owner.id)));
-   if(!privateReady&&!selected.length)return err('Confirme seu ID no privado do bot enviando /start ou selecione um grupo com bot ADM.',400);
-   if(!await hasBot(env))return err('Cadastre o token do bot no ADM.',503);
-   const active=(await strategies()).filter(s=>s.enabled&&!s.archived);
-   if(!active.length)return err('Ative ao menos uma estrategia antes de ligar os sinais.',400);
-   const global=await globalDoc(env);
-   // V9: texto vazio nao bloqueia o bot; usar modelo padrao em tempo de envio.
-   // Midias continuam opcionais, e configuracoes salvas nao sao sobrescritas.
-   // Starting live delivery opens a fresh baseline: never send a WIN/RED
-   // for an entry that was only observed while Telegram was disabled.
-   for(const s of active){
-    const latest=await recentR2(env,s.gameId);
-    const max=Math.max(0,...(latest.items||[]).map(x=>Number(x.seq)||0));
-    await putDoc(env,runtimeKey(s.id),{lastSeq:max,recent:[],active:null});
-   }
-   const current=await settings();current.botEnabled=true;current.updatedAt=now();await putDoc(env,K.settings,current);
-   const ss=active[0],activation=global.templates?.bot_on;
-   // Primeiro: confirmacao SOMENTE no privado; canais recebem apenas sinais futuros.
-   if(ss&&privateReady){
-    const message=String(activation?.text||'').trim()?activation.text:defaultSignalText('bot_on');
-    const media=activation?.saved?{type:activation.type,assetId:activation.assetId}:{type:'text',assetId:''};
-    const event={id:'bot_on_'+now()+'_'+ss.id,strategyId:ss.id,strategyName:ss.name,type:'bot_on',media,message:formatMessage(message,{number:0,color:'white',minute_epoch:now()},ss,0),at:now()};
-    await dispatch(env,current,event,{privateOnly:true});
-   }
-   return json({ok:true,settings:current,attentionTriggered:false,botOnTriggered:!!(ss&&privateReady),privateFirst:privateReady});
-  }
-  if(path==='/api/adm/telegram/deactivate'&&req.method==='POST'){
-   const st=await settings();st.botEnabled=false;st.updatedAt=now();await putDoc(env,K.settings,st);
-   for(const s of (await strategies()).filter(x=>x.enabled&&!x.archived)){
-     const state=await getDoc(env,runtimeKey(s.id),null);
-     if(state?.attentionEventId){await dismissAttention(env,s.id,state.attentionEventId);state.attentionEventId=null;await putDoc(env,runtimeKey(s.id),state)}
-   }
-   return json({ok:true,settings:st});
-  }
+  if(path==='/api/adm/telegram/activate'&&req.method==='POST')return b74Call(env,'on',await req.json());
+  if(path==='/api/adm/telegram/deactivate'&&req.method==='POST')return b74Call(env,'off');
   if(path==='/api/adm/telegram/test'&&req.method==='POST'){
    const b=await req.json(),g=(await groups()).find(x=>x.id===String(b.groupId)&&x.selected&&x.admin);
    if(!g)return err('Grupo nao selecionado ou sem permissao de administrador.');
@@ -1662,4 +1615,75 @@ export async function scheduledAdmin(env){
 export async function scheduledColorsCapture(env){
  const st=await getDoc(env,K.settings,settingsDefault);if(!st.botEnabled||!await hasBot(env))return;
  await drainCaptureQueue(env,{groups:()=>getDoc(env,K.groups,[]),sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:form=>tg(env,'sendPhoto',form)});
+}
+
+// NEXO_BRABET_LIVE_V74: independent Cloud snapshot, never BLITZ or old replay.
+const B74_GAME={id:'brabet-double',platform:'Brabet',game:'Double',kind:'double'};
+const B74_CURSOR=ROOT+'runtime/live-cursor-v74.json';
+function b74Rows(snapshot,ts=now()){
+ if(snapshot?.game_id!=='brabet-double'||!Array.isArray(snapshot.items)||!snapshot.items.length||!Number.isFinite(snapshot.updated_at)||Math.abs(ts*1000-snapshot.updated_at)>180000)return null;
+ const rows=snapshot.items.slice(0,300).map(r=>({...r,id:'brabet_'+r.seq}));
+ if(rows.some(r=>!Number.isSafeInteger(r.seq)||r.seq<1||!Number.isInteger(r.number)||r.number<0||r.number>14||r.color!==(r.number===0?'white':r.number<=7?'red':'black')||!Number.isSafeInteger(r.minute_epoch)))return null;
+ if(rows.some((r,i)=>i&&(r.seq!==rows[i-1].seq-1||r.minute_epoch>rows[i-1].minute_epoch)))return null;
+ if(ts-rows[0].minute_epoch>120||rows[0].minute_epoch>ts+30)return null;
+ return rows;
+}
+async function b74Baseline(env,rows){
+ const max=rows[0].seq;
+ const all=(await getDoc(env,K.strategies,[])).filter(s=>s.gameId==='brabet-double'&&!s.archived);
+ for(const s of all){await putDoc(env,runtimeKey(s.id),{lastSeq:max,recent:[],active:null,attentionEventId:null});}
+ await env.R2.delete(v24SnapshotKey(B74_GAME.id));
+ await putDoc(env,v11GameKey(B74_GAME.id),{ownerId:null,lastSeq:max,rebaseSeq:max,updatedAt:now()});
+ await putDoc(env,B74_CURSOR,{seq:max,at:now()});
+}
+function b74Plan(rows,cursor,ts=now(),gaps=[]){
+ if(!rows||!cursor||!Number.isSafeInteger(cursor.seq)||!Number.isSafeInteger(cursor.at))return 'baseline';
+ if(rows[0].seq===cursor.seq)return 'wait';
+ if(rows[0].seq!==cursor.seq+1||ts-cursor.at>180||!rows.some(r=>r.seq===cursor.seq)||gaps.some(g=>Number(g.after_seq)>=cursor.seq&&Number(g.after_seq)<rows[0].seq))return 'baseline';
+ if(!Number.isSafeInteger(rows[0].first_seen)||ts-rows[0].first_seen>12||rows[0].first_seen>ts+3)return 'baseline';
+ return 'new';
+}
+export async function brabetLiveControl(env,action,body={}){
+ const st=await getDoc(env,K.settings,settingsDefault);
+ if(action==='off'){
+  await putDoc(env,K.settings,{...st,botEnabled:false,brabetGroups:false,updatedAt:now()});
+  return json({ok:true,settings:{...st,botEnabled:false}});
+ }
+ if(action==='on'){
+  if(body.confirm!==true)return err('Confirme a ativacao.',400);
+  if(st.botEnabled)return err('Desligue antes de mudar o modo de envio.',409);
+  const snapshot=await recentR2(env,B74_GAME.id),rows=b74Rows(snapshot);
+  if(!rows)return err('Historico BRABET sem rodada recente validada.',409);
+  const active=(await getDoc(env,K.strategies,[])).filter(s=>s.enabled&&!s.archived&&s.gameId===B74_GAME.id);
+  if(!active.length)return err('Ative pelo menos uma estrategia da BRABET.',400);
+  const owner=await getDoc(env,K.owner,null),token=await botToken(env);
+  if(!owner?.id||!/^\d{5,20}$/.test(String(owner.id))||!token)return err('Vincule o privado e o bot BRABET.',409);
+  if(await alreadyUsed(env,token))return err('Token compartilhado com outro robo.',409);
+  const info=await tgUsing(token,'getWebhookInfo',{});
+  if(!String(info.url||'').endsWith('/api/telegram/brabet-cores-v64'))return err('Webhook BRABET nao conectado.',409);
+  if(body.groups===true){const selected=(await getDoc(env,K.groups,[])).filter(g=>g.selected&&g.admin);if(!selected.length)return err('Selecione um grupo autorizado.',409);for(const g of selected){if(!await botAdmin(env,g.id,token))return err('Bot sem permissao em um grupo selecionado.',409);}}
+  // Confirmation is deliberately plain text and private. Never publish an activation to a group.
+  await tgUsing(token,'sendMessage',{chat_id:String(owner.id),text:'BRABET CORES: teste de ativacao confirmado no privado. Apenas novas rodadas serao processadas.'});
+  await b74Baseline(env,rows);
+  const next={...st,botEnabled:true,brabetGroups:body.groups===true,updatedAt:now()};
+  await putDoc(env,K.settings,next);
+  return json({ok:true,settings:next,privateFirst:true,botOnTriggered:true});
+ }
+ if(action!=='tick')return err('Acao desconhecida.',400);
+ if(!st.botEnabled)return json({ok:true,state:'paused'});
+ const snapshot=await recentR2(env,B74_GAME.id),rows=b74Rows(snapshot);
+ if(!rows)return json({ok:true,state:'stale'});
+ const cursor=await getDoc(env,B74_CURSOR,null),plan=b74Plan(rows,cursor,now(),snapshot.gaps||[]);
+ if(plan==='wait')return json({ok:true,state:'wait'});
+ if(plan==='baseline'){await b74Baseline(env,rows);return json({ok:true,state:'baseline'});}
+ // Commit the observation cursor first: if a worker dies mid-send, do not replay it.
+ await putDoc(env,B74_CURSOR,{seq:rows[0].seq,at:now()});
+ try{await processNewRounds(env,B74_GAME,[rows[0]],Date.now()+12000);}
+ catch(e){await b74Baseline(env,rows);throw e;}
+ return json({ok:true,state:'processed',seq:rows[0].seq});
+}
+async function b74Call(env,action,body={}){
+ if(!env.NEXO_COORDINATOR)return err('Coordenador BRABET indisponivel.',503);
+ const stub=env.NEXO_COORDINATOR.get(env.NEXO_COORDINATOR.idFromName('nexo-brabet-colors-v74'));
+ return stub.fetch('https://nexo.internal/v11/brabet-colors-v74',{method:'POST',body:JSON.stringify({action,body})});
 }
