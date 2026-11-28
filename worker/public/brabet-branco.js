@@ -8,9 +8,12 @@ const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const template=(str,form)=>String(str||'').replace(/\{(hora|minuto|numero|janela|estrategia)\}/g,(_,k)=>form[k]);
 const previewUrl=id=>'/api/adm/brabet-branco/preview/'+encodeURIComponent(id);
 
+const sharedPreviewUrl=(id,motion=false)=>'/api/adm/media/'+encodeURIComponent(id)+(motion?'?motion=1':'');
+async function pullColorsCatalog(){const r=await fetch('/api/adm/media',{credentials:'same-origin',cache:'no-store'});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'Biblioteca Cores indisponivel');sharedMedia=(j.items||[]).filter(m=>['sticker','gif'].includes(m.kind));return sharedMedia}
+
 function mediaHTML(m){let media=['video/mp4','video/webm'].includes(m.mime)?`<video muted playsinline loop autoplay src="${previewUrl(m.id)}"></video>`:`<img loading="lazy" src="${previewUrl(m.id)}" alt="Prévia de ${esc(m.kind)}">`;return `<div class="asset" data-id="${esc(m.id)}">${media}<small>${esc(m.name)} · ${esc(m.kind)}</small></div>`}
 function showTab(tab){if(!document.getElementById("tab-"+tab))return;window.NexoNavV4?.setTab(tab,Array.from(document.querySelectorAll("[data-tab]"),b=>b.dataset.tab),"strategies");for(const sec of document.querySelectorAll('[id^="tab-"]'))sec.classList.toggle('hidden',sec.id!=='tab-'+tab);for(const btn of document.querySelectorAll('[data-tab]'))btn.classList.toggle('active',btn.dataset.tab===tab)}
-function render(){const d=state.config;$('enabled').checked=d.enabled;$('sendPrivate').checked=d.sendPrivate===true;$('protection').checked=d.protection;$('offset').value=d.offset;$('houses4').value=d.houses4??4;$('houses11').value=d.houses11??4;$('status').textContent=d.enabled?'⚪ Branco habilitado':'⚪ Branco pausado';$('captureEnabled').checked=d.captureEnabled===true;$('redNotifications').checked=d.redNotifications!==false;for(const k of ['replyToEntry','debtPriority','debtEnterNow','debtHouseMessages','deleteHouseMessages'])if($(k))$(k).checked=d[k]!==false;const hb=state.captureHeartbeat;const age=hb?Math.floor(Date.now()/1000)-Number(hb.at||0):Infinity;$('captureState').textContent=(d.captureEnabled?'✅ Captura autorizada':'⏸ Captura desligada')+' · Observador '+(hb&&hb.running&&age<120?'online':'não confirmado')+(hb?.last?' · Última: '+hb.last:'');
+function render(){const d=state.config;$('enabled').checked=d.enabled;$('sendPrivate').checked=d.sendPrivate===true;$('protection').checked=d.protection;$('offset').value=d.offset;$('houses4').value=d.houses4??4;$('houses11').value=d.houses11??4;$('status').textContent=d.enabled?'⚪ Branco habilitado':'⚪ Branco pausado';$('captureEnabled').checked=d.captureEnabled===true;$('captureCaption').value=d.captureCaption||'';/* NEXO_PHOTO_V63 */$('redNotifications').checked=d.redNotifications!==false;for(const k of ['replyToEntry','debtPriority','debtEnterNow','debtHouseMessages','deleteHouseMessages'])if($(k))$(k).checked=d[k]!==false;const hb=state.captureHeartbeat;const age=hb?Math.floor(Date.now()/1000)-Number(hb.at||0):Infinity;$('captureState').textContent=(d.captureEnabled?'✅ Captura autorizada':'⏸ Captura desligada')+' · Observador '+(hb&&hb.running&&age<120?'online':'não confirmado')+(hb?.last?' · Última: '+hb.last:'');
  $('strategies').innerHTML=d.strategies.map((s,i)=>`<div class="strategy"><div class="row"><b>${i+1}. ${esc(s.name)}</b><input aria-label="Ativar ${esc(s.name)}" type="checkbox" class="strategyToggle" data-i="${i}" ${s.enabled?'checked':''}></div><p class="muted">${esc(s.description)}</p><small>Estratégia fixa • ${s.enabled?'ativa':'pausada'}</small></div>`).join('');
  const sc=state.scores||{};$('scores').innerHTML=d.strategies.map(s=>{let x=sc[s.id]||{};return `<div class="strategy"><b>${esc(s.name)}</b><p>✅ GREEN: <b>${x.green??0}</b> · ❌ RED: <b>${x.red??0}</b></p><p>🎯 ENTRADAS: ${x.entries??0}</p><p>ACERTO: ${x.accuracy==null?'—':x.accuracy+'%'}</p><small>${esc(x.day||'Sem resultados do dia')}</small></div>`}).join('');
  $('tokenStatus').textContent='Token: '+(state.tokenConfigured?'✅ Configurado':'⚠️ Não cadastrado')+' | ID privado: '+(state.ownerIdConfigured?'✅ Reutilizado':'⚠️ Não vinculado');
@@ -28,18 +31,18 @@ function renderPicker(){
  const type=$('mediaType').value;
  if(type==='text'){$('mediaPicker').innerHTML='<p class="muted">Somente TEXTO: nenhuma figurinha sera enviada.</p>';return;}
  const local=(state.media||[]).filter(m=>m.kind===type).map(m=>({...m,source:'white'}));
- const shared=[];
- const card=m=>{const id=m.source==='colors'?'cores:'+m.id:m.id;const url=previewUrl(m.id);const isVideo=m.mime==='video/mp4'||m.mime==='video/webm';const videoUrl=url;const visual=isVideo?`<video muted playsinline loop autoplay src="${videoUrl}"></video>`:`<img loading="lazy" src="${url}" alt="Prévia ${esc(m.name)}">`;
+ const shared=(sharedMedia||[]).filter(m=>m.kind===type).map(m=>({...m,source:'colors'}));
+ const card=m=>{const id=m.source==='colors'?'cores:'+m.id:m.id;const url=m.source==='colors'?sharedPreviewUrl(m.id):previewUrl(m.id);const isVideo=m.mime==='video/mp4'||m.mime==='video/webm';const videoUrl=m.source==='colors'&&m.mime==='video/webm'?sharedPreviewUrl(m.id,true):url;const visual=isVideo?`<video muted playsinline loop autoplay src="${videoUrl}"></video>`:`<img loading="lazy" src="${url}" alt="Prévia ${esc(m.name)}">`;
  return `<div class="asset" data-id="${esc(id)}">${visual}<small>${esc(m.name)} · ${m.source==='colors'?'Biblioteca central':'Branco VIP'}</small></div>`};
- $('mediaPicker').innerHTML='<h3>Biblioteca BRABET · '+local.length+'</h3>'+local.map(card).join('')||'<span class="muted">Envie figurinhas ao bot BRABET e atualize a biblioteca.</span>';
+ $('mediaPicker').innerHTML='<h3>Biblioteca central das Cores · '+shared.length+' mídias</h3>'+shared.map(card).join('')+'<h3>Já vinculadas ao Branco · '+local.length+'</h3>'+local.map(card).join('')||'<span class="muted">Envie figurinhas ao bot Cores e atualize a biblioteca.</span>';
  for(const e of $('mediaPicker').querySelectorAll('.asset')){e.classList.toggle('selected',e.dataset.id===assetId);e.onclick=()=>{assetId=e.dataset.id;for(const other of $('mediaPicker').querySelectorAll('.asset'))other.classList.toggle('selected',other===e)}}
 }
 
-async function reload(){const results=await Promise.allSettled([api(''),Promise.resolve()]);if(results[0].status==='rejected')throw results[0].reason;state=results[0].value;render();if(results[1].status==='rejected')say('Biblioteca central indisponivel: '+results[1].reason.message,true)}
+async function reload(){const results=await Promise.allSettled([api(''),pullColorsCatalog()]);if(results[0].status==='rejected')throw results[0].reason;state=results[0].value;render();if(results[1].status==='rejected')say('Biblioteca central indisponivel: '+results[1].reason.message,true)}
 $('tabs').onclick=e=>{let el=e.target.closest('[data-tab]');if(el)showTab(el.dataset.tab)};
 document.querySelectorAll('[data-go]').forEach(a=>a.onclick=e=>{e.preventDefault();showTab(a.dataset.go)});
 $('saveRedNotifications').onclick=async()=>{try{const r=await api('/config','POST',{redNotifications:$('redNotifications').checked});state.config=r.config;render();say('Notificações RED salvas; placar preservado')}catch(e){say(e.message,true)}};
-$('saveCapture').onclick=async()=>{try{const active=$('captureEnabled').checked;const r=await api('/config','POST',{captureEnabled:active});state.config=r.config;render();say(active?'Captura do Branco ativada':'Captura do Branco desativada')}catch(e){say(e.message,true)}};
+$('saveCapture').onclick=async()=>{try{const active=$('captureEnabled').checked;const r=await api('/config','POST',{captureEnabled:active,captureCaption:$('captureCaption').value});state.config=r.config;render();say(active?'Captura do Branco ativada':'Captura do Branco desativada')}catch(e){say(e.message,true)}};
 $('reloadCapture').onclick=async()=>{try{await reload();say('Situação da captura atualizada')}catch(e){say(e.message,true)}};
 $('saveStrategies').onclick=async()=>{try{const strategies=state.config.strategies.map((s,i)=>({...s,enabled:document.querySelector(`.strategyToggle[data-i="${i}"]`).checked}));const b={enabled:$('enabled').checked,sendPrivate:$('sendPrivate').checked,protection:$('protection').checked,offset:Number($('offset').value),houses4:Number($('houses4').value),houses11:Number($('houses11').value),replyToEntry:$('replyToEntry').checked,debtPriority:$('debtPriority').checked,debtEnterNow:$('debtEnterNow').checked,debtHouseMessages:$('debtHouseMessages').checked,deleteHouseMessages:$('deleteHouseMessages').checked,strategies};const r=await api('/config','POST',b);state.config=r.config;render();say('Estratégias e controle salvos no site. Termux aplicará após sincronizar.')}catch(e){say(e.message,true)}};
 $('saveToken').onclick=async()=>{try{if(!$('token').value.trim())throw Error('Informe o token');const j=await api('/token','POST',{token:$('token').value.trim()});$('token').value='';await reload();say('Novo bot validado: @'+j.username)}catch(e){say(e.message,true)}};
@@ -49,7 +52,14 @@ $('saveMsg').onclick=async()=>{try{
  const e=$('event').value,type=$('mediaType').value;
  if(type!=='text'&&!assetId)throw Error('Escolha uma figurinha ou GIF da biblioteca.');
  let selected=assetId;
- if(selected.startsWith('cores:'))throw Error('Use apenas a biblioteca BRABET');
+ if(type!=='text'&&selected.startsWith('cores:')){
+  say('Vinculando a figurinha da biblioteca central ao bot Branco...');
+  const id=selected.slice(6);
+  const r=await fetch('/api/adm/shared-media/for-brabet-branco',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
+  const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)throw Error(j.error||'Falha ao vincular ao bot Branco');
+  selected=j.id;
+  const draft=$('template').value;await reload();$('template').value=draft;
+ }
  const templates={...state.config.templates,[e]:{text:type==='text'?$('template').value:'',type,assetId:type==='text'?'':selected}};
  const r=await api('/config','POST',{templates});state.config=r.config;assetId=selected;render();say('Evento '+e.toUpperCase()+' salvo como '+(type==='text'?'TEXTO':'MIDIA')+' (nunca os dois).');
  }catch(err){say(err.message,true)}}; // NEXO_BIBLIOTECA_CENTRAL_V7
