@@ -162,3 +162,6 @@ input:focus,select:focus,textarea:focus{border-color:#6af1ca;box-shadow:0 0 0 3p
 }
 @media(max-width:390px){.v5-status-grid{grid-template-columns:1fr 1fr}.v5-status-item strong{font-size:10px}.v5-signal-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}.v5-event-pill{font-size:9px}.media-list{grid-template-columns:repeat(2,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+/* NEXO_V64_DOCK */
+@media(max-width:1100px){.v5-dock{grid-template-columns:repeat(6,minmax(0,1fr));overflow-x:auto}.v5-dock-item{min-width:0;font-size:9px}}

@@ -1,3 +1,5 @@
+import {cleanMedia,usedAssets} from './nexo-media-own.js';
+import {routeAdmin as routeBrabetColorsV64} from './brabet-cores-v64.js'; // NEXO_V64_OWN_MEDIA
 import {brabetBrancoAdmin} from './brabet-branco.js';
 import {localRetired,effectiveLocalControl,localControlSafety} from './nexo-local-retired.js';
 // NEXO V3 ADM. Isolated from the V2 history archive and ingestion authentication.
@@ -145,6 +147,7 @@ async function aesKey(env){
 async function sealBot(env,token){const iv=crypto.getRandomValues(new Uint8Array(12));const body=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:UTF.encode('NEXO-V4-BOT')},await aesKey(env),UTF.encode(token)));return {version:1,iv:bytesToB64(iv),ciphertext:bytesToB64(body)};}
 async function openBot(env,row){if(!row?.ciphertext)return '';const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64ToBytes(row.iv),additionalData:UTF.encode('NEXO-V4-BOT')},await aesKey(env),b64ToBytes(row.ciphertext));return new TextDecoder().decode(data);}
 async function botInfo(env){return getDoc(env,K.bot,null)}
+export async function colorsTokenForIsolation(env){return botToken(env)}
 async function botToken(env){const stored=await botInfo(env);if(stored?.ciphertext)return openBot(env,stored);return typeof env.NEXO_TELEGRAM_BOT_TOKEN==='string'?env.NEXO_TELEGRAM_BOT_TOKEN:'';}
 async function hasBot(env){const stored=await botInfo(env);return !!stored?.ciphertext||!!env.NEXO_TELEGRAM_BOT_TOKEN;}
 async function webhookSecret(env){if(typeof env.NEXO_TELEGRAM_WEBHOOK_SECRET==='string'&&env.NEXO_TELEGRAM_WEBHOOK_SECRET.length>=16)return env.NEXO_TELEGRAM_WEBHOOK_SECRET;
@@ -1077,6 +1080,8 @@ async function nproGoogleVerified(jwt,env){
 
 export async function routeAdmin(req,env,url){
  const path=url.pathname;
+ if(path==='/api/telegram/brabet-cores-v64')return routeBrabetColorsV64(req,env,url);
+ if(path.startsWith('/api/adm/brabet-cores/')){const mapped=new URL(req.url);mapped.pathname='/api/adm/'+path.slice('/api/adm/brabet-cores/'.length);return routeBrabetColorsV64(new Request(mapped,req),env,mapped);}
  if(path==='/api/telegram/webhook'&&req.method==='POST')return telegramWebhook(req,env);
  if(!path.startsWith('/api/adm/'))return null;
  if(!env.R2)return err('Binding R2 indisponivel',503);
@@ -1117,6 +1122,7 @@ export async function routeAdmin(req,env,url){
  }
  // NEXO_BIBLIOTECA_CENTRAL_V7: only the Cores catalog is a shared source; no Crash data.
  if(path==='/api/adm/shared-media/for-branco'&&req.method==='POST'){
+  return err('Envie a mídia diretamente ao bot deste painel.',409);
   const payload=await req.json().catch(()=>null),id=String(payload?.id||'');
   if(!/^[a-f0-9]{32}$/.test(id))return err('ID da biblioteca Cores invalido',400);
   const catalog=await getDoc(env,K.media,[]),item=catalog.find(m=>m.id===id&&['sticker','gif'].includes(m.kind));
@@ -1169,6 +1175,7 @@ export async function routeAdmin(req,env,url){
  }
  // NEXO_PHOTO_V63
  if(path==='/api/adm/shared-media/for-brabet-branco'&&req.method==='POST'){
+  return err('Envie a mídia diretamente ao bot deste painel.',409);
   const payload=await req.json().catch(()=>null),id=String(payload?.id||'');
   if(!/^[a-f0-9]{32}$/.test(id))return err('ID da biblioteca Cores invalido',400);
   const catalog=await getDoc(env,K.media,[]),item=catalog.find(m=>m.id===id&&['sticker','gif'].includes(m.kind));
@@ -1595,6 +1602,10 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
    const all=await getDoc(env,K.media,[]);const meta={id,name:original,kind,mime,size:file.size,createdAt:now()};
    all.push(meta);await putDoc(env,K.media,all);return json({ok:true,asset:meta});
   }
+  if(path==='/api/adm/media/dedup'&&req.method==='POST'){
+   if((await settings()).botEnabled)return err('Pause o bot Cores antes de limpar a biblioteca',409);
+   const old=await getDoc(env,K.media,[]),result=cleanMedia(old,usedAssets(await strategies(),await getDoc(env,K.strategies,[]),await globalDoc(env)));
+   if(result.removed.length){await putDoc(env,ROOT+'media/backup-v64-'+crypto.randomUUID()+'.json',old);await putDoc(env,K.media,result.items)}return json({ok:true,removed:result.removed.length});}
   if(path==='/api/adm/media'&&req.method==='GET')return json({ok:true,items:await getDoc(env,K.media,[])});
   const mf=path.match(/^\/api\/adm\/media\/([a-f0-9]{32})$/);
   if(mf&&req.method==='GET'){

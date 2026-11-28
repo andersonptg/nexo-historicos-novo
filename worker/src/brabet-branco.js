@@ -1,3 +1,4 @@
+import {sameMedia,cleanMedia,usedAssets} from './nexo-media-own.js'; // NEXO_V64_OWN_MEDIA
 import {whitePhoto} from './nexo-white-photo-v63.js'; // NEXO_PHOTO_V63
 // NEXO_BRANCO_V11_UNIFICADO
 // NEXO BRANCO VIP V1 — isolated R2 namespace, standalone Telegram bot.
@@ -28,7 +29,7 @@ async function cryptoKey(env){if(secret(env).length<32)throw Error('Configure o 
 const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a)));
 const un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function saveToken(env,token){const iv=crypto.getRandomValues(new Uint8Array(12));const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf.encode('NEXO-BRABET-BRANCO-1')},await cryptoKey(env),utf.encode(token));await put(env,KEY.token,{v:1,iv:b64(iv),cipher:b64(cipher)})}
-async function openToken(env){const stored=await get(env,KEY.token,null);if(!stored)return null;const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(stored.iv),additionalData:utf.encode('NEXO-BRABET-BRANCO-1')},await cryptoKey(env),un64(stored.cipher));return new TextDecoder().decode(raw)}
+export async function openToken(env){const stored=await get(env,KEY.token,null);if(!stored)return null;const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(stored.iv),additionalData:utf.encode('NEXO-BRABET-BRANCO-1')},await cryptoKey(env),un64(stored.cipher));return new TextDecoder().decode(raw)}
 async function stats(env){return get(env,ROOT+'scores.json',{})}
 function validCfg(b,prev){
  if(!b||typeof b!=='object')throw Error('JSON invalido');
@@ -87,6 +88,12 @@ export async function brabetBrancoAdmin(req,env,url){
   await put(env,KEY.cfg,next);return j({ok:true,config:next})
  }
  // NEXO_BRANCO_MEDIA_V5: isolated under nexo-brabet-branco/v1/, never touches Crash or Cores.
+ if(p==='/api/adm/brabet-branco/media/dedup'&&req.method==='POST'){
+   if(cfg.enabled)return fail('Pause o motor antes de limpar a biblioteca',409);
+   const result=cleanMedia(media,usedAssets(cfg.templates));
+   if(result.removed.length){await put(env,ROOT+'media-backup-v64-'+crypto.randomUUID()+'.json',media);await put(env,KEY.media,result.items)}
+   return j({ok:true,removed:result.removed.length});
+ }
  if(p==='/api/adm/brabet-branco/media/import'&&req.method==='POST'){
   const b=await req.json().catch(()=>null);
   if(!b||typeof b.data!=='string'||b.data.length>6800000||typeof b.mime!=='string'||typeof b.name!=='string')return fail('Arquivo invalido ou excede limite',400);
@@ -113,10 +120,11 @@ export async function brabetBrancoAdmin(req,env,url){
   catch(e){return fail('Telegram recusou importar: '+String(e.message||e).slice(0,130),502)}
   const x=telegramResp.result?.sticker||telegramResp.result?.animation;
   if(!x?.file_id)return fail('Telegram aceitou mas nao informou file_id; revise o privado do bot',502);
+   const duplicate=media.find(m=>sameMedia(m,{kind,fileId:x.file_id,fileUniqueId:x.file_unique_id}));if(duplicate)return j({ok:true,id:duplicate.id,name:duplicate.name,kind,duplicate:true});
   const id='b'+crypto.randomUUID().replaceAll('-',''),name=b.name.slice(0,60).trim()||('BRANCO '+kind);
   try{
    await env.R2.put(ROOT+'preview/'+id,raw,{httpMetadata:{contentType:mime}});
-   await put(env,KEY.media,[...media,{id,kind,fileId:x.file_id,mime,name,createdAt:Date.now(),origin:'admin-upload-branco'}].slice(-100));
+   await put(env,KEY.media,[...media,{id,kind,fileId:x.file_id,fileUniqueId:x.file_unique_id||null,mime,name,createdAt:Date.now(),origin:'admin-upload-branco'}].slice(-100));
   }catch(e){return fail('Telegram recebeu, mas R2 nao salvou. Nao repita sem conferir biblioteca: '+String(e.message||e).slice(0,90),502)}
   return j({ok:true,id,name,kind,notice:'Importado para a biblioteca Branco VIP e enviado ao privado do bot Branco.'});
  }
@@ -208,9 +216,9 @@ export async function brabetBrancoSync(req,env,url,tokenOK){
   if(!m||!/^b[a-f0-9]{32}$/.test(m.id)||!mediaKind(m.kind)||typeof m.fileId!=='string'||m.fileId.length>350||!['image/webp','image/jpeg','image/png','image/gif','video/mp4','application/x-tgsticker','video/webm'].includes(m.mime)||typeof b.data!=='string'||b.data.length>7_000_000)return fail('Midia invalida');
   if(!/^[-A-Za-z0-9_+/=]+$/.test(b.data))return fail('Base64 invalido');
   const raw=Uint8Array.from(atob(b.data),c=>c.charCodeAt(0));if(raw.length>5*1024*1024||raw.length<30)return fail('Previa excede 5MB ou esta vazia');
-  const list=await get(env,KEY.media,[]);if(list.some(x=>x.id===m.id))return j({ok:true,duplicate:true});
+  const list=await get(env,KEY.media,[]);if(list.some(x=>x.id===m.id||sameMedia(x,m)))return j({ok:true,duplicate:true});
   await env.R2.put(ROOT+'preview/'+m.id,raw,{httpMetadata:{contentType:m.mime}});
-  await put(env,KEY.media,[...list,{id:m.id,kind:m.kind,fileId:m.fileId,mime:m.mime,name:String(m.name||m.kind).slice(0,60),createdAt:Date.now()}].slice(-100));return j({ok:true})
+  await put(env,KEY.media,[...list,{id:m.id,kind:m.kind,fileId:m.fileId,fileUniqueId:typeof m.fileUniqueId==='string'?m.fileUniqueId.slice(0,150):null,mime:m.mime,name:String(m.name||m.kind).slice(0,60),createdAt:Date.now()}].slice(-100));return j({ok:true})
  }
  if(p==='/api/brabet-branco/scores'&&req.method==='POST'){
   const b=await req.json().catch(()=>null);if(!b||!Number.isSafeInteger(b.seq)||b.seq<0||!/^\d{4}-\d{2}-\d{2}$/.test(b.day)||!Array.isArray(b.scores)||![6,defs.length].includes(b.scores.length))return fail('Placar invalido');

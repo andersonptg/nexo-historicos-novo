@@ -51,10 +51,11 @@
     const dock = el('nav','v5-dock');
     dock.id = 'v5-dock';
     for (const [id,icon,label] of [
-      ['geral','⌂','Início'], ['cores','🔴⚫','BLITZ Cores'], ['branco','⚪','BLITZ Branco'], ['brabet','⚪','BRABET Branco'],
+      ['geral','⌂','Início'], ['cores','🔴⚫','BLITZ Cores'], ['branco','⚪','BLITZ Branco'], ['brabet','⚪','BRABET Branco'], ['brabet-cores','◆','BRABET Cores'],
       ['midias','▣','Mídias']
     ]) {
       if(id==='cores'){const b=el('button','v5-dock-item');b.type='button';b.append(el('span','v5-dock-icon',icon),el('span','',label));b.onclick=()=>{const p=get('nexo-cores-menu');p.hidden=!p.hidden;};dock.append(b);continue;}
+      if(id==='brabet-cores'){const a=el('a','v5-dock-item');a.href='/brabet-cores.html';a.append(el('span','v5-dock-icon',icon),el('span','',label));dock.append(a);continue;} // NEXO_V64_OWN_MEDIA
       if(id==='brabet'){const a=el('a','v5-dock-item');a.href='/brabet-branco.html';a.append(el('span','v5-dock-icon',icon),el('span','',label));dock.append(a);continue;}
       if (id==='branco') { const a=el('a','v5-dock-item');a.href='/branco-vip.html';a.append(el('span','v5-dock-icon',icon),el('span','',label));dock.append(a);continue; }
       const b = el('button','v5-dock-item');
@@ -357,3 +358,5 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initV5,{once:true});
   else initV5();
 })();
+
+;(()=>{function mount(){const host=document.getElementById('page-midias');if(!host||document.getElementById('nexo-clean-media-v64'))return;const b=document.createElement('button');b.id='nexo-clean-media-v64';b.textContent='Retirar duplicados não utilizados (BLITZ Cores)';b.onclick=async()=>{if(!confirm('Retirar apenas mídias idênticas sem vínculo?'))return;try{const r=await fetch('/api/adm/media/dedup',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const j=await r.json();if(!j.ok)throw Error(j.error);alert(j.removed+' duplicatas retiradas.');location.reload()}catch(e){alert(e.message)}};host.prepend(b)}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount()})();

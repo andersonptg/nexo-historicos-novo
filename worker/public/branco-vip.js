@@ -26,18 +26,9 @@ function updatePreview(){
  if(e==='entry'){$('msgPreview').textContent='BLITZ PRO BRANCO\n     ▫️17:25▫️29\n(Principal 17:24–17:26 | Proteção 17:28–17:30)';return;}
  $('msgPreview').textContent=template($('template').value,{hora:'17',minuto:'25',numero:'29',janela:'17:24–17:26 e 17:28–17:30',estrategia:'Branco + vizinhos'});
 }
-function renderPicker(){
- const type=$('mediaType').value;
- if(type==='text'){$('mediaPicker').innerHTML='<p class="muted">Somente TEXTO: nenhuma figurinha sera enviada.</p>';return;}
- const local=(state.media||[]).filter(m=>m.kind===type).map(m=>({...m,source:'white'}));
- const shared=(sharedMedia||[]).filter(m=>m.kind===type).map(m=>({...m,source:'colors'}));
- const card=m=>{const id=m.source==='colors'?'cores:'+m.id:m.id;const url=m.source==='colors'?sharedPreviewUrl(m.id):previewUrl(m.id);const isVideo=m.mime==='video/mp4'||m.mime==='video/webm';const videoUrl=m.source==='colors'&&m.mime==='video/webm'?sharedPreviewUrl(m.id,true):url;const visual=isVideo?`<video muted playsinline loop autoplay src="${videoUrl}"></video>`:`<img loading="lazy" src="${url}" alt="Prévia ${esc(m.name)}">`;
- return `<div class="asset" data-id="${esc(id)}">${visual}<small>${esc(m.name)} · ${m.source==='colors'?'Biblioteca central':'Branco VIP'}</small></div>`};
- $('mediaPicker').innerHTML='<h3>Biblioteca central das Cores · '+shared.length+' mídias</h3>'+shared.map(card).join('')+'<h3>Já vinculadas ao Branco · '+local.length+'</h3>'+local.map(card).join('')||'<span class="muted">Envie figurinhas ao bot Cores e atualize a biblioteca.</span>';
- for(const e of $('mediaPicker').querySelectorAll('.asset')){e.classList.toggle('selected',e.dataset.id===assetId);e.onclick=()=>{assetId=e.dataset.id;for(const other of $('mediaPicker').querySelectorAll('.asset'))other.classList.toggle('selected',other===e)}}
-}
+function renderPicker(){const type=$('mediaType').value;if(type==='text'){$('mediaPicker').innerHTML='<p>Somente texto.</p>';return;}const rows=(state.media||[]).filter(m=>m.kind===type);$('mediaPicker').innerHTML='<h3>Biblioteca exclusiva deste bot</h3>'+rows.map(mediaHTML).join('');for(const e of $('mediaPicker').querySelectorAll('.asset')){e.classList.toggle('selected',e.dataset.id===assetId);e.onclick=()=>{assetId=e.dataset.id;for(const other of $('mediaPicker').querySelectorAll('.asset'))other.classList.toggle('selected',other===e);};}}
+async function reload(){state=await api('');render();}
 
-async function reload(){const results=await Promise.allSettled([api(''),pullColorsCatalog()]);if(results[0].status==='rejected')throw results[0].reason;state=results[0].value;render();if(results[1].status==='rejected')say('Biblioteca central indisponivel: '+results[1].reason.message,true)}
 $('tabs').onclick=e=>{let el=e.target.closest('[data-tab]');if(el)showTab(el.dataset.tab)};
 document.querySelectorAll('[data-go]').forEach(a=>a.onclick=e=>{e.preventDefault();showTab(a.dataset.go)});
 $('saveRedNotifications').onclick=async()=>{try{const r=await api('/config','POST',{redNotifications:$('redNotifications').checked});state.config=r.config;render();say('Notificações RED salvas; placar preservado')}catch(e){say(e.message,true)}};
@@ -50,15 +41,7 @@ $('event').onchange=loadEvent;$('template').oninput=updatePreview;$('mediaType')
 $('saveMsg').onclick=async()=>{try{
  const e=$('event').value,type=$('mediaType').value;
  if(type!=='text'&&!assetId)throw Error('Escolha uma figurinha ou GIF da biblioteca.');
- let selected=assetId;
- if(type!=='text'&&selected.startsWith('cores:')){
-  say('Vinculando a figurinha da biblioteca central ao bot Branco...');
-  const id=selected.slice(6);
-  const r=await fetch('/api/adm/shared-media/for-branco',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
-  const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)throw Error(j.error||'Falha ao vincular ao bot Branco');
-  selected=j.id;
-  const draft=$('template').value;await reload();$('template').value=draft;
- }
+ let selected=assetId;if(type!=='text'&&!state.media.some(m=>m.id===selected&&m.kind===type))throw Error('Escolha uma mídia deste bot.');
  const templates={...state.config.templates,[e]:{text:type==='text'?$('template').value:'',type,assetId:type==='text'?'':selected}};
  const r=await api('/config','POST',{templates});state.config=r.config;assetId=selected;render();say('Evento '+e.toUpperCase()+' salvo como '+(type==='text'?'TEXTO':'MIDIA')+' (nunca os dois).');
  }catch(err){say(err.message,true)}}; // NEXO_BIBLIOTECA_CENTRAL_V7
@@ -72,3 +55,6 @@ setInterval(()=>{if(!$('tab-score').classList.contains('hidden'))reload().catch(
 // NEXO_TAB_NAV_V4
 function nexoRestoreWhiteTab(){const tab=location.hash.slice(1)||'strategies';if(document.getElementById('tab-'+tab))showTab(tab);}
 window.addEventListener('popstate',nexoRestoreWhiteTab);document.addEventListener('DOMContentLoaded',nexoRestoreWhiteTab,{once:true});
+
+// NEXO_V64_OWN_MEDIA
+{const b=document.createElement('button');b.type='button';b.textContent='Retirar duplicados não utilizados';b.onclick=async()=>{try{if(!confirm('Retirar somente mídias idênticas sem vínculo?'))return;const j=await api('/media/dedup','POST',{});await reload();say(j.removed+' duplicatas retiradas.')}catch(e){say(e.message,true)}};$('reloadMedia').after(b);}
