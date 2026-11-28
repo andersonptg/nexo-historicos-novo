@@ -214,7 +214,7 @@ async function handlePrivateMessage(env,msg){
    const bot=await botInfo(env);await sendOwnerConfirmation(env,chatId,bot?.username||'');return;
  }
  if(!owner||owner.id!==chatId){if(/^\/start(?:@\w+)?$/i.test(text))await tg(env,'sendMessage',{chat_id:chatId,text:'🔐 Abra o NEXO ADM → Telegram, gere o código de vinculação e envie /vincular CODIGO aqui.'});return;}
- if(/^\/(start|stop|nexo|menu)(?:@\w+)?$/i.test(text)){await tg(env,'sendMessage',{chat_id:chatId,text:'BRABET Cores em validação; operação automática bloqueada.'});return;}
+ if(/^\/(start|stop|nexo|menu)(?:@\w+)?$/i.test(text)){await tg(env,'sendMessage',{chat_id:chatId,text:'BRABET Cores conectado. Use o painel ADM para controlar grupos, sinais e captura.'});return;}
  if(msg.sticker||msg.animation||msg.document?.mime_type==='image/gif'){
     const added=await saveReceivedMedia(env,msg);
     await tg(env,'sendMessage',{chat_id:chatId,text:added?'✅ Mídia recebida! Abra Stickers e GIFs no ADM e selecione-a para o sinal desejado.':'ℹ️ Essa mídia já está na biblioteca do NEXO.'});

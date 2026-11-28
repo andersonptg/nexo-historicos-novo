@@ -28,22 +28,30 @@ function valid(r){return r&&Number.isInteger(r.number)&&r.number>=0&&r.number<=1
 const date=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function base64(b){let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s);}
 async function asset(env,path){const r=await env.ASSETS.fetch(new Request('https://nexo-assets.internal/'+path));if(!r.ok)throw Error('Arquivo visual indisponível: '+path);return r;}
+function captureMeta(gameId){
+ const brabet=gameId==='brabet-double';
+ return {gameId:brabet?'brabet-double':'blitz-double',label:brabet?'BRABET':'Blitz',whiteAsset:brabet?'nexo-brabet-branco-v1.png':'nexo-pro-white.png',colorClass:n=>n<=7?(brabet?'nxr-red':'nxr-orange'):'nxr-black'};
+}
 export function renderMarkup(r,css,white){
  if(!valid(r))throw Error('Rodada arquivada inválida');
+ const meta=captureMeta(r.gameId||r.game_id||'blitz-double');
  const p=date.formatToParts(new Date(r.minute_epoch*1000));const f=k=>p.find(x=>x.type===k)?.value;const when=`${f('day')}/${f('month')}/${f('year')} ${f('hour')}:${f('minute')}`;
- const slots=wheelAround(r.number).map(n=>n===0?`<div class="nxr-tile nxr-white"><img alt="Branco" src="${white}"></div>`:`<div class="nxr-tile ${n<=7?'nxr-orange':'nxr-black'}"><span class="nxr-circle">${n}</span></div>`).join('');
- return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>${css}\n*{box-sizing:border-box}html,body{margin:0;padding:0;background:#171717;font-family:system-ui,sans-serif;color:white}#nxr-panel{width:720px;margin:0;overflow:hidden;padding-bottom:14px}.nxr-tile{font-size:31px}.nxr-white img{width:90%;height:90%;object-fit:contain}.nxr-marker{z-index:5}.nxr-close{font:32px system-ui}.nxr-meta{font-size:20px}</style><body><section id="nxr-panel" class="nxr-panel"><header class="nxr-header"><h2>Rodada de Double</h2><span class="nxr-close">×</span><p class="nxr-meta">Registro NEXO #${esc(r.seq)} · ${esc(when)}</p></header><div class="nxr-strip"><div class="nxr-slots">${slots}</div><i class="nxr-marker"></i></div><p class="nxr-note">Blitz · Posição na roleta fixa · horário de Brasília (precisão de minuto)</p></section></body></html>`;
+ const slots=wheelAround(r.number).map(n=>n===0?`<div class="nxr-tile nxr-white"><img alt="Branco" src="${white}"></div>`:`<div class="nxr-tile ${meta.colorClass(n)}"><span class="nxr-circle">${n}</span></div>`).join('');
+ return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>${css}
+*{box-sizing:border-box}html,body{margin:0;padding:0;background:#171717;font-family:system-ui,sans-serif;color:white}#nxr-panel{width:720px;margin:0;overflow:hidden;padding-bottom:14px}.nxr-tile{font-size:31px}.nxr-red{background:#df394d}.nxr-white img{width:90%;height:90%;object-fit:contain}.nxr-marker{z-index:5}.nxr-close{font:32px system-ui}.nxr-meta{font-size:20px}</style><body><section id="nxr-panel" class="nxr-panel"><header class="nxr-header"><h2>Rodada de Double</h2><span class="nxr-close">×</span><p class="nxr-meta">Registro NEXO #${esc(r.seq)} · ${esc(when)}</p></header><div class="nxr-strip"><div class="nxr-slots">${slots}</div><i class="nxr-marker"></i></div><p class="nxr-note">${meta.label} · Posição na roleta fixa · horário de Brasília (precisão de minuto)</p></section></body></html>`;
 }
 async function screenshot(env,r){
  if(!valid(r))throw Error('Rodada inválida');
  if(typeof env.NEXO_COLORS_BROWSER?.quickAction!=='function')throw Error('Browser Run não disponível');
+ const meta=captureMeta(r.gameId||r.game_id||'blitz-double');
  const css=await (await asset(env,'nexo-registro-v4.css')).text();let white='';
  if(wheelAround(r.number).includes(0)){
-  const img=new Uint8Array(await (await asset(env,'nexo-pro-white.png')).arrayBuffer());
+  const img=new Uint8Array(await (await asset(env,meta.whiteAsset)).arrayBuffer());
   if(img.length<8||img[0]!==137||img[1]!==80||img.length>2000000)throw Error('Imagem original do Branco inválida');
   white='data:image/png;base64,'+base64(img);
  }
- const res=await env.NEXO_COLORS_BROWSER.quickAction('screenshot',{html:renderMarkup(r,css,white),selector:'#nxr-panel',viewport:{width:720,height:720,deviceScaleFactor:2},screenshotOptions:{type:'png'}});
+ const row={...r,gameId:meta.gameId};
+ const res=await env.NEXO_COLORS_BROWSER.quickAction('screenshot',{html:renderMarkup(row,css,white),selector:'#nxr-panel',viewport:{width:720,height:720,deviceScaleFactor:2},screenshotOptions:{type:'png'}});
  if(!res.ok)throw Error('Browser Run HTTP '+res.status);
  const bytes=new Uint8Array(await res.arrayBuffer());
  if(bytes.length<100||bytes[0]!==137||bytes[1]!==80||bytes[2]!==78||bytes[3]!==71)throw Error('Captura não retornou PNG');
@@ -67,7 +75,7 @@ export async function captureAdmin(req,env,path,latest){
 }
 export async function captureResult(env,evt,{groups,sent,send,reply}){
  // Only post-settlement records; no new signals, no links, no new recipients.
- if(evt.gameId!=='blitz-double'||!['win_black','win_red','win_white','red'].includes(evt.type)||!valid(evt)||!Number.isSafeInteger(evt.at)||fresh()-evt.at>MAX_AGE||fresh()<evt.at-5)return;
+ if(!['blitz-double','brabet-double'].includes(evt.gameId)||!['win_black','win_red','win_white','red'].includes(evt.type)||!valid(evt)||!Number.isSafeInteger(evt.at)||fresh()-evt.at>MAX_AGE||fresh()<evt.at-5)return;
  const cfg={...defaults,...await get(env,CONFIG,{})};if(!cfg.enabled||!cfg.previewAt||evt.at<(cfg.enabledSince||0)||(evt.type==='red'&&!cfg.includeRed))return;
  const eligible=[];
  for(const g of (await groups()).filter(g=>g.selected&&g.admin&&/^-\d{1,20}$/.test(String(g.id))).slice(0,5)){
@@ -96,7 +104,7 @@ export async function captureResult(env,evt,{groups,sent,send,reply}){
 
 // Enqueue only an already-settled, stored result. No browser or Telegram call here.
 export async function queueCapture(env,evt){
- if(evt?.gameId!=='blitz-double'||!['win_black','win_red','win_white','red'].includes(evt.type)||!valid(evt)||!Number.isSafeInteger(evt.at)||fresh()-evt.at>MAX_AGE||fresh()<evt.at-5||typeof evt.id!=='string'||!evt.id||!/^[a-zA-Z0-9_-]{1,90}$/.test(String(evt.roundId)))return false;
+ if(!['blitz-double','brabet-double'].includes(evt?.gameId)||!['win_black','win_red','win_white','red'].includes(evt.type)||!valid(evt)||!Number.isSafeInteger(evt.at)||fresh()-evt.at>MAX_AGE||fresh()<evt.at-5||typeof evt.id!=='string'||!evt.id||!/^[a-zA-Z0-9_-]{1,90}$/.test(String(evt.roundId)))return false;
  const cfg={...defaults,...await get(env,CONFIG,{})};
  if(!cfg.enabled||!cfg.previewAt||evt.at<(cfg.enabledSince||0)||(evt.type==='red'&&!cfg.includeRed))return false;
  const key=QUEUE+String(evt.seq).padStart(16,'0')+'-'+evt.roundId+'.json';
