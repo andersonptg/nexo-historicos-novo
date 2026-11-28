@@ -1,0 +1,11 @@
+/* NEXO V6: visual exclusivamente administrativo */
+.v5-dock{gap:6px!important;padding-left:8px!important;padding-right:8px!important}
+.v5-dock .v5-dock-item,.v11-adm-bottom a{border:1px solid #385168!important;border-radius:17px!important;background:linear-gradient(155deg,#1c3046,#102033)!important;min-height:48px;box-shadow:0 3px 8px #0003;color:#e4efff!important;transition:transform .15s,border-color .15s}
+.v5-dock .v5-dock-item.is-active,.v5-dock .v5-dock-item.current,.v11-adm-bottom a.current{border-color:#4ad6be!important;background:linear-gradient(155deg,#185d57,#143747)!important;color:#b8ffe9!important}
+.v5-dock .v5-dock-item:active,.v11-adm-bottom a:active{transform:scale(.96)}
+.v5-dock .v5-dock-item:focus-visible,.v11-adm-bottom a:focus-visible{outline:2px solid #8bf8e1;outline-offset:2px}
+[data-tab],#nav button{border-radius:15px!important}
+.nexo-v6-private{padding:14px;margin:14px 0;border:1px solid #43627b;border-radius:18px;background:#14263b;color:#e9f4ff}
+.nexo-v6-private label{display:flex;align-items:center;gap:10px;margin:8px 0}
+.nexo-v6-private button{border-radius:14px;min-height:44px;padding:10px 16px}
+.nexo-v6-private p{font-size:.86rem;line-height:1.45}

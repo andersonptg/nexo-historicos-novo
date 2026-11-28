@@ -28,6 +28,8 @@ async function stats(env){return get(env,ROOT+'scores.json',{})}
 function validCfg(b,prev){
  if(!b||typeof b!=='object')throw Error('JSON invalido');
  const cfg={...prev};
+ // NEXO_V6_PRIVADO
+ if(b.privateOnly!==undefined){if(typeof b.privateOnly!=="boolean")throw Error("Modo privado invalido");if(prev.enabled)throw Error("Pause o robo antes de alterar o modo privado");cfg.privateOnly=b.privateOnly;}
  if(typeof b.enabled==='boolean')cfg.enabled=b.enabled;
  if(b.captureEnabled!==undefined){if(typeof b.captureEnabled!=='boolean')throw Error('Captura deve ser verdadeiro ou falso');cfg.captureEnabled=b.captureEnabled;}
  if(b.entryLinkEnabled!==undefined){if(typeof b.entryLinkEnabled!=='boolean')throw Error('Link ativo invalido');cfg.entryLinkEnabled=b.entryLinkEnabled}
@@ -156,7 +158,7 @@ export async function brancoVipSync(req,env,url,tokenOK){
  }
  if(p==='/api/branco-vip/sync'&&req.method==='GET'){
   let token=null;try{token=await openToken(env)}catch(e){return fail('Chave de criptografia indisponivel',503)}
-  return j({ok:true,config:cfg,groups,media,ownerId:String(owner?.id||''),botToken:token});
+  return j({ok:true,config:{...cfg,sendPrivate:cfg.privateOnly===true||cfg.sendPrivate===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
  }
  if(p==='/api/branco-vip/capture-events'&&req.method==='GET'){
   const queue=await get(env,ROOT+'capture-queue.json',[]);

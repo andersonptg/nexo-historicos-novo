@@ -28,6 +28,8 @@ async function stats(env){return get(env,ROOT+'scores.json',{})}
 function validCfg(b,prev){
  if(!b||typeof b!=='object')throw Error('JSON invalido');
  const cfg={...prev};
+ // NEXO_V6_PRIVADO
+ if(b.privateOnly!==undefined){if(typeof b.privateOnly!=="boolean")throw Error("Modo privado invalido");if(prev.enabled)throw Error("Pause o robo antes de alterar o modo privado");cfg.privateOnly=b.privateOnly;}
  if(typeof b.enabled==='boolean')cfg.enabled=b.enabled;
  if(b.captureEnabled!==undefined){if(typeof b.captureEnabled!=='boolean')throw Error('Captura deve ser verdadeiro ou falso');cfg.captureEnabled=b.captureEnabled;}
  if(b.entryLinkEnabled!==undefined){if(typeof b.entryLinkEnabled!=='boolean')throw Error('Link ativo invalido');cfg.entryLinkEnabled=b.entryLinkEnabled}
@@ -74,7 +76,7 @@ export async function brabetBrancoAdmin(req,env,url){
   const b=await req.json().catch(()=>null);let next;try{next=validCfg(b,cfg)}catch(e){return fail(e.message)}
   if(Object.values(next.templates).some(x=>x.type!=='text'&&!media.some(m=>m.id===x.assetId&&m.kind===x.type)))return fail('Selecione uma midia existente para o evento');
   if(next.enabled&&!await get(env,KEY.token,null))return fail('Cadastre um token antes de ligar o branco',409);
-  if(next.enabled&&!(next.sendPrivate&&owner?.id)&&!groups.some(x=>x.selected&&x.admin))return fail('Vincule o privado ou selecione grupo autorizado',409);
+  if(next.enabled&&!(next.privateOnly===true?owner?.id:(next.sendPrivate&&owner?.id)||groups.some(x=>x.selected&&x.admin)))return fail('Vincule o privado ou selecione grupo autorizado',409);
   await put(env,KEY.cfg,next);return j({ok:true,config:next})
  }
  // NEXO_BRANCO_MEDIA_V5: isolated under nexo-brabet-branco/v1/, never touches Crash or Cores.
@@ -164,7 +166,7 @@ export async function brabetBrancoSync(req,env,url,tokenOK){
  }
  if(p==='/api/brabet-branco/sync'&&req.method==='GET'){
   let token=null;try{token=await openToken(env)}catch(e){return fail('Chave de criptografia indisponivel',503)}
-  return j({ok:true,config:cfg,groups,media,ownerId:String(owner?.id||''),botToken:token});
+  return j({ok:true,config:{...cfg,sendPrivate:cfg.privateOnly===true||cfg.sendPrivate===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
  }
  if(p==='/api/brabet-branco/capture-events'&&req.method==='GET'){
   const queue=await get(env,ROOT+'capture-queue.json',[]);
