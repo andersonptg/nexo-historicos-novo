@@ -1,0 +1,10 @@
+/* NEXO_V86_NAV_CAPTURE - visual polish without changing game colors */
+html body :is(button,a.v5-dock-item,[role="button"]){touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+html body :is(button,a.v5-dock-item):focus-visible{outline:2px solid #59cdb9;outline-offset:2px}
+html body #v5-dock .v5-dock-icon{filter:drop-shadow(0 0 3px color-mix(in srgb,var(--neon,#59d6c1) 60%,transparent))}
+html body #v5-dock :is(.current,.is-active){box-shadow:0 0 7px color-mix(in srgb,var(--neon,#59d6c1) 28%,transparent)!important}
+html body :is(#tab-capture,#tab-messages,#page-estrategias,#page-telegram) :is(.strategy,.panel,.v17-section,.v8-card){border-radius:16px;box-shadow:0 1px 6px #1da9a00a}
+html body :is(#tab-capture,#tab-messages,#page-estrategias,#page-telegram) button{transition:background-color .12s ease,border-color .12s ease!important}
+html body :is([id^="page-"],[id^="tab-"]){animation:none!important;transition:none!important}
+html body :is(#tab-capture,#tab-messages) .preview{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){html body :is(button,a.v5-dock-item){transition:none!important}}
