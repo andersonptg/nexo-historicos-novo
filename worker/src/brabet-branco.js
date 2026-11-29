@@ -20,7 +20,12 @@ const defs=[
  ,{id:'branco-r7',name:'Formação de minutos',description:'Duas coloridas entre pretas: concatenação dos dígitos. Apenas minuto futuro; proteção +4.'},
  {id:'branco-r8',name:'Preta + minuto do branco',description:'Preta imediatamente antes de branco no mesmo minuto: somar número e minuto. Apenas horário futuro; proteção +4.'},
  {id:'branco-r9',name:'Soma em duas etapas',description:'Duas pretas e branco no mesmo minuto da última preta: somar a preta ao minuto; aguardar o minuto calculado fechar e somar suas coloridas. Apenas horário futuro; proteção +4.'}
+ ,{id:'branco-r10',name:'Duplo Branco — Minuto',description:'Diferença positiva de 1 a 9 entre vizinhos de dois brancos no mesmo minuto; próximo final igual à diferença e proteção +4.'},
+ {id:'branco-r11',name:'Duplo Branco — Devedora',description:'Diferença positiva entre vizinhos de dois brancos no mesmo minuto; aguardar repetição da pedra e observar até 4 casas.'},
+ {id:'branco-r12',name:'4 seguido de Branco',description:'4 e branco consecutivos no mesmo minuto: +10 minutos; proteção +4.'},
+ {id:'branco-r13',name:'Branco seguido de 11',description:'Branco e 11 consecutivos no mesmo minuto ou minuto seguinte: minuto do branco +10, primeira casa; proteção +4.'}
 ];
+// NEXO_V88_BRANCOS
 // NEXO_V62_BRANCOS
 const defaults=()=>({version:1,privateOnly:false,captureDirection:'left',enabled:false,revision:0,protection:true,offset:4,houses4:4,houses11:4,captureEnabled:false,captureCaption:'',sendPrivate:false,redNotifications:true,entryLinkEnabled:false,entryLinkReply:false,entryLinkName:'Entre aqui',entryLinkUrl:'',replyToEntry:true,debtPriority:true,debtEnterNow:true,debtHouseMessages:true,deleteHouseMessages:true,templates:{attention:{text:'⚠️ ATENÇÃO · BRANCO',type:'text',assetId:''},entry:{text:'BRABET PRO BRANCO\nJanela: {janela}',type:'text',assetId:''},green:{text:'✅ GREEN BRANCO',type:'text',assetId:''},red:{text:'🔴 RED BRANCO',type:'text',assetId:''}},strategies:defs.map((x,i)=>({...x,enabled:i<6})),updatedAt:0});
 const normalizeCfg=x=>({...defaults(),...x,captureDirection:'left',templates:redTemplates(x?.templates??defaults().templates),captureCaption:x?.captureCaption??'',captureEnabled:x?.captureEnabled===true,redNotifications:x?.redNotifications!==false,replyToEntry:x?.replyToEntry!==false,debtPriority:x?.debtPriority!==false,debtEnterNow:x?.debtEnterNow!==false,debtHouseMessages:x?.debtHouseMessages!==false,deleteHouseMessages:x?.deleteHouseMessages!==false,protection:true,offset:4,strategies:defs.map((d,i)=>({...d,enabled:x?.strategies?.find(s=>s.id===d.id)?.enabled??(i<6)})),houses4:Number.isInteger(x?.houses4)?x.houses4:4,houses11:Number.isInteger(x?.houses11)?x.houses11:4});
@@ -57,7 +62,7 @@ export function validCfg(b,prev){ // NEXO_WHITE_V75
  cfg.protection=true;
  cfg.offset=4;
  for(const field of ['houses4','houses11']){if(b[field]!==undefined){if(!Number.isInteger(b[field])||b[field]<1||b[field]>30)throw Error('Casas devem ficar de 1 a 30');cfg[field]=b[field]}}
- if(b.strategies!==undefined){if(!Array.isArray(b.strategies)||b.strategies.length!==defs.length||defs.some((d,i)=>b.strategies[i]?.id!==d.id||typeof b.strategies[i].enabled!=='boolean'))throw Error('As nove estrategias sao fixas e nao podem ser excluidas');cfg.strategies=defs.map((d,i)=>({...d,enabled:b.strategies[i].enabled}))}
+ if(b.strategies!==undefined){if(!Array.isArray(b.strategies)||b.strategies.length!==defs.length||defs.some((d,i)=>b.strategies[i]?.id!==d.id||typeof b.strategies[i].enabled!=='boolean'))throw Error('As treze estrategias sao fixas e nao podem ser excluidas');cfg.strategies=defs.map((d,i)=>({...d,enabled:b.strategies[i].enabled}))}
  if(b.templates!==undefined){if(!b.templates||typeof b.templates!=='object')throw Error('Modelos invalidos');const all=cfg.templates={...cfg.templates};for(const e of events){if(!b.templates[e])continue;const x=b.templates[e],type=x.type||'text';if(!['text','sticker','gif'].includes(type)||typeof x.text!=='string'||x.text.length>1500)throw Error('Modelo invalido em '+e);all[e]={type,text:type==='text'?x.text:'',assetId:type==='text'?'':String(x.assetId||'')}; /* NEXO_BIBLIOTECA_CENTRAL_V7 */}}
  cfg.revision=(Number(prev.revision)||0)+1;cfg.updatedAt=Math.floor(Date.now()/1000);return cfg;
 }
@@ -239,10 +244,11 @@ export async function brabetBrancoSync(req,env,url,tokenOK){
   await put(env,KEY.media,[...list,{id:m.id,kind:m.kind,fileId:m.fileId,fileUniqueId:typeof m.fileUniqueId==='string'?m.fileUniqueId.slice(0,150):null,mime:m.mime,name:String(m.name||m.kind).slice(0,60),createdAt:Date.now()}].slice(-100));return j({ok:true})
  }
  if(p==='/api/brabet-branco/scores'&&req.method==='POST'){
-  const b=await req.json().catch(()=>null);if(!b||!Number.isSafeInteger(b.seq)||b.seq<0||!/^\d{4}-\d{2}-\d{2}$/.test(b.day)||!Array.isArray(b.scores)||![6,defs.length].includes(b.scores.length))return fail('Placar invalido');
+  const b=await req.json().catch(()=>null);if(!b||!Number.isSafeInteger(b.seq)||b.seq<0||!/^\d{4}-\d{2}-\d{2}$/.test(b.day)||!Array.isArray(b.scores)||![6,9,defs.length].includes(b.scores.length))return fail('Placar invalido');
   const previous=await get(env,ROOT+'scores-checkpoint.json',null);
   if(previous&&previous.day===b.day&&b.seq<previous.seq)return fail('Snapshot anterior',409);
   const out={};for(const x of b.scores){if(!defs.some(d=>d.id===x.id)||out[x.id]||!['entries','green','red'].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0&&x[k]<=1000000))return fail('Contador invalido');out[x.id]={day:b.day,entries:x.entries,green:x.green,red:x.red,accuracy:(x.green+x.red)?Math.round(x.green*1000/(x.green+x.red))/10:null}}
+  if(b.scores.length<defs.length){const prior=await stats(env);for(const d of defs){if(!out[d.id]&&prior[d.id]?.day===b.day)out[d.id]=prior[d.id];}}
   await put(env,ROOT+'scores.json',out);
   await put(env,ROOT+'scores-checkpoint.json',{day:b.day,seq:b.seq,updatedAt:Date.now()});
   await put(env,ROOT+'capture-score-snapshot.json',{day:b.day,scores:out});
