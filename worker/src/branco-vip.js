@@ -1,3 +1,4 @@
+// NEXO_BRANCOS_V84
 // NEXO_V83_TELEGRAM_CAPTURA
 // NEXO_BLITZ_DESTINOS_V79
 // NEXO_PRIVATE_V76
@@ -20,8 +21,8 @@ const defs=[
  {id:'branco-r9',name:'Soma em duas etapas',description:'Duas pretas e branco no mesmo minuto da última preta: somar a preta ao minuto; aguardar o minuto calculado fechar e somar suas coloridas. Apenas horário futuro; proteção +4.'}
 ];
 // NEXO_V62_BRANCOS
-const defaults=()=>({version:1,privateOnly:false,captureDirection:null,enabled:false,revision:0,protection:true,offset:4,houses4:4,houses11:4,captureEnabled:false,captureCaption:'',redNotifications:true,entryLinkEnabled:false,entryLinkReply:false,entryLinkName:'Entre aqui',entryLinkUrl:'',replyToEntry:true,debtPriority:true,debtEnterNow:true,debtHouseMessages:true,deleteHouseMessages:true,templates:{attention:{text:'⚠️ ATENÇÃO · BRANCO',type:'text',assetId:''},entry:{text:'BLITZ PRO BRANCO\n     ▫️{hora}:{minuto}▫️{numero}',type:'text',assetId:''},green:{text:'✅ GREEN BRANCO',type:'text',assetId:''},red:{text:'🔴 RED BRANCO',type:'text',assetId:''}},strategies:defs.map((x,i)=>({...x,enabled:i<6})),updatedAt:0});
-const normalizeCfg=x=>({...defaults(),...x,captureEnabled:x?.captureEnabled===true,redNotifications:x?.redNotifications!==false,replyToEntry:x?.replyToEntry!==false,debtPriority:x?.debtPriority!==false,debtEnterNow:x?.debtEnterNow!==false,debtHouseMessages:x?.debtHouseMessages!==false,deleteHouseMessages:x?.deleteHouseMessages!==false,protection:true,offset:4,strategies:defs.map((d,i)=>({...d,enabled:x?.strategies?.find(s=>s.id===d.id)?.enabled??(i<6)})),houses4:Number.isInteger(x?.houses4)?x.houses4:4,houses11:Number.isInteger(x?.houses11)?x.houses11:4});
+const defaults=()=>({version:1,privateOnly:false,captureDirection:'left',enabled:false,revision:0,protection:true,offset:4,houses4:4,houses11:4,captureEnabled:false,captureCaption:'',redNotifications:true,entryLinkEnabled:false,entryLinkReply:false,entryLinkName:'Entre aqui',entryLinkUrl:'',replyToEntry:true,debtPriority:true,debtEnterNow:true,debtHouseMessages:true,deleteHouseMessages:true,templates:{attention:{text:'⚠️ ATENÇÃO · BRANCO',type:'text',assetId:''},entry:{text:'BLITZ PRO BRANCO\n     ▫️{hora}:{minuto}▫️{numero}',type:'text',assetId:''},green:{text:'✅ GREEN BRANCO',type:'text',assetId:''},red:{text:'🔴 RED BRANCO',type:'text',assetId:''}},strategies:defs.map((x,i)=>({...x,enabled:i<6})),updatedAt:0});
+const normalizeCfg=x=>({...defaults(),...x,captureDirection:'left',captureEnabled:x?.captureEnabled===true,redNotifications:x?.redNotifications!==false,replyToEntry:x?.replyToEntry!==false,debtPriority:x?.debtPriority!==false,debtEnterNow:x?.debtEnterNow!==false,debtHouseMessages:x?.debtHouseMessages!==false,deleteHouseMessages:x?.deleteHouseMessages!==false,protection:true,offset:4,strategies:defs.map((d,i)=>({...d,enabled:x?.strategies?.find(s=>s.id===d.id)?.enabled??(i<6)})),houses4:Number.isInteger(x?.houses4)?x.houses4:4,houses11:Number.isInteger(x?.houses11)?x.houses11:4});
 const j=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail=(e,status=400)=>j({ok:false,error:e},status);
 const get=async(env,k,d)=>{const r=await env.R2.get(k);if(!r)return structuredClone(d);try{return await r.json()}catch{throw Error('JSON corrompido em '+k)}};
@@ -42,7 +43,7 @@ export function validCfg(b,prev){ // NEXO_WHITE_V75
  if(typeof b.enabled==='boolean')cfg.enabled=b.enabled;
  // Changing destinations never authorizes a running motor to send to new chats.
  if(b.privateOnly!==undefined&&b.privateOnly!==(prev.privateOnly===true))cfg.enabled=false;
- if(b.captureDirection!==undefined){if(!['left','right'].includes(b.captureDirection))throw Error('Direcao da captura invalida');cfg.captureDirection=b.captureDirection;}
+ if(b.captureDirection!==undefined){if(!['left','right'].includes(b.captureDirection))throw Error('Direcao da captura invalida');cfg.captureDirection='left';}
  if(b.captureCaption!==undefined){if(typeof b.captureCaption!=='string'||b.captureCaption.length>900)throw Error('Legenda excede 900 caracteres');cfg.captureCaption=b.captureCaption;}
  if(b.captureEnabled!==undefined){if(typeof b.captureEnabled!=='boolean')throw Error('Captura deve ser verdadeiro ou falso');cfg.captureEnabled=b.captureEnabled;}
  if(b.entryLinkReply!==undefined){if(typeof b.entryLinkReply!=='boolean')throw Error('Marcacao do link invalida');cfg.entryLinkReply=b.entryLinkReply;}
@@ -189,7 +190,7 @@ export async function brancoVipSync(req,env,url,tokenOK){
   let token=null;try{token=await openToken(env)}catch(e){return fail('Chave de criptografia indisponivel',503)}
   return j({ok:true,config:{...cfg,sendPrivate:cfg.privateOnly===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
  }
- if(p==='/api/branco-vip/photo-v63'&&req.method==='POST'){if(!cfg.enabled||!cfg.captureEnabled)return fail('Captura pausada',409);return whitePhoto(req,env,'blitz-double',cfg.captureDirection||'left');}
+ if(p==='/api/branco-vip/photo-v63'&&req.method==='POST'){if(!cfg.enabled||!cfg.captureEnabled)return fail('Captura pausada',409);return whitePhoto(req,env,'blitz-double','left');}
  if(p==='/api/branco-vip/capture-events'&&req.method==='GET'){
   const queue=await get(env,ROOT+'capture-queue.json',[]);
   const nowMs=Date.now();
