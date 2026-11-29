@@ -1,3 +1,4 @@
+import {scheduledSocialCloud} from './nexo-social-cloud-v12.js';
 import {scheduledColorsCapture as scheduledBrabetCapture78} from './brabet-cores-v64.js'; // NEXO_BRABET_CAPTURE_V78
 import {brabetLiveControl} from './brabet-cores-v64.js'; // NEXO_BRABET_LIVE_V74
 import {brabetBrancoSync} from './brabet-branco.js';
@@ -403,6 +404,7 @@ export default {
   }catch(err){console.error('NEXO V1 erro:',String(err?.message||err).slice(0,150));return out({error:'Erro interno; consulte logs do Worker'},500)}
  },
  async scheduled(event,env,ctx){
+   ctx.waitUntil(scheduledSocialCloud(env).catch(()=>console.warn('NEXO SOCIAL: falha isolada no cron')));
    ctx.waitUntil(scheduledColorsCapture(env).catch(()=>console.warn('Captura Cores: falha isolada no cron')));
    ctx.waitUntil(scheduledBrabetCapture78(env).catch(()=>console.warn('Captura BRABET: falha isolada no cron')));
    ctx.waitUntil(cloudHeartbeat(env).catch(err=>console.warn('Cloud V5 kick:',String(err?.message||err).slice(0,90))));

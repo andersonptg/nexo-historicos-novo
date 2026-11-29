@@ -1,3 +1,4 @@
+import {socialCloudAdmin} from './nexo-social-cloud-v12.js';
 import {socialAdmin} from './nexo-social-v1.js'; // NEXO_SOCIAL_V1
 // NEXO_V83_TELEGRAM_CAPTURA
 // NEXO_BLITZ_DESTINOS_V79
@@ -1114,6 +1115,7 @@ export async function routeAdmin(req,env,url){
  if(path==='/api/adm/me')return json({ok:await authenticated(req,env),configured:hasPassword(env)});
  if(path==='/api/adm/local-control-panel'&&req.method==='GET')return Response.redirect(new URL('/controle-termux',req.url),302); // NEXO_TERMO_CONTROL_PUBLIC_SHELL
  if(!await authenticated(req,env))return err('Entre com a senha de administrador.',401);
+ if(path==='/api/adm/nexo-social-cloud-v12')return socialCloudAdmin(req,env);
  if(path==='/api/adm/nexo-social-v1')return socialAdmin(req,env); // NEXO_SOCIAL_V1
  if(path.startsWith('/api/adm/colors-capture')){const cap=await captureAdmin(req,env,path,()=>recentR2(env,'blitz-double'));if(cap)return cap;}
  if(path==='/api/adm/nexo-pro-public'&&req.method==='POST'){
