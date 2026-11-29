@@ -1,3 +1,4 @@
+// NEXO_CAPTURA_409_V81
 // NEXO_BLITZ_DESTINOS_V79
 // Independent post-result images, never creates entry events or changes scores.
 const ROOT='nexo-v3/colors-capture-v1/';
@@ -69,7 +70,8 @@ export async function captureAdmin(req,env,path,latest){
  if(req.method==='GET')return json({ok:true,config,available,status:await get(env,STATUS)});
  if(req.method==='PUT'&&path==='/api/adm/colors-capture'){
   const b=await req.json().catch(()=>null);if(!b||typeof b.enabled!=='boolean'||typeof b.includeRed!=='boolean'||(b.replyToEntry!==undefined&&typeof b.replyToEntry!=='boolean'))return json({ok:false,error:'Configuração inválida'},400);
-  if(b.enabled&&(!available||!config.previewAt))return json({ok:false,error:'Gere uma prévia válida antes de ativar.'},409);
+  if(b.enabled&&!available)return json({ok:false,error:'Serviço Browser Run indisponível; confira o binding NEXO_COLORS_BROWSER.'},503);
+  if(b.enabled&&!config.previewAt)return json({ok:false,error:'Gere uma prévia válida antes de ativar.'},409);
   const next={...config,enabled:b.enabled,includeRed:b.includeRed,replyToEntry:b.replyToEntry??config.replyToEntry,updatedAt:fresh(),enabledSince:b.enabled?(config.enabled?config.enabledSince||fresh():fresh()):0};await put(env,CONFIG,next);return json({ok:true,config:next,available,status:await get(env,STATUS)});
  }
  return json({ok:false,error:'Método inválido'},405);
