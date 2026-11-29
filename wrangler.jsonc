@@ -19,6 +19,7 @@
   ],
   "durable_objects": {
     "bindings": [
+      {"name": "NEXO_FREE_V90", "class_name": "NexoFreeV90"},
       {
         "name": "NEXO_COORDINATOR",
         "class_name": "NexoCoordinator"
@@ -41,7 +42,8 @@
       "new_sqlite_classes": [
         "NexoCloudCollector"
       ]
-    }
+    },
+    {"tag":"nexo_free_v90_sqlite","new_sqlite_classes":["NexoFreeV90"]}
   ],
   "vars": {
     "NEXO_ACTIVE_GAME": "blitz-double",

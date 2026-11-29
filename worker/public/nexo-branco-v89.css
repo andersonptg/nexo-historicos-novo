@@ -17,3 +17,13 @@
 .v89-exact button{border:1px solid #527590!important;border-radius:9px!important;background:#20364a!important;color:#bde3ff!important;padding:7px 12px!important;min-height:34px!important;font-size:12px!important;box-shadow:none!important}
 .v89-exact textarea{width:100%;min-height:65px;font-size:13px;resize:vertical;background:#0e1926!important;color:#edf4fc!important;border:1px solid #405970!important;border-radius:10px;padding:9px;box-sizing:border-box}
 .v89-exact output{color:#a8bacd;font-size:12px;min-height:16px}
+
+/* NEXO V90: higher contrast, independent cards, both white panels only */
+#strategies,#scores{gap:24px!important;padding:6px 0 16px!important;align-items:start!important}
+#strategies .strategy.v89-card,#scores .strategy.v89-card{background:linear-gradient(145deg,#243d57,#192c42)!important;border:1px solid #6497bb!important;border-top:3px solid #85c9f4!important;border-radius:20px!important;box-shadow:0 8px 18px #03081273!important;margin:0!important;padding:20px!important;color:#f1f7ff!important}
+#strategies .strategy.v89-card:nth-child(even),#scores .strategy.v89-card:nth-child(even){background:linear-gradient(145deg,#20384e,#16293b)!important;border-top-color:#6db6d4!important}
+#strategies .v89-card .v89-kpis>div,#scores .v89-card .v89-kpis>div{background:#101f31!important;border-color:#4b6b86!important}
+#strategies .v89-card .v89-exact{border-top:1px solid #5e7b97!important;padding-top:15px!important;margin-top:16px!important}
+#strategies .v89-card .muted,#strategies .v89-card small,#scores .v89-card small{color:#bed1e3!important}
+#strategies .v89-card .row>b,#scores .v89-card>b{font-size:1.08rem!important;color:#f3f9ff!important}
+@media(max-width:550px){#strategies .strategy.v89-card,#scores .strategy.v89-card{padding:16px!important}#strategies,#scores{gap:22px!important}}

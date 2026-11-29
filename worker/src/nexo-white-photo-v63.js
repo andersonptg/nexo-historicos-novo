@@ -1,3 +1,4 @@
+// NEXO_V90_CAPTURE_CHRONO
 const json=(o,status=200)=>new Response(JSON.stringify(o),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 function valid(x){return x&&Number.isSafeInteger(x.seq)&&x.seq>0&&Number.isSafeInteger(x.minute_epoch)&&x.minute_epoch>1600000000&&Number.isInteger(x.number)&&x.number>=0&&x.number<=14&&x.color===(x.number===0?'white':x.number<=7?'red':'black');}
 export function triplet(items,seq,minute){const rows=[];for(const s of [seq-1,seq,seq+1]){const found=items.filter(x=>x.seq===s);if(found.length!==1||!valid(found[0]))return null;rows.push(found[0]);}if(rows[1].number!==0||rows[1].minute_epoch!==minute||rows.some((x,i)=>i&&x.minute_epoch<rows[i-1].minute_epoch))return null;return rows;}
@@ -22,7 +23,7 @@ export async function whitePhotoPreview(env,game){
   for(const w of whites){const rows=triplet(items,w.seq,w.minute_epoch);if(!rows)continue;
    // Reuse the exact renderer and validation used by normal captures.
    const req=new Request('https://nexo.internal/white-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seq:w.seq,minute:w.minute_epoch,rows})});
-   return whitePhoto(req,env,game,'left');
+   return whitePhoto(req,env,game,'right');
   }
   return json({ok:false,error:'Nenhum branco recente com as duas pedras vizinhas confirmadas no histórico. Tente novamente após novas rodadas.'},409);
  }catch(e){return json({ok:false,error:'Prévia indisponível: '+String(e.message).slice(0,120)},503);}
