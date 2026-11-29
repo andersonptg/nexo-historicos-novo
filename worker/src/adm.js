@@ -1,3 +1,4 @@
+// NEXO_BLITZ_DESTINOS_V79
 import {cleanMedia,usedAssets} from './nexo-media-own.js';
 import {routeAdmin as routeBrabetColorsV64} from './brabet-cores-v64.js'; // NEXO_V64_OWN_MEDIA
 import {brabetBrancoAdmin} from './brabet-branco.js';
@@ -675,7 +676,8 @@ async function dispatch(env,config,evt,{privateOnly=false}={}){
  ]);
  const privateChat=owner?.id&&/^[1-9][0-9]{4,19}$/.test(String(owner.id))
    ? [{id:String(owner.id),private:true}] : [];
- const candidates=[...privateChat,...all.filter(x=>x.selected&&x.admin).slice(0,5)];
+ const candidates=privateOnly?(config.privateOnly===false?[]:privateChat):config.privateOnly===true?privateChat:config.privateOnly===false?all.filter(x=>x.selected&&x.admin).slice(0,5):[...privateChat,...all.filter(x=>x.selected&&x.admin).slice(0,5)];
+ if(config.destinationChangedAt&&evt.type!=='bot_on'&&Number(evt.at||0)<config.destinationChangedAt)return;
  const targets=candidates.filter((g,i)=>candidates.findIndex(x=>String(x.id)===String(g.id))===i);
  // V25: um token e uma consulta getMe compartilhados por evento.
  // Mantem getChatMember por grupo, etapas duraveis e ordem dentro de cada chat.
@@ -1476,7 +1478,9 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
    const b=await req.json();if(!Array.isArray(b.ids)||b.ids.length>5||b.ids.some(x=>!/^[-\d]{1,20}$/.test(String(x))))return err('Selecione ate 5 grupos validos.');
    const existing=await groups(),ids=new Set(b.ids.map(String));
    if(b.ids.some(x=>!existing.some(g=>g.id===String(x)&&g.admin)))return err('Bot precisa estar ADM em todos os grupos selecionados.');
-   const next=existing.map(x=>({...x,selected:x.admin&&ids.has(x.id)}));await putDoc(env,K.groups,next);return json({ok:true,groups:next});
+   const current=await settings();let nextSettings=current;
+   if(b.privateOnly!==undefined){if(typeof b.privateOnly!=='boolean')return err('Modo inválido');const owner=await getDoc(env,K.owner,null);if(b.privateOnly&&!owner?.id)return err('Vincule o privado primeiro',409);if(!b.privateOnly&&!ids.size)return err('Selecione pelo menos um grupo autorizado',409);if(current.privateOnly!==b.privateOnly)nextSettings={...current,privateOnly:b.privateOnly,destinationChangedAt:now(),updatedAt:now()};}
+   const next=existing.map(x=>({...x,selected:x.admin&&ids.has(x.id)}));await putDoc(env,K.groups,next);if(nextSettings!==current)await putDoc(env,K.settings,nextSettings);return json({ok:true,groups:next,settings:nextSettings});
   }
   if(path==='/api/adm/groups/refresh'&&req.method==='POST'){
    if(!await hasBot(env))return err('Cadastre o token do bot no ADM.',503);
@@ -1539,7 +1543,7 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
    const current=await settings();current.botEnabled=true;current.updatedAt=now();await putDoc(env,K.settings,current);
    const ss=active[0],activation=global.templates?.bot_on;
    // Primeiro: confirmacao SOMENTE no privado; canais recebem apenas sinais futuros.
-   if(ss&&privateReady){
+   if(ss&&privateReady&&current.privateOnly!==false){
     const message=String(activation?.text||'').trim()?activation.text:defaultSignalText('bot_on');
     const media=activation?.saved?{type:activation.type,assetId:activation.assetId}:{type:'text',assetId:''};
     const event={id:'bot_on_'+now()+'_'+ss.id,strategyId:ss.id,strategyName:ss.name,type:'bot_on',media,message:formatMessage(message,{number:0,color:'white',minute_epoch:now()},ss,0),at:now()};
@@ -1756,7 +1760,9 @@ export async function scheduledAdmin(env){
   }
   if(await getDoc(env,sentKey(row.id),null)){if(env.R2.delete)await env.R2.delete(x.key);continue;}
   const owner=await getDoc(env,K.owner,null);
-  const group=owner?.id===row.groupId?{id:row.groupId,private:true}:gs.find(g=>g.id===row.groupId&&g.selected&&g.admin);if(!group)continue;
+  const isPrivate=String(owner?.id||'')===String(row.groupId);
+  if((st.privateOnly===true&&!isPrivate)||(st.privateOnly===false&&isPrivate)||(st.destinationChangedAt&&Number(row.evt?.at||0)<st.destinationChangedAt))continue;
+  const group=isPrivate?{id:row.groupId,private:true}:gs.find(g=>g.id===row.groupId&&g.selected&&g.admin);if(!group)continue;
   if(v11Attempts++>=20)break;
   try{
    await transmit(env,group,row.evt);
@@ -1768,5 +1774,5 @@ export async function scheduledAdmin(env){
 
 export async function scheduledColorsCapture(env){
  const st=await getDoc(env,K.settings,settingsDefault);if(!st.botEnabled||!await hasBot(env))return;
- await drainCaptureQueue(env,{groups:()=>getDoc(env,K.groups,[]),sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:form=>tg(env,'sendPhoto',form)});
+ await drainCaptureQueue(env,{groups:async()=>{const owner=await getDoc(env,K.owner,null);return st.privateOnly===true?(owner?.id?[{id:String(owner.id),private:true,selected:true,admin:true}]:[]):getDoc(env,K.groups,[])},sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:form=>tg(env,'sendPhoto',form)});
 }

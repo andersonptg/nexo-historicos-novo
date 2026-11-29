@@ -1,3 +1,4 @@
+// NEXO_BLITZ_DESTINOS_V79
 // NEXO_PRIVATE_V76
 import {sameMedia,cleanMedia,usedAssets} from './nexo-media-own.js'; // NEXO_V64_OWN_MEDIA
 import {whitePhoto} from './nexo-white-photo-v63.js'; // NEXO_PHOTO_V63
@@ -81,7 +82,7 @@ export async function brancoVipAdmin(req,env,url){
   if(Object.values(next.templates).some(x=>x.type!=='text'&&!media.some(m=>m.id===x.assetId&&m.kind===x.type)))return fail('Selecione uma midia existente para o evento');
   if(next.privateOnly===true&&!owner?.id)return fail('Vincule primeiro o privado do bot',409);
   if(next.enabled&&!await get(env,KEY.token,null))return fail('Cadastre um token antes de ligar o branco',409);
-  if(next.enabled&&!(next.privateOnly===true?owner?.id:owner?.id||groups.some(x=>x.selected&&x.admin)))return fail('Vincule o privado ou selecione grupo autorizado',409);
+  if(next.enabled&&!(next.privateOnly===true?owner?.id:groups.some(x=>x.selected&&x.admin)))return fail('Vincule o privado ou selecione grupo autorizado conforme o modo',409);
   await put(env,KEY.cfg,next);return j({ok:true,config:next})
  }
  // NEXO_BRANCO_MEDIA_V5: isolated under nexo-branco-vip/v1/, never touches Crash or Cores.
@@ -158,7 +159,14 @@ export async function brancoVipAdmin(req,env,url){
  if(p==='/api/adm/branco-vip/groups'&&req.method==='POST'){
   const b=await req.json().catch(()=>null);if(!Array.isArray(b?.selected))return fail('Lista invalida');const ids=new Set(b.selected.map(String));
   if([...ids].some(id=>!groups.some(g=>g.id===id&&g.admin)))return fail('Grupo nao autorizado',409);
-  await put(env,KEY.groups,groups.map(g=>({...g,selected:g.admin&&ids.has(g.id)})));return j({ok:true})
+  if(b.privateOnly!==undefined&&typeof b.privateOnly!=='boolean')return fail('Modo inválido');
+  const privateOnly=b.privateOnly??(cfg.privateOnly===true);
+  if(privateOnly&&!owner?.id)return fail('Vincule primeiro o privado',409);
+  if(!privateOnly&&!ids.size)return fail('Selecione pelo menos um grupo autorizado',409);
+  const changed=privateOnly!==(cfg.privateOnly===true);
+  const next={...cfg,privateOnly,enabled:changed?false:cfg.enabled,revision:(Number(cfg.revision)||0)+(changed?1:0),updatedAt:Math.floor(Date.now()/1000)};
+  if(changed)await put(env,KEY.cfg,next);
+  await put(env,KEY.groups,groups.map(g=>({...g,selected:g.admin&&ids.has(g.id)})));return j({ok:true,config:next})
  }
  return fail('Rota desconhecida',404)
 }
@@ -178,7 +186,7 @@ export async function brancoVipSync(req,env,url,tokenOK){
  }
  if(p==='/api/branco-vip/sync'&&req.method==='GET'){
   let token=null;try{token=await openToken(env)}catch(e){return fail('Chave de criptografia indisponivel',503)}
-  return j({ok:true,config:{...cfg,sendPrivate:cfg.privateOnly===true||cfg.sendPrivate===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
+  return j({ok:true,config:{...cfg,sendPrivate:cfg.privateOnly===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
  }
  if(p==='/api/branco-vip/photo-v63'&&req.method==='POST'){if(!cfg.enabled||!cfg.captureEnabled)return fail('Captura pausada',409);return whitePhoto(req,env,'blitz-double',cfg.captureDirection||'right');}
  if(p==='/api/branco-vip/capture-events'&&req.method==='GET'){

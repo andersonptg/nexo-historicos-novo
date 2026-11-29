@@ -1,3 +1,4 @@
+// NEXO_BLITZ_DESTINOS_V79
 // Independent post-result images, never creates entry events or changes scores.
 const ROOT='nexo-v3/colors-capture-v1/';
 const WHEEL=[1,14,2,13,3,12,4,0,11,5,10,6,9,7,8];
@@ -78,7 +79,7 @@ export async function captureResult(env,evt,{groups,sent,send,reply}){
  if(evt.gameId!=='blitz-double'||!['win_black','win_red','win_white','red'].includes(evt.type)||!valid(evt)||!Number.isSafeInteger(evt.at)||fresh()-evt.at>MAX_AGE||fresh()<evt.at-5)return;
  const cfg={...defaults,...await get(env,CONFIG,{})};if(!cfg.enabled||!cfg.previewAt||evt.at<(cfg.enabledSince||0)||(evt.type==='red'&&!cfg.includeRed))return;
  const eligible=[];
- for(const g of (await groups()).filter(g=>g.selected&&g.admin&&/^-\d{1,20}$/.test(String(g.id))).slice(0,5)){
+ for(const g of (await groups()).filter(g=>g.selected&&g.admin&&(/^-\d{1,20}$/.test(String(g.id))||(g.private===true&&/^[1-9]\d{4,19}$/.test(String(g.id))))).slice(0,5)){
   if(await sent(g.id,evt))eligible.push(String(g.id));
  }
  if(!eligible.length){await put(env,STATUS,{seq:evt.seq,state:'skipped',detail:'Sem entrega original confirmada para grupo selecionado',at:fresh()});return;}
