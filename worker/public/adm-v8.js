@@ -1,3 +1,4 @@
+// NEXO_V83_TELEGRAM_CAPTURA
 /* NEXO V8 - Central de Robô e Grupos. Sem tokens em localStorage ou URL. */
 'use strict';
 (() => {
@@ -60,17 +61,23 @@
     const groupsTitle=el('div');groupsTitle.append(el('h2','','2 · Selecionar grupos e canais'),el('p','v8-sub','O Telegram envia os grupos conforme chegam eventos. O robô precisa ser ADM para publicar.'));listHead.append(groupsTitle,btn('↻ Atualizar','v8-btn v8-soft',()=>withLock(async()=>{
       await api('groups/refresh',{method:'POST'});await refresh(true);say('Permissões e grupos existentes verificados.');
     })));
+    const mode=el('label','v8-group');const choice=el('input');choice.type='checkbox';choice.id='v83-private';choice.disabled=true;choice.onchange=()=>{changes=true;$('v83-mode-note').textContent='Alteração pendente: salve os destinos.';};mode.append(choice,el('strong','','RECEBER SOMENTE NO ROBÔ'));list.append(mode);const modeNote=el('p','v8-sub','Consultando destino salvo...');modeNote.id='v83-mode-note';list.append(modeNote);
     list.append(el('div','v8-group-list'));list.lastChild.id='v8-group-list';
     const bottom=el('div','v8-group-bottom');bottom.append(el('small','','Marque os destinos (até 5) e confirme. A seleção não ativa o envio.'),btn('💾 Salvar grupos selecionados','v8-btn v8-main',()=>withLock(async()=>{
       const ids=[...document.querySelectorAll('#v8-group-list input[type="checkbox"]:checked')].map(x=>x.dataset.id);
-      await api('groups/selection',payload('PUT',{ids}));changes=false;await refresh(true);say('Destinos salvos: '+ids.length+' grupo(s).');
+      if($('v83-private').disabled)throw Error('Aguarde carregar o destino.');const privateOnly=$('v83-private').checked;
+      if(privateOnly&&!state.ownerPaired)throw Error('Vincule o privado primeiro.');if(!privateOnly&&!ids.length)throw Error('Selecione um grupo autorizado.');
+      const result=await api('groups/selection',payload('PUT',{ids,privateOnly}));if(result.settings?.privateOnly!==privateOnly)throw Error('Servidor não confirmou o destino.');changes=false;await refresh(true);if(state.privateOnly!==privateOnly)throw Error('Destino não confirmado na leitura.');say('Destino salvo: '+(privateOnly?'somente privado':'somente grupos')+(state.botEnabled?' · envios ligados':' · envios pausados; use Ligar robô.'));
     })));
     list.append(bottom);shell.append(list);
-    const control=el('section','v8-card');control.append(el('h2','','3 · Controle de envio'),el('p','v8-sub','Ligue e desligue sem editar chaves. Seu privado verificado recebe os sinais primeiro. Grupos salvos também recebem, depois da confirmação.'));
-    const toggle=el('div','v8-control-actions');toggle.append(btn('▶ Ligar robô + privado','v8-btn v8-main',()=>withLock(async()=>{
-      if(!state.ownerPaired){say('Primeiro confirme seu ID: abra o privado do robô e envie /start. Depois ligue os sinais.',true);return;}
-      if(!confirm('ATIVAR o robô? Primeiro ele avisará no seu privado do Telegram. Depois enviará sinais novos para seu privado e para os grupos que você selecionou. É necessário ter uma estratégia ativa.'))return;
-      const x=await api('telegram/activate',payload('POST',{confirm:true}));await refresh(true);say(x.privateFirst?'Robô ligado: confira a confirmação no seu privado do Telegram.':'Robô ligado. Vincule seu ID para receber no privado.');
+    const control=el('section','v8-card');control.append(el('h2','','3 · Controle de envio'),el('p','v8-sub','Ligue os envios no destino exclusivo salvo. A coleta e o webhook são independentes.'));
+    const toggle=el('div','v8-control-actions');toggle.append(btn('▶ Ligar robô','v8-btn v8-main',()=>withLock(async()=>{
+      if(changes||typeof state.privateOnly!=='boolean')throw Error('Salve primeiro o destino exclusivo.');
+      if(state.botEnabled){say('Envios já ligados no servidor.');return;}
+      if(state.privateOnly&&!state.ownerPaired)throw Error('Confirme seu ID privado.');
+      if(!state.privateOnly&&!groups.some(g=>g.selected&&g.admin))throw Error('Selecione um grupo autorizado.');
+      if(!confirm(state.privateOnly?'Ligar somente no privado?':'Ligar somente nos grupos autorizados?'))return;
+      await api('telegram/activate',payload('POST',{confirm:true}));await refresh(true);if(!state.botEnabled)throw Error('Servidor ainda não confirmou os envios ligados.');say('Envios ligados no destino salvo.');
     })),btn('⏸ Desligar envios','v8-btn v8-stop',()=>withLock(async()=>{
       await api('telegram/deactivate',{method:'POST'});await refresh(true);say('Envios do Telegram desligados.');
     })));
@@ -100,9 +107,10 @@
     const bot=state.configured,hook=state.webhook==='connected',owner=state.ownerPaired,sends=state.botEnabled;
     lamp('v8-bot-state',bot?'good':'bad',bot?'@'+getName():'Não cadastrado');
     lamp('v8-webhook-state',hook?'good':'bad',hook?'Webhook conectado':state.webhook==='foreign'?'Outro webhook':state.keyState==='missing'?'Segredo ausente':state.keyState==='mismatch'?'Chave incorreta':state.webhook==='error'?'Falha de conexão':'Aguardando conexão');
-    lamp('v8-owner-state',owner?'good':'wait',owner?'Privado verificado · recebe primeiro':'Privado ainda não verificado');
+    lamp('v8-owner-state',owner?'good':'wait',owner?'Privado verificado':'Privado ainda não verificado');
     lamp('v8-groups-state',groups.length?'good':'wait',`${state.groupsSelected||0} salvos • ${groups.length} detectados`);
     lamp('v8-send-state',sends?'good':'wait',sends?'ENVIOS LIGADOS':'ENVIOS DESLIGADOS');
+    $('v83-private').disabled=false;if(!changes){$('v83-private').checked=state.privateOnly===true;$('v83-mode-note').textContent=typeof state.privateOnly!=='boolean'?'Escolha o destino e salve.':state.privateOnly?'Salvo: somente no privado.':'Salvo: somente grupos selecionados.';}
     if(!ownerDirty)$('v8-owner-id').value=state.requestedId||state.ownerId||'';
     const legacyBadge=$('badge-engine');if(legacyBadge)legacyBadge.textContent='NEXO V8 • '+(hook?'Telegram conectado':'Telegram pendente');
     const link=$('v8-open-bot'),name=getName();link.hidden=!name;
@@ -114,7 +122,7 @@
        :state.webhook==='foreign'
        ?'Este robô já está ligado a outro webhook. O NEXO não troca automaticamente para não interromper o sistema anterior.'
        :!bot?'Cadastre o token do BotFather uma vez.':!hook?'Clique em Conectar Telegram para verificar/registrar o webhook.':!owner?'Salve seu ID numérico e envie /start no privado do bot.':
-         'Privado conectado! Ao ligar, a confirmação e os sinais novos chegam primeiro aqui. Selecione grupos apenas se quiser envios adicionais.';
+         'Privado verificado. Escolha o destino exclusivo na seção de grupos.';
   }
   function renderGroups(){
     const box=$('v8-group-list');if(!box)return;
@@ -130,7 +138,7 @@
     }
   }
   async function refresh(force=false){
-    if(!ready||working&&loading||loading||(!force&&document.hidden))return;
+    if(force&&loading){for(let i=0;i<40&&loading;i++)await new Promise(r=>setTimeout(r,100));}if(!ready||loading||(!force&&(working||document.hidden)))return;
     if(!force&&$('page-telegram')?.hidden)return;
     loading=true;
     try{

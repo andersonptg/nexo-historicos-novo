@@ -1,3 +1,4 @@
+// NEXO_V83_TELEGRAM_CAPTURA
 // NEXO_PARIDADE_V82
 // NEXO_PRIVATE_V76
 import {redTemplates,brabetRed} from './nexo-brabet-red-v71.js'; // NEXO_BRABET_VERMELHO_V71

@@ -1,3 +1,4 @@
+// NEXO_V83_TELEGRAM_CAPTURA
 // NEXO_BLITZ_DESTINOS_V79
 import {cleanMedia,usedAssets} from './nexo-media-own.js';
 import {routeAdmin as routeBrabetColorsV64} from './brabet-cores-v64.js'; // NEXO_V64_OWN_MEDIA
@@ -1471,7 +1472,7 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
     }
     return json({ok:true,configured,botName:stored?.username||'',ownerPaired:!!owner?.id,
       ownerId:owner?.id||'',requestedId:requested?.id||'',webhook,keyState,
-      botEnabled:st.botEnabled===true,groupsDetected:known.length,groupsSelected:known.filter(g=>g.selected&&g.admin).length});
+      botEnabled:st.botEnabled===true,privateOnly:typeof st.privateOnly==='boolean'?st.privateOnly:null,groupsDetected:known.length,groupsSelected:known.filter(g=>g.selected&&g.admin).length});
    }
   if(path==='/api/adm/groups'&&req.method==='GET')return json({ok:true,groups:await groups()});
   if(path==='/api/adm/groups/selection'&&req.method==='PUT'){
