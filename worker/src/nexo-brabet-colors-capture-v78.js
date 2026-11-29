@@ -1,3 +1,5 @@
+// NEXO_PARIDADE_V82
+import {renderMarkup as blitzRenderMarkup} from './nexo-colors-capture-v2.js';
 // NEXO_CAPTURA_409_V81
 // Independent post-result images, never creates entry events or changes scores.
 const ROOT='nexo-brabet-cores/v64/capture/v78/';
@@ -29,12 +31,13 @@ function valid(r){return r&&Number.isInteger(r.number)&&r.number>=0&&r.number<=1
 const date=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function base64(b){let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s);}
 async function asset(env,path){const r=await env.ASSETS.fetch(new Request('https://nexo-assets.internal/'+path));if(!r.ok)throw Error('Arquivo visual indisponível: '+path);return r;}
-export function renderMarkup(r,css,white,rows){
- if(!valid(r))throw Error('Rodada arquivada inválida');
- const p=date.formatToParts(new Date(r.minute_epoch*1000));const f=k=>p.find(x=>x.type===k)?.value;const when=`${f('day')}/${f('month')}/${f('year')} ${f('hour')}:${f('minute')}`;
- if(!rows||rows.length!==5||rows[2].seq!==r.seq)throw Error('Vizinhos nao confirmados');
- const slots=rows.map(x=>x.number).map(n=>n===0?`<div class="nxr-tile nxr-white"><img alt="Branco" src="${white}"></div>`:`<div class="nxr-tile ${n<=7?'nxr-red':'nxr-black'}"><span class="nxr-circle">${n}</span></div>`).join('');
- return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>${css}\n*{box-sizing:border-box}html,body{margin:0;padding:0;background:#171717;font-family:system-ui,sans-serif;color:white}#nxr-panel{width:720px;margin:0;overflow:hidden;padding-bottom:14px}.nxr-tile{font-size:31px}.nxr-red{background:#df243e}.nxr-white img{width:90%;height:90%;object-fit:contain}.nxr-marker{z-index:5}.nxr-close{font:32px system-ui}.nxr-meta{font-size:20px}</style><body><section id="nxr-panel" class="nxr-panel"><header class="nxr-header"><h2>Rodada de Double</h2><span class="nxr-close">×</span><p class="nxr-meta">Registro NEXO #${esc(r.seq)} · ${esc(when)}</p></header><div class="nxr-strip"><div class="nxr-slots">${slots}</div><i class="nxr-marker"></i></div><p class="nxr-note">BRABET · Rodadas vizinhas do histórico · horário de Brasília (precisão de minuto)</p></section></body></html>`;
+// Mesmo formato de roleta da BLITZ; a cor e o ícone são resolvidos por gameId.
+export function renderMarkup(r,css,white){return blitzRenderMarkup({...r,gameId:'brabet-double'},css,white);}
+async function confirmedRound(env,r){
+ const snap=await get(env,'nexo-cloud-v5/games/brabet-double/history.json',null);
+ if(!snap||snap.game_id!=='brabet-double'||!Array.isArray(snap.items))return false;
+ const list=snap.items.filter(x=>x.seq===r.seq);
+ return list.length===1&&valid(list[0])&&list[0].number===r.number&&list[0].minute_epoch===r.minute_epoch&&list[0].color===r.color;
 }
 export async function neighbors(env,r){
  const snap=await get(env,'nexo-cloud-v5/games/brabet-double/history.json',null);
@@ -47,16 +50,16 @@ export async function neighbors(env,r){
  return list;
 }
 async function screenshot(env,r){
- const rows=await neighbors(env,r);if(!rows)throw Error('Aguardando vizinhos reais da rodada');
+ if(!await confirmedRound(env,r))throw Error('Aguardando rodada real confirmada no histórico BRABET');
  if(!valid(r))throw Error('Rodada inválida');
  if(typeof env.NEXO_COLORS_BROWSER?.quickAction!=='function')throw Error('Browser Run não disponível');
  const css=await (await asset(env,'nexo-registro-v4.css')).text();let white='';
- if(rows.some(x=>x.number===0)){
+ if(wheelAround(r.number).includes(0)){
   const img=new Uint8Array(await (await asset(env,'nexo-brabet-branco-v1.png')).arrayBuffer());
   if(img.length<8||img[0]!==137||img[1]!==80||img.length>2000000)throw Error('Imagem original do Branco inválida');
   white='data:image/png;base64,'+base64(img);
  }
- const res=await env.NEXO_COLORS_BROWSER.quickAction('screenshot',{html:renderMarkup(r,css,white,rows),selector:'#nxr-panel',viewport:{width:720,height:720,deviceScaleFactor:2},screenshotOptions:{type:'png'}});
+ const res=await env.NEXO_COLORS_BROWSER.quickAction('screenshot',{html:renderMarkup(r,css,white),selector:'#nxr-panel',viewport:{width:720,height:720,deviceScaleFactor:2},screenshotOptions:{type:'png'}});
  if(!res.ok)throw Error('Browser Run HTTP '+res.status);
  const bytes=new Uint8Array(await res.arrayBuffer());
  if(bytes.length<100||bytes[0]!==137||bytes[1]!==80||bytes[2]!==78||bytes[3]!==71)throw Error('Captura não retornou PNG');
@@ -68,7 +71,7 @@ export async function captureAdmin(req,env,path,latest){
  if(!['/api/adm/colors-capture','/api/adm/colors-capture/preview'].includes(path))return null;
  const config={...defaults,...await get(env,CONFIG,{})};const available=typeof env.NEXO_COLORS_BROWSER?.quickAction==='function';
  if(path.endsWith('/preview')&&req.method==='POST'){
-  try{const row=(await latest()).items?.[2];if(!valid(row))throw Error('Sem rodada válida no R2');const bytes=await screenshot(env,row);await put(env,CONFIG,{...config,previewAt:fresh()});return new Response(bytes,{headers:{'Content-Type':'image/png','Cache-Control':'no-store','Content-Disposition':'inline; filename="nexo-cores-previa.png"'}});}catch(e){return json({ok:false,error:String(e.message).slice(0,160)},503);}
+  try{const row=(await latest()).items?.[0];if(!valid(row))throw Error('Sem rodada válida no R2');const bytes=await screenshot(env,row);await put(env,CONFIG,{...config,previewAt:fresh()});return new Response(bytes,{headers:{'Content-Type':'image/png','Cache-Control':'no-store','Content-Disposition':'inline; filename="nexo-cores-previa.png"'}});}catch(e){return json({ok:false,error:String(e.message).slice(0,160)},503);}
  }
  if(req.method==='GET')return json({ok:true,config,available,status:await get(env,STATUS)});
  if(req.method==='PUT'&&path==='/api/adm/colors-capture'){
@@ -126,7 +129,7 @@ export async function drainCaptureQueue(env,opts){
   const evt=await get(env,item.key,null);
   if(!evt||!cfg.enabled||evt.at<(cfg.enabledSince||0)||fresh()-evt.at>MAX_AGE){await env.R2.delete(item.key);continue;}
   if(count++>=3)break;
-   if(!await neighbors(env,evt))continue;
+   if(!await confirmedRound(env,evt))continue;
   const claim=ROOT+'claims-v2/'+item.key.slice(QUEUE.length);
   const lock=await env.R2.put(claim,JSON.stringify({at:fresh()}),{onlyIf:{etagDoesNotMatch:'*'}});
   if(!lock){continue;}

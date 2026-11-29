@@ -1,3 +1,4 @@
+// NEXO_PARIDADE_V82
 import {brabetRed,redGlobal} from './nexo-brabet-red-v71.js'; // NEXO_BRABET_VERMELHO_V71
 import {cleanMedia,usedAssets} from './nexo-media-own.js';
 import {openToken as blitzWhiteToken} from './branco-vip.js';
@@ -675,11 +676,12 @@ async function dispatch(env,config,evt,{privateOnly=false}={}){
  // V26.5: ler privado e grupos juntos; decidir os destinos somente apos ambas as leituras.
  const [owner,all]=await Promise.all([
   getDoc(env,K.owner,null),
-  (privateOnly||config.brabetGroups!==true)?Promise.resolve([]):getDoc(env,K.groups,[])
+  (privateOnly||config.privateOnly!==false)?Promise.resolve([]):getDoc(env,K.groups,[])
  ]);
  const privateChat=owner?.id&&/^[1-9][0-9]{4,19}$/.test(String(owner.id))
    ? [{id:String(owner.id),private:true}] : [];
- const candidates=[...privateChat,...all.filter(x=>x.selected&&x.admin).slice(0,5)];
+ const candidates=config.privateOnly===true?privateChat:config.privateOnly===false&&!privateOnly?all.filter(x=>x.selected&&x.admin&&String(x.id).startsWith('-')).slice(0,5):[];
+ if(config.destinationChangedAt&&Number(evt.at||0)<config.destinationChangedAt)return;
  const targets=candidates.filter((g,i)=>candidates.findIndex(x=>String(x.id)===String(g.id))===i);
  // V25: um token e uma consulta getMe compartilhados por evento.
  // Mantem getChatMember por grupo, etapas duraveis e ordem dentro de cada chat.
@@ -1363,7 +1365,15 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
    const b=await req.json();if(!Array.isArray(b.ids)||b.ids.length>5||b.ids.some(x=>!/^[-\d]{1,20}$/.test(String(x))))return err('Selecione ate 5 grupos validos.');
    const existing=await groups(),ids=new Set(b.ids.map(String));
    if(b.ids.some(x=>!existing.some(g=>g.id===String(x)&&g.admin)))return err('Bot precisa estar ADM em todos os grupos selecionados.');
-   const next=existing.map(x=>({...x,selected:x.admin&&ids.has(x.id)}));await putDoc(env,K.groups,next);return json({ok:true,groups:next});
+   const current=await settings();const mode=b.privateOnly;
+   if(typeof mode!=='boolean')return err('Escolha o modo de envio',400);
+   const owner=await getDoc(env,K.owner,null);
+   if(mode&&!owner?.id)return err('Vincule primeiro o privado do bot',409);
+   if(!mode&&!existing.some(x=>x.admin&&ids.has(x.id)&&String(x.id).startsWith('-')))return err('Selecione pelo menos um grupo autorizado',409);
+   const changed=mode!==current.privateOnly;
+   const nextSettings={...current,privateOnly:mode,brabetGroups:!mode,botEnabled:changed?false:current.botEnabled,destinationChangedAt:changed?now():current.destinationChangedAt,updatedAt:now()};
+   if(changed)await putDoc(env,K.settings,nextSettings);
+   const next=existing.map(x=>({...x,selected:x.admin&&ids.has(x.id)}));await putDoc(env,K.groups,next);await putDoc(env,K.settings,nextSettings);return json({ok:true,groups:next,settings:nextSettings});
   }
   if(path==='/api/adm/groups/refresh'&&req.method==='POST'){
    if(!await hasBot(env))return err('Cadastre o token do bot no ADM.',503);
@@ -1592,7 +1602,9 @@ export async function scheduledAdmin(env){
   }
   if(await getDoc(env,sentKey(row.id),null)){if(env.R2.delete)await env.R2.delete(x.key);continue;}
   const owner=await getDoc(env,K.owner,null);
-  const group=owner?.id===row.groupId?{id:row.groupId,private:true}:gs.find(g=>g.id===row.groupId&&g.selected&&g.admin);if(!group)continue;
+  const isPrivate=String(owner?.id||'')===String(row.groupId);
+  if(typeof st.privateOnly!=='boolean'||(st.privateOnly&&!isPrivate)||(!st.privateOnly&&isPrivate)||(st.destinationChangedAt&&Number(row.evt?.at||0)<st.destinationChangedAt))continue;
+  const group=isPrivate?{id:row.groupId,private:true}:gs.find(g=>g.id===row.groupId&&g.selected&&g.admin&&String(g.id).startsWith('-'));if(!group)continue;
   if(v11Attempts++>=20)break;
   try{
    await transmit(env,group,row.evt);
@@ -1604,7 +1616,7 @@ export async function scheduledAdmin(env){
 
 export async function scheduledColorsCapture(env){
  const st=await getDoc(env,K.settings,settingsDefault);if(!st.botEnabled||!await hasBot(env))return;
- await drainCaptureQueue(env,{groups:async()=>{const settings=await getDoc(env,K.settings,settingsDefault);if(!settings.botEnabled)return [];const owner=await getDoc(env,K.owner,null);const groups=settings.brabetGroups===true?await getDoc(env,K.groups,[]):[];return [...(owner?.id?[{id:String(owner.id),selected:true,admin:true}]:[]),...groups];},sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:form=>tg(env,'sendPhoto',form)});
+ await drainCaptureQueue(env,{groups:async()=>{const settings=await getDoc(env,K.settings,settingsDefault);if(!settings.botEnabled)return [];const owner=await getDoc(env,K.owner,null);return settings.privateOnly===true?(owner?.id?[{id:String(owner.id),private:true,selected:true,admin:true}]:[]):settings.privateOnly===false?(await getDoc(env,K.groups,[])).filter(g=>String(g.id).startsWith('-')):[];},sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:form=>tg(env,'sendPhoto',form)});
 }
 
 // NEXO_BRABET_LIVE_V74: independent Cloud snapshot, never BLITZ or old replay.
@@ -1636,26 +1648,27 @@ function b74Plan(rows,cursor,ts=now(),gaps=[]){
 export async function brabetLiveControl(env,action,body={}){
  const st=await getDoc(env,K.settings,settingsDefault);
  if(action==='off'){
-  await putDoc(env,K.settings,{...st,botEnabled:false,brabetGroups:false,updatedAt:now()});
+  await putDoc(env,K.settings,{...st,botEnabled:false,updatedAt:now()});
   return json({ok:true,settings:{...st,botEnabled:false}});
  }
  if(action==='on'){
   if(body.confirm!==true)return err('Confirme a ativacao.',400);
   if(st.botEnabled)return err('Desligue antes de mudar o modo de envio.',409);
+  if(typeof st.privateOnly!=='boolean')return err('Salve primeiro o destino exclusivo na aba Telegram.',409);
   const snapshot=await recentR2(env,B74_GAME.id),rows=b74Rows(snapshot);
   if(!rows)return err('Historico BRABET sem rodada recente validada.',409);
   const active=(await getDoc(env,K.strategies,[])).filter(s=>s.enabled&&!s.archived&&s.gameId===B74_GAME.id);
   if(!active.length)return err('Ative pelo menos uma estrategia da BRABET.',400);
   const owner=await getDoc(env,K.owner,null),token=await botToken(env);
-  if(!owner?.id||!/^\d{5,20}$/.test(String(owner.id))||!token)return err('Vincule o privado e o bot BRABET.',409);
+  if(!token||(st.privateOnly===true&&(!owner?.id||!/^\d{5,20}$/.test(String(owner.id)))))return err('Vincule o destino privado quando selecionado e cadastre o bot BRABET.',409);
   if(await alreadyUsed(env,token))return err('Token compartilhado com outro robo.',409);
   const info=await tgUsing(token,'getWebhookInfo',{});
   if(!String(info.url||'').endsWith('/api/telegram/brabet-cores-v64'))return err('Webhook BRABET nao conectado.',409);
-  if(body.groups===true){const selected=(await getDoc(env,K.groups,[])).filter(g=>g.selected&&g.admin);if(!selected.length)return err('Selecione um grupo autorizado.',409);for(const g of selected){if(!await botAdmin(env,g.id,token))return err('Bot sem permissao em um grupo selecionado.',409);}}
+  if(st.privateOnly===false){const selected=(await getDoc(env,K.groups,[])).filter(g=>g.selected&&g.admin);if(!selected.length)return err('Selecione um grupo autorizado.',409);for(const g of selected){if(!await botAdmin(env,g.id,token))return err('Bot sem permissao em um grupo selecionado.',409);}}
   // Confirmation is deliberately plain text and private. Never publish an activation to a group.
-  await tgUsing(token,'sendMessage',{chat_id:String(owner.id),text:'BRABET CORES: teste de ativacao confirmado no privado. Apenas novas rodadas serao processadas.'});
+  if(st.privateOnly===true)await tgUsing(token,'sendMessage',{chat_id:String(owner.id),text:'BRABET CORES: teste de ativacao confirmado no privado. Apenas novas rodadas serao processadas.'});
   await b74Baseline(env,rows);
-  const next={...st,botEnabled:true,brabetGroups:body.groups===true,updatedAt:now()};
+  const next={...st,botEnabled:true,brabetGroups:st.privateOnly===false,updatedAt:now()};
   await putDoc(env,K.settings,next);
   return json({ok:true,settings:next,privateFirst:true,botOnTriggered:true});
  }
