@@ -3,7 +3,7 @@
 // NEXO_BLITZ_DESTINOS_V79
 // NEXO_PRIVATE_V76
 import {sameMedia,cleanMedia,usedAssets} from './nexo-media-own.js'; // NEXO_V64_OWN_MEDIA
-import {whitePhoto} from './nexo-white-photo-v63.js'; // NEXO_PHOTO_V63
+import {whitePhoto,whitePhotoPreview} from './nexo-white-photo-v63.js'; // NEXO_PHOTO_V63
 // NEXO_BRANCO_V11_UNIFICADO
 // NEXO BRANCO VIP V1 — isolated R2 namespace, standalone Telegram bot.
 const ROOT='nexo-branco-vip/v1/';
@@ -67,6 +67,8 @@ export async function brancoVipAdmin(req,env,url){
  const cfg=normalizeCfg(await get(env,KEY.cfg,defaults())),owner=await get(env,KEY.owner,null);
  const groups=await get(env,KEY.groups,[]),media=await get(env,KEY.media,[]);
  if(p==='/api/adm/branco-vip'&&req.method==='GET')return j({ok:true,config:cfg,ownerIdConfigured:!!owner?.id,tokenConfigured:!!await get(env,KEY.token,null),groups,media,scores:await stats(env),heartbeat:await get(env,ROOT+'heartbeat.json',null),captureHeartbeat:await get(env,ROOT+'capture-heartbeat.json',null)});
+ // NEXO_BRANCOS_V851: route inside authenticated admin handler.
+ if(p==='/api/adm/branco-vip/capture-preview'&&req.method==='GET')return whitePhotoPreview(env,'blitz-double');
  if(p.startsWith('/api/adm/branco-vip/preview/')&&req.method==='GET'){
   const id=p.split('/').pop(),item=media.find(x=>x.id===id);if(!item)return fail('Midia nao encontrada',404);
   const file=await env.R2.get(ROOT+'preview/'+id);if(!file)return fail('Previa ainda nao enviada',404);
