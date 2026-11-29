@@ -1,0 +1,19 @@
+/* NEXO V89: calm professional neon; only strategy and score cards. */
+#strategies,#scores{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:13px!important;align-items:start}
+#strategies .v89-card,#scores .v89-card{background:linear-gradient(145deg,#182636,#101b2a)!important;border:1px solid #36516b!important;box-shadow:0 4px 14px #0002!important;border-radius:18px!important;padding:16px!important;color:#edf4fc!important;min-width:0}
+#strategies .v89-card .row{align-items:flex-start;gap:12px}
+#strategies .v89-card .muted,#scores .v89-card small,.v89-card .v89-foot{color:#a8bacd!important;font-size:12px;line-height:1.5}
+.v89-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0 8px}
+.v89-kpis>div{background:#111d2b;border:1px solid #32475b;border-radius:11px;padding:10px 5px;text-align:center;min-width:0}
+.v89-kpis strong{font-size:clamp(16px,3vw,24px);display:block;font-variant-numeric:tabular-nums}
+.v89-kpis small{display:block;font-size:10px!important;letter-spacing:.02em}
+.v89-green{color:#80e3c0}.v89-red{color:#ff929b}.v89-rate{color:#8acff7}
+.v89-bar{display:flex;overflow:hidden;height:9px;border-radius:20px;background:#35465b;margin:7px 0 10px}
+.v89-bar span:first-child{background:#70d9ba}.v89-bar span:nth-child(2){background:#ed7e89}
+.v89-exact{border-top:1px solid #3a4e62;margin-top:12px;padding-top:12px;display:grid;gap:8px}
+.v89-exact-top{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.v89-exact-top label{display:flex;align-items:center;gap:7px;flex:1;font-size:12px}
+.v89-card input[type=checkbox]{accent-color:#8acff7!important;flex:none;width:18px!important;height:18px!important}
+.v89-exact button{border:1px solid #527590!important;border-radius:9px!important;background:#20364a!important;color:#bde3ff!important;padding:7px 12px!important;min-height:34px!important;font-size:12px!important;box-shadow:none!important}
+.v89-exact textarea{width:100%;min-height:65px;font-size:13px;resize:vertical;background:#0e1926!important;color:#edf4fc!important;border:1px solid #405970!important;border-radius:10px;padding:9px;box-sizing:border-box}
+.v89-exact output{color:#a8bacd;font-size:12px;min-height:16px}
