@@ -77,7 +77,16 @@ function bind(){
  $('share-score').onclick=()=>call(async()=>{if(!$('share-group').value||!$('share-strategy').value)throw Error('Escolha estratégia e grupo.');if(!confirm('Compartilhar o placar no grupo escolhido?'))return;await api('telegram/scoreboard',payload('POST',{strategyId:$('share-strategy').value,groupId:$('share-group').value}));pop('Placar enviado.')});
  $('load-events').onclick=()=>call(async()=>{const a=await api('events');const root=$('event-list');root.replaceChildren();a.events.forEach(e=>{const r=$make('div','entry');r.append($make('strong','',names[e.type]||e.type),$make('small','',e.strategyName+' · '+new Date(e.at*1000).toLocaleString('pt-BR')));root.append(r)});if(!a.events.length)root.append($make('p','','Sem eventos registrados ainda.'))});
 }
-async function init(){buildPatternNumbers();bind();const x=await api('me').catch(()=>({ok:false}));if(!x.ok){showLogin();if(x.configured===false)$('login-error').textContent='Configure NEXO_ADM_PASSWORD no Worker Cloudflare antes de entrar.';return}try{await reload();showMain()}catch(e){showLogin();$('login-error').textContent=e.message}}
+/* NEXO_V87_ADM — bootstrap já exige sessão válida no servidor. */
+async function init(){
+ buildPatternNumbers();bind();
+ try{await reload();showMain();}
+ catch(e){
+  showLogin();
+  try{const r=await fetch('/api/adm/me',{credentials:'same-origin',cache:'no-store'});const x=await r.json();if(x.configured===false){$('login-error').textContent='Configure NEXO_ADM_PASSWORD no Worker Cloudflare antes de entrar.';return;}if(x.ok!==true)return;}catch{}
+  $('login-error').textContent=e.message||'Falha ao carregar painel. Tente novamente.';
+ }
+}
 init();
 
 // NEXO_ADM_NAV_V4

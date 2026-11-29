@@ -1,0 +1,17 @@
+/* NEXO V8.7 — painel administrativo; não muda as cores das pedras. */
+html{background:#101722}
+html body:not(.light):not(.theme-light):not([data-theme="light"]){--bg:#101722;--panel:#192433;--pane2:#15202e;--line:#34475b;--green:#71c5f4;--blue:#71c5f4;--dim:#a4b4c7;--text:#e7edf5;background:#101722!important;color:#e7edf5}
+html body:not(.light):not(.theme-light):not([data-theme="light"]) :is(.panel,.strategy,.npro-adm-control,.v11-options,.v17-section,.v8-card,.wrap>header,.wrap>section,#sidebar,#nexo-cores-menu){background:#192433!important;border-color:#34475b!important;box-shadow:0 3px 12px #0002!important}
+html body:not(.light):not(.theme-light):not([data-theme="light"]) :is(.tabs,#v5-dock,.v11-adm-bottom){background:#121d2b!important;border-color:#34475b!important;box-shadow:0 -2px 12px #0003!important}
+html body:not(.light):not(.theme-light):not([data-theme="light"]) :is(.tabs button.active,#nav button.active,button.primary,button.save){background:#245575!important;border-color:#71c5f4!important;color:#f0f8ff!important;box-shadow:none!important}
+html body:not(.light):not(.theme-light):not([data-theme="light"]) :is(.eyebrow,.menucap,.brand-n){color:#71c5f4!important;text-shadow:none!important}
+html body #v5-dock .v5-dock-item{background:#192433!important;border-color:#34475b!important;box-shadow:none!important}
+html body #v5-dock :is(.current,.is-active){border-color:#71c5f4!important;background:#21384e!important;box-shadow:0 0 5px #71c5f426!important}
+html body #v5-dock .v5-dock-icon{filter:none!important}
+html body #v5-dock .v5-dock-item:focus-visible,html body button:focus-visible{outline:2px solid #71c5f4;outline-offset:2px}
+html body #nexo-nav-restauro-link{box-shadow:0 2px 9px #0003!important;border-color:#71c5f4!important;background:#21384e!important;color:#e7edf5!important}
+html body :is([id^="page-"],[id^="tab-"]){animation:none!important;transition:none!important}
+#nexo-v87-start{position:fixed;inset:0;z-index:90;display:grid;place-content:center;text-align:center;gap:9px;background:#101722;color:#e7edf5;font:600 15px system-ui;padding:24px;pointer-events:none}
+#nexo-v87-start strong{font-size:24px;color:#71c5f4;letter-spacing:1px}#nexo-v87-start small{font-size:13px;color:#a4b4c7}
+#nexo-v87-start[hidden]{display:none!important}
+.nexo-recent-strip{direction:ltr}
