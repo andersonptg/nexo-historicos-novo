@@ -1,0 +1,19 @@
+/* NEXO V9.4: exclusivamente os cartões das estratégias BLITZ Branco. */
+#tab-strategies #strategies{grid-template-columns:minmax(0,1fr)!important;gap:24px!important}
+#tab-strategies #strategies>.strategy.v89-card{color-scheme:light;background:#fff!important;background-image:none!important;color:#182538!important;border:1px solid #ccd7e3!important;border-radius:20px!important;box-shadow:0 5px 18px #020a1733!important;isolation:isolate;overflow:hidden;min-width:0}
+#tab-strategies #strategies>.strategy.v89-card::before,#tab-strategies #strategies>.strategy.v89-card::after{content:none!important;display:none!important;animation:none!important;background:none!important}
+#tab-strategies #strategies>.strategy.v89-card .row>b{color:#152235!important}
+#tab-strategies #strategies>.strategy.v89-card :is(p,small,label,output,.muted,.v89-foot){color:#394b60!important}
+#tab-strategies #strategies>.strategy.v89-card .v89-kpis>div{background:#f1f5f9!important;border-color:#d2dce8!important}
+#tab-strategies #strategies>.strategy.v89-card .v89-green{color:#08765a!important}
+#tab-strategies #strategies>.strategy.v89-card .v89-red{color:#b42441!important}
+#tab-strategies #strategies>.strategy.v89-card .v89-rate{color:#155c9c!important}
+#tab-strategies #strategies>.strategy.v89-card .v89-bar{background:#dce4ed!important}
+#tab-strategies #strategies>.strategy.v89-card .v89-bar span:first-child{background:#229e7c!important}
+#tab-strategies #strategies>.strategy.v89-card .v89-bar span:nth-child(2){background:#d34a61!important}
+#tab-strategies #strategies>.strategy.v89-card .v89-exact{border-top-color:#d4dee9!important}
+#tab-strategies #strategies>.strategy.v89-card .v89-exact button{background:#e6f0fb!important;border-color:#9bb7d4!important;color:#164a7a!important}
+#tab-strategies #strategies>.strategy.v89-card .v89-exact textarea{background:#f6f8fb!important;border-color:#b6c6d8!important;color:#182538!important}
+#tab-strategies #strategies>.strategy.v89-card .v89-exact textarea::placeholder{color:#53677e!important;opacity:1}
+#tab-strategies #strategies>.strategy.v89-card input[type=checkbox]{accent-color:#205b9a!important}
+#tab-strategies #strategies>.strategy.v89-card :is(button,textarea,input):focus-visible{outline:2px solid #205b9a!important;outline-offset:2px}
