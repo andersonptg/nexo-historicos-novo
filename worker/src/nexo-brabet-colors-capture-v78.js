@@ -7,6 +7,7 @@ const WHEEL=[1,14,2,13,3,12,4,0,11,5,10,6,9,7,8];
 const CONFIG=ROOT+'config-v2.json';
 const QUEUE=ROOT+'queue-v2/';
 const MAX_AGE=300;
+const RETRY_AGE=1800; // NEXO_CAPTURE_V98: existing confirmed records only
 const STATUS=ROOT+'status-v2.json';
 const fresh=()=>Math.floor(Date.now()/1000);
 const defaults={enabled:false,includeRed:false,previewAt:0,replyToEntry:false};
@@ -84,31 +85,41 @@ export async function captureAdmin(req,env,path,latest){
 }
 export async function captureResult(env,evt,{groups,sent,send,reply}){
  // Only post-settlement records; no new signals, no links, no new recipients.
- if(evt.gameId!=='brabet-double'||!['win_black','win_red','win_white','red'].includes(evt.type)||!valid(evt)||!Number.isSafeInteger(evt.at)||fresh()-evt.at>MAX_AGE||fresh()<evt.at-5)return;
+ if(evt.gameId!=='brabet-double'||!['win_black','win_red','win_white','red'].includes(evt.type)||!valid(evt)||!Number.isSafeInteger(evt.at)||fresh()-evt.at>RETRY_AGE||fresh()<evt.at-5)return;
  const cfg={...defaults,...await get(env,CONFIG,{})};if(!cfg.enabled||!cfg.previewAt||evt.at<(cfg.enabledSince||0)||(evt.type==='red'&&!cfg.includeRed))return;
  const eligible=[];
- for(const g of (await groups()).filter(g=>g.selected&&g.admin&&/^-?\d{1,20}$/.test(String(g.id))).slice(0,5)){
+ for(const g of (await groups(evt)).filter(g=>g.selected&&g.admin&&/^-?\d{1,20}$/.test(String(g.id))).slice(0,5)){
   if(await sent(g.id,evt))eligible.push(String(g.id));
  }
- if(!eligible.length){await put(env,STATUS,{seq:evt.seq,state:'skipped',detail:'Sem entrega original confirmada para destino autorizado',at:fresh()});return;}
+ if(!eligible.length){await put(env,STATUS,{seq:evt.seq,state:'skipped',detail:'Sem entrega original confirmada para destino autorizado',at:fresh()});return 'retry';}
  const stem=ROOT+'rounds/'+evt.seq+'-'+evt.roundId;
  if(!/^[a-zA-Z0-9_-]{1,90}$/.test(String(evt.roundId))){await put(env,STATUS,{seq:evt.seq,state:'skipped',detail:'ID de rodada fora do formato aceito',at:fresh()});return;}
  // At most one capture per round and destination, including uncertain deliveries.
- const pending=[];for(const chat of [...new Set(eligible)])if(!await get(env,stem+'/'+chat+'.json'))pending.push(chat);
- if(!pending.length){await put(env,STATUS,{seq:evt.seq,state:'duplicate',at:fresh()});return;}
+ const pending=[];let delayed=false;
+ for(const chat of [...new Set(eligible)]){
+  if(await get(env,stem+'/'+chat+'.json'))continue;
+  if(Number((await get(env,stem+'/'+chat+'.retry-v98.json'))?.retryAt||0)>fresh()){delayed=true;continue;}
+  pending.push(chat);
+ }
+ if(!pending.length){if(delayed)return 'retry';await put(env,STATUS,{seq:evt.seq,state:'duplicate',at:fresh()});return;}
  let bytes;
  try{const old=await env.R2.get(stem+'.png');bytes=old?new Uint8Array(await old.arrayBuffer()):await screenshot(env,evt);if(!old)await env.R2.put(stem+'.png',bytes,{httpMetadata:{contentType:'image/png'}});}
- catch(e){await put(env,STATUS,{seq:evt.seq,state:'capture_failed',at:fresh(),detail:String(e.message).slice(0,150)});return;}
+ catch(e){await put(env,STATUS,{seq:evt.seq,state:'capture_failed',at:fresh(),detail:String(e.message).slice(0,150)});return 'retry';}
  const results=await Promise.all(pending.map(async chat=>{
-  if(fresh()-evt.at>MAX_AGE||!(await get(env,CONFIG,{})).enabled)return 'skipped';
+  if(fresh()-evt.at>RETRY_AGE||!(await get(env,CONFIG,{})).enabled)return 'skipped';
+  if(!(await groups(evt)).some(g=>String(g.id)===chat&&g.selected&&g.admin)||!await sent(chat,evt))return 'skipped';
   let replyId=null;
   if(cfg.replyToEntry===true&&typeof reply==='function'){try{const id=await reply(chat,evt);if(Number.isSafeInteger(id)&&id>0)replyId=id;}catch{}}
   const key=stem+'/'+chat+'.json';const row={seq:evt.seq,state:'inflight',at:fresh()};
   const lock=await env.R2.put(key,JSON.stringify(row),{onlyIf:{etagDoesNotMatch:'*'},httpMetadata:{contentType:'application/json'}});if(!lock)return 'duplicate';
   try{const form=new FormData();form.append('chat_id',chat);if(replyId!==null)form.append('reply_parameters',JSON.stringify({message_id:replyId,allow_sending_without_reply:true}));form.append('photo',new Blob([bytes],{type:'image/png'}),'nexo-rodada-'+evt.seq+'.png');const result=await send(form);if(!Number.isInteger(result?.message_id))throw Error('Entrega não confirmada');await put(env,key,{...row,state:'sent',messageId:result.message_id});return 'sent';}
-  catch{await put(env,key,{...row,state:'uncertain'});return 'uncertain';}
+  catch(e){
+   if(Number.isFinite(e?.captureRetryAfter)){await put(env,stem+'/'+chat+'.retry-v98.json',{retryAt:fresh()+e.captureRetryAfter});await env.R2.delete(key);return 'retry';}
+   await put(env,key,{...row,state:'uncertain'});return 'uncertain';
+  }
  }));
- await put(env,STATUS,{seq:evt.seq,state:results.includes('uncertain')?'uncertain':results.includes('sent')?'sent':'skipped',sent:results.filter(x=>x==='sent').length,at:fresh()});
+ await put(env,STATUS,{seq:evt.seq,state:results.includes('uncertain')?'uncertain':results.includes('retry')||delayed?'retry':results.includes('sent')?'sent':'skipped',sent:results.filter(x=>x==='sent').length,at:fresh()});
+ if(delayed||results.includes('retry'))return 'retry';
 }
 
 // Enqueue only an already-settled, stored result. No browser or Telegram call here.
@@ -117,24 +128,36 @@ export async function queueCapture(env,evt){
  const cfg={...defaults,...await get(env,CONFIG,{})};
  if(!cfg.enabled||!cfg.previewAt||evt.at<(cfg.enabledSince||0)||(evt.type==='red'&&!cfg.includeRed))return false;
  const key=QUEUE+String(evt.seq).padStart(16,'0')+'-'+evt.roundId+'.json';
- const record={id:evt.id,strategyId:evt.strategyId||null,entryRoundId:evt.entryRoundId||null,gameId:evt.gameId,seq:evt.seq,number:evt.number,color:evt.color,minute_epoch:evt.minute_epoch,roundId:evt.roundId,type:evt.type,at:evt.at};
+ const record={runSession:evt.runSession||null,id:evt.id,strategyId:evt.strategyId||null,entryRoundId:evt.entryRoundId||null,gameId:evt.gameId,seq:evt.seq,number:evt.number,color:evt.color,minute_epoch:evt.minute_epoch,roundId:evt.roundId,type:evt.type,at:evt.at};
  return !!await env.R2.put(key,JSON.stringify(record),{onlyIf:{etagDoesNotMatch:'*'},httpMetadata:{contentType:'application/json'}});
 }
 // Independent scheduled invocation. Bounded work; no automatic resend after an uncertain delivery.
-export async function drainCaptureQueue(env,opts){
+export async function drainCaptureQueue(env,opts,captureEvent=null){
  if(!env.R2)return;
  const cfg={...defaults,...await get(env,CONFIG,{})};
- const page=await env.R2.list({prefix:QUEUE,limit:20});let count=0;
+ let page;
+ if(captureEvent){
+  if(captureEvent.gameId!=='brabet-double'||!valid(captureEvent)||!['win_black','win_red','win_white'].includes(captureEvent.type)||!/^[a-zA-Z0-9_-]{1,90}$/.test(String(captureEvent.roundId)))return;
+  page={objects:[{key:QUEUE+String(captureEvent.seq).padStart(16,'0')+'-'+captureEvent.roundId+'.json'}]};
+ }else page=await env.R2.list({prefix:QUEUE,limit:20});
+ let count=0;
  for(const item of page.objects||[]){
   const evt=await get(env,item.key,null);
-  if(!evt||!cfg.enabled||evt.at<(cfg.enabledSince||0)||fresh()-evt.at>MAX_AGE){await env.R2.delete(item.key);continue;}
+  if(captureEvent&&(!evt||evt.id!==captureEvent.id||evt.type!==captureEvent.type))continue;
+  if(!evt||!cfg.enabled||evt.at<(cfg.enabledSince||0)||fresh()-evt.at>RETRY_AGE){await env.R2.delete(item.key);continue;}
   if(count++>=3)break;
    if(!await confirmedRound(env,evt))continue;
   const claim=ROOT+'claims-v2/'+item.key.slice(QUEUE.length);
-  const lock=await env.R2.put(claim,JSON.stringify({at:fresh()}),{onlyIf:{etagDoesNotMatch:'*'}});
-  if(!lock){continue;}
-  try{await captureResult(env,evt,opts);}
-  catch(e){await put(env,STATUS,{seq:evt.seq,state:'capture_failed',at:fresh(),detail:'Falha de processamento da imagem; consulte os logs do Worker'});}
-  finally{await env.R2.delete(item.key);}
+  // Recover abandoned claims with conditional replacement; per-chat delivery locks stay intact.
+  const previous=await env.R2.get(claim);
+  let condition={etagDoesNotMatch:'*'};
+  if(previous){const old=await previous.json();if(fresh()-Number(old.at||0)<180||!previous.etag)continue;condition={etagMatches:previous.etag};}
+  const lock=await env.R2.put(claim,JSON.stringify({at:fresh()}),{onlyIf:condition});
+  if(!lock)continue;
+  let retry=true;
+  try{retry=await captureResult(env,evt,opts)==='retry';if(!retry)await env.R2.delete(item.key);}
+  catch(e){await put(env,STATUS,{seq:evt.seq,state:'capture_failed',at:fresh(),detail:'Falha de processamento; registro preservado para nova tentativa'});}
+  finally{if(retry)await env.R2.delete(claim);}
+
  }
 }

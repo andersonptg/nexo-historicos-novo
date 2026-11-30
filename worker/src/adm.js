@@ -164,7 +164,7 @@ async function webhookSecret(env){if(typeof env.NEXO_TELEGRAM_WEBHOOK_SECRET==='
 async function tgUsing(token,method,body){
  if(!/^\d{5,15}:[A-Za-z0-9_-]{20,}$/.test(token||''))throw Error('Token Telegram invalido');
  const res=await fetch('https://api.telegram.org/bot'+token+'/'+method,{method:'POST',body:body instanceof FormData?body:JSON.stringify(body),headers:body instanceof FormData?{}:{'Content-Type':'application/json'},signal:AbortSignal.timeout(12000)});
- const data=await res.json();if(!res.ok||!data.ok)throw Error('Telegram '+method+': '+String(data.description||res.status).slice(0,120));return data.result;
+ const data=await res.json();if(!res.ok||!data.ok){const err=Error('Telegram '+method+': '+String(data.description||res.status).slice(0,120));if(method==='sendPhoto'&&res.status===429&&data.ok===false&&data.error_code===429)err.captureRetryAfter=Math.max(5,Math.min(1800,Number(data.parameters?.retry_after)||10));throw err;}return data.result;
 }
 async function tg(env,method,body){return tgUsing(await botToken(env),method,body)}
 
@@ -1794,5 +1794,5 @@ export async function scheduledAdmin(env){
 
 export async function scheduledColorsCapture(env,captureEvent=null){
  const st=await getDoc(env,K.settings,settingsDefault);if(!st.botEnabled||!await hasBot(env))return;
- await drainCaptureQueue(env,{groups:async()=>{const owner=await getDoc(env,K.owner,null);return st.privateOnly===true?(owner?.id?[{id:String(owner.id),private:true,selected:true,admin:true}]:[]):getDoc(env,K.groups,[])},sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:form=>tg(env,'sendPhoto',form)},captureEvent);
+ await drainCaptureQueue(env,{groups:async evt=>{const settings=await getDoc(env,K.settings,settingsDefault);if(!settings.botEnabled||Number(settings.runStartedAt||0)>Number(evt?.at||0)||Number(settings.destinationChangedAt||0)>Number(evt?.at||0)||(evt?.runSession&&String(settings.runSession||'')!==evt.runSession))return [];const owner=await getDoc(env,K.owner,null);return settings.privateOnly===true?(owner?.id?[{id:String(owner.id),private:true,selected:true,admin:true}]:[]):settings.privateOnly===false?(await getDoc(env,K.groups,[])).filter(g=>String(g.id).startsWith('-')):[];},sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:form=>tg(env,'sendPhoto',form)},captureEvent);
 }
