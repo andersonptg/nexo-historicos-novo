@@ -672,8 +672,15 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
 }
 // NEXO V9 - prioridade do chat privado verificado; canais continuam opcionais.
 // Envio para privado + grupos em paralelo; a ordem dentro de cada chat é mantida.
+async function v97ArchivePrevious(env){
+ const pending=await list(env,ROOT+'outbox/pending/',100),gates=await list(env,V11_BLOCK_ROOT,100);
+ if(pending.length>=100||gates.length>=100)throw Error('Fila antiga extensa; use a revisão de envios antes de religar.');
+ for(const x of pending){const row=await getDoc(env,x.key,null);if(row){await putDoc(env,ROOT+'outbox/cancelled/'+row.id+'.json',{...row,cancelledAt:now(),reason:'resume-v97'});}await env.R2.delete(x.key);}
+ for(const x of gates){const row=await getDoc(env,x.key,null);if(row){await putDoc(env,ROOT+'outbox/cancelled/block_'+x.key.slice(V11_BLOCK_ROOT.length),{...row,cancelledAt:now(),reason:'resume-v97'});}await env.R2.delete(x.key);}
+}
 async function dispatch(env,config,evt,{privateOnly=false}={}){
  if(!config.botEnabled||v22ExpiredEvent(evt))return;
+ const currentV97=await getDoc(env,K.settings,settingsDefault);if(!currentV97.botEnabled||String(currentV97.runSession||'')!==String(config.runSession||'')||(Number(currentV97.runStartedAt||0)>Number(evt.at||0)&&evt.type!=='bot_on'))return; // NEXO_V97
  // V26.5: ler privado e grupos juntos; decidir os destinos somente apos ambas as leituras.
  const [owner,all]=await Promise.all([
   getDoc(env,K.owner,null),
@@ -730,7 +737,7 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
  const savedText=globalSaved?template.text:(strategy.messages?.[type]||'');
  const message=String(savedText||'').trim()?savedText:defaultSignalText(key);
  const media=globalSaved?{type:template.type,assetId:template.assetId}:(strategy.media?.[type]||{type:'text'});
- const evt={id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
+ const evt={runSession:settings.runSession||'',id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
   if(['entry_black','entry_red','entry_white'].includes(type)){
    if(global.registration?.enabled===true)evt.registration=global.registration;
    const after=global?.afterPattern||{enabled:true,text:V12_2_AFTER_PATTERN_DEFAULT};
@@ -922,6 +929,7 @@ async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,
 
 export async function processNewRounds(env,game,records,deadlineAtMs=0,diagnostics=null){
  if(!env.R2||!records.length)return;
+ const controlV97=await getDoc(env,K.settings,settingsDefault);if(!controlV97.botEnabled)return;
  const allStrategies=await getDoc(env,strategyStorage(env),[]);
  const strategies=allStrategies.filter(s=>s.enabled&&!s.archived&&s.gameId===game.id);
  if(!strategies.length)return;
@@ -1531,6 +1539,7 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
      return err('API principal do Blitz Double sem rodada recente. Verifique a integração da coleta com o histórico principal antes de continuar.',409);
 
    const b=await req.json();if(b.confirm!==true)return err('Confirme explicitamente a ativacao.');
+   const oldV97=await settings();if(oldV97.botEnabled)return json({ok:true,settings:oldV97,attentionTriggered:false,botOnTriggered:false});
    const all=await groups(),selected=all.filter(g=>g.selected&&g.admin);
    const owner=await getDoc(env,K.owner,null);
    const privateReady=!!(owner?.id&&/^[1-9][0-9]{4,19}$/.test(String(owner.id)));
@@ -1543,12 +1552,15 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
    // Midias continuam opcionais, e configuracoes salvas nao sao sobrescritas.
    // Starting live delivery opens a fresh baseline: never send a WIN/RED
    // for an entry that was only observed while Telegram was disabled.
+   // NEXO_V97: reset the consolidated V24 snapshot AND individual runtime, not scores.
+   const freshGamesV97=new Map();
    for(const s of active){
-    const latest=await recentR2(env,s.gameId);
-    const max=Math.max(0,...(latest.items||[]).map(x=>Number(x.seq)||0));
-    await putDoc(env,runtimeKey(s.id),{lastSeq:max,recent:[],active:null});
+    if(!freshGamesV97.has(s.gameId)){const latest=await recentR2(env,s.gameId);const max=Math.max(0,...(latest.items||[]).map(x=>Number(x.seq)||0));freshGamesV97.set(s.gameId,max);}
+    await putDoc(env,runtimeKey(s.id),{lastSeq:freshGamesV97.get(s.gameId),recent:[],active:null,attentionEventId:null});
    }
-   const current=await settings();current.botEnabled=true;current.updatedAt=now();await putDoc(env,K.settings,current);
+   for(const [id,max] of freshGamesV97){await env.R2.delete(v24SnapshotKey(id));await putDoc(env,v11GameKey(id),{ownerId:null,lastSeq:max,rebaseSeq:max,reason:'resume-v97',updatedAt:now()});}
+   await v97ArchivePrevious(env);
+   const current=await settings();current.botEnabled=true;current.runStartedAt=now();current.runSession=crypto.randomUUID();current.updatedAt=now();await putDoc(env,K.settings,current);
    const ss=active[0],activation=global.templates?.bot_on;
    // Primeiro: confirmacao SOMENTE no privado; canais recebem apenas sinais futuros.
    if(ss&&privateReady&&current.privateOnly!==false){
@@ -1753,7 +1765,7 @@ export async function scheduledAdmin(env){
  let v11Attempts=0;for(const x of all){
    const row=await getDoc(env,x.key,null);if(!row)continue;
    // Nunca ressuscitar sinal antigo, mesmo que o retry do cron rode depois.
-   if(v22ExpiredEvent(row.evt)){
+   if(v22ExpiredEvent(row.evt)||Number(st.runStartedAt||0)>Number(row.evt?.at||0)||String(st.runSession||'')!==String(row.evt?.runSession||'')){
      await putDoc(env,ROOT+'outbox/cancelled/'+row.id+'.json',{id:row.id,cancelledAt:now(),reason:'v22-expired'});
      await env.R2.delete?.(x.key);
      const gate=await getDoc(env,v11BlockKey(row.groupId),null);

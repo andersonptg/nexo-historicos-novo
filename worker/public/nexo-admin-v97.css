@@ -1,0 +1,33 @@
+/* NEXO V97: admin only; game stones, layout controls and white cards retain their identity. */
+html{background:#0b1424;color-scheme:dark}
+html body:not(.light):not(.theme-light):not([data-theme="light"]){--bg:#0b1424;--panel:#142239;--pane2:#101d31;--line:#34516d;--blue:#66d9ff;--green:#6be3c2;--text:#edf5ff;--dim:#aebfd4;background:#0b1424!important;color:#edf5ff}
+html body :is(button:not(.danger):not([disabled]),a.v5-dock-item):not(.stone):not(.pattern-pill):not(.nxr-tile):not([data-stone]):not([data-number]):not([data-color]){border-radius:13px;touch-action:manipulation}
+html body :is(.tabs button,#nav button,nav button,.nx-cap-actions button,button.save,button.primary,button.outline,#bot-activate,#bot-deactivate,.v89-save,a.v5-dock-item){border:1px solid #468bac!important;background:#18334a!important;color:#e8faff!important;box-shadow:0 0 8px #54bde826!important;transition:none!important}
+html body :is(.tabs button.active,#nav button.active,nav button.active,button.save,button.primary,#bot-activate){background:#174e60!important;border-color:#6be8ed!important;box-shadow:0 0 11px #52d9eb40!important;color:#f1ffff!important}
+html body :is(button.danger,#bot-deactivate){background:#592f49!important;border:1px solid #ff94bc!important;box-shadow:0 0 9px #ff73a32a!important;color:#fff!important}
+html body :is(button,a):focus-visible{outline:2px solid #7ce5ff;outline-offset:3px}
+html body :is([id^="page-"],[id^="tab-"],#shell){animation:none!important;transition:none!important}
+html body #strategy-list{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important}
+html body #strategy-list>.entry{padding:15px!important;border-radius:17px!important;background:#1b304a!important;border:1px solid #456d8e!important;box-shadow:0 4px 14px #0004!important;margin:0!important}
+html body #strategy-list>.entry:nth-child(even){background:#24334d!important}
+html body #strategy-list>.entry.selected{border-color:#7de2f3!important;box-shadow:0 0 10px #67d5e62a!important}
+html body :is(#strategies,#scores){grid-template-columns:minmax(0,1fr)!important;gap:22px!important}
+/* White cards: retain the user's white clean background and dark lettering. */
+html body #strategies .strategy.v89-card,html body #scores .strategy.v89-card{background:#fff!important;color:#142338!important;border:1px solid #8fb3cf!important;border-radius:20px!important;box-shadow:0 4px 12px #0004!important}
+html body #strategies .v89-card :is(b,.muted,small,label,output),html body #scores .v89-card :is(b,small){color:#253b52!important}
+html body .v89-card .v89-kpis>div{background:#edf3f8!important;border-color:#becddd!important}
+html body .v89-card .v89-green{color:#087455!important}html body .v89-card .v89-red{color:#b52340!important}html body .v89-card .v89-rate{color:#175c9e!important}
+html body .v89-card textarea{background:#f5f8fc!important;color:#172a40!important;border-color:#b5c8da!important}html body .v89-card textarea::placeholder{color:#53677d!important}
+html body .v89-card .v89-exact{border-color:#c4d5e4!important}
+html body [hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){html body *{scroll-behavior:auto!important}}
+/* Actual V17/V26 strategy list (both Cores panels). */
+html body #v17-cards{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:18px!important;align-items:start}
+html body #v17-cards>.v17-rule{background:linear-gradient(145deg,#1c304b,#14253a)!important;border:1px solid #527ea1!important;border-radius:19px!important;padding:16px!important;margin:0!important;box-shadow:0 5px 15px #0005!important;color:#edf6ff!important;min-width:0}
+html body #v17-cards>.v17-rule:nth-child(even){background:linear-gradient(145deg,#2b304e,#19253b)!important}
+html body #v17-cards>.v17-rule.v26-selected{border-color:#7ee8ff!important;box-shadow:0 0 13px #69d8f343!important}
+html body #v17-cards .v17-rule-title{color:#f3f8ff!important}
+html body #v17-cards :is(.v17-muted,.v26-card-stats-note){color:#bdcde0!important}
+html body #v17-cards button:not(.danger):not(.v25-rule-delete){border:1px solid #4a90af!important;border-radius:12px!important;background:#1b4059!important;color:#f1fbff!important;box-shadow:0 0 8px #5fc1e625!important}
+html body #v17-cards button.danger,html body #v17-cards button.v25-rule-delete{border-radius:12px!important;border:1px solid #df809d!important;color:#ffe9f0!important;background:#522f46!important}
+html body #v17-cards .v17-pill.on{color:#8bf2ce!important}

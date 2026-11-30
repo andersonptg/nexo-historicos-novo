@@ -672,8 +672,15 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
 }
 // NEXO V9 - prioridade do chat privado verificado; canais continuam opcionais.
 // Envio para privado + grupos em paralelo; a ordem dentro de cada chat é mantida.
+async function v97ArchivePrevious(env){
+ const pending=await list(env,ROOT+'outbox/pending/',100),gates=await list(env,V11_BLOCK_ROOT,100);
+ if(pending.length>=100||gates.length>=100)throw Error('Fila antiga extensa; use a revisão de envios antes de religar.');
+ for(const x of pending){const row=await getDoc(env,x.key,null);if(row){await putDoc(env,ROOT+'outbox/cancelled/'+row.id+'.json',{...row,cancelledAt:now(),reason:'resume-v97'});}await env.R2.delete(x.key);}
+ for(const x of gates){const row=await getDoc(env,x.key,null);if(row){await putDoc(env,ROOT+'outbox/cancelled/block_'+x.key.slice(V11_BLOCK_ROOT.length),{...row,cancelledAt:now(),reason:'resume-v97'});}await env.R2.delete(x.key);}
+}
 async function dispatch(env,config,evt,{privateOnly=false}={}){
  if(!config.botEnabled||v22ExpiredEvent(evt))return;
+ const currentV97=await getDoc(env,K.settings,settingsDefault);if(!currentV97.botEnabled||String(currentV97.runSession||'')!==String(config.runSession||'')||(Number(currentV97.runStartedAt||0)>Number(evt.at||0)&&evt.type!=='bot_on'))return; // NEXO_V97
  // V26.5: ler privado e grupos juntos; decidir os destinos somente apos ambas as leituras.
  const [owner,all]=await Promise.all([
   getDoc(env,K.owner,null),
@@ -730,7 +737,7 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
  const savedText=globalSaved?template.text:(strategy.messages?.[type]||'');
  const message=String(savedText||'').trim()?savedText:defaultSignalText(key);
  const media=globalSaved?{type:template.type,assetId:template.assetId}:(strategy.media?.[type]||{type:'text'});
- const evt={id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
+ const evt={runSession:settings.runSession||'',id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
   if(['entry_black','entry_red','entry_white'].includes(type)){
    if(global.registration?.enabled===true)evt.registration=global.registration;
    const after=global?.afterPattern||{enabled:true,text:V12_2_AFTER_PATTERN_DEFAULT};
@@ -922,6 +929,7 @@ async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,
 
 export async function processNewRounds(env,game,records,deadlineAtMs=0,diagnostics=null){
  if(!env.R2||!records.length)return;
+ const controlV97=await getDoc(env,K.settings,settingsDefault);if(!controlV97.botEnabled)return;
  const allStrategies=await getDoc(env,strategyStorage(env),[]);
  const strategies=allStrategies.filter(s=>s.enabled&&!s.archived&&s.gameId===game.id);
  if(!strategies.length)return;
@@ -1668,8 +1676,9 @@ export async function brabetLiveControl(env,action,body={}){
   if(st.privateOnly===false){const selected=(await getDoc(env,K.groups,[])).filter(g=>g.selected&&g.admin);if(!selected.length)return err('Selecione um grupo autorizado.',409);for(const g of selected){if(!await botAdmin(env,g.id,token))return err('Bot sem permissao em um grupo selecionado.',409);}}
   // Confirmation is deliberately plain text and private. Never publish an activation to a group.
   if(st.privateOnly===true)await tgUsing(token,'sendMessage',{chat_id:String(owner.id),text:'BRABET CORES: teste de ativacao confirmado no privado. Apenas novas rodadas serao processadas.'});
+  await v97ArchivePrevious(env);
   await b74Baseline(env,rows);
-  const next={...st,botEnabled:true,brabetGroups:st.privateOnly===false,updatedAt:now()};
+  const next={...st,botEnabled:true,brabetGroups:st.privateOnly===false,runStartedAt:now(),runSession:crypto.randomUUID(),updatedAt:now()};
   await putDoc(env,K.settings,next);
   return json({ok:true,settings:next,privateFirst:true,botOnTriggered:true});
  }
