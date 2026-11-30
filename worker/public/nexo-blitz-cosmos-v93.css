@@ -1,0 +1,20 @@
+/* NEXO V9.3 — exclusivo da tela de estrategias BLITZ Branco. */
+#strategies{grid-template-columns:minmax(0,1fr)!important;gap:24px!important}
+#strategies .strategy.v89-card[data-rule]{position:relative;isolation:isolate;overflow:hidden;background:#080f20!important;}
+#strategies .strategy.v89-card[data-rule]::before{content:"";position:absolute;inset:-5%;z-index:-1;pointer-events:none;background-image:linear-gradient(90deg,rgba(5,12,25,.86) 0%,rgba(5,12,25,.63) 44%,rgba(5,12,25,.25) 100%),linear-gradient(0deg,rgba(5,12,25,.8),transparent 85%),var(--n93-cosmos);background-position:center,right center,right center;background-size:cover; background-repeat:no-repeat;animation:n93-drift var(--n93-speed,26s) ease-in-out infinite alternate;}
+@keyframes n93-drift{from{transform:translate3d(-1%,0,0) scale(1.01)}to{transform:translate3d(1%,-1%,0) scale(1.08)}}
+@media(prefers-reduced-motion:reduce){#strategies .strategy.v89-card[data-rule]::before{animation:none!important;transform:none!important}}
+#strategies .strategy.v89-card[data-rule="branco-r1"]{--n93-cosmos:url("/nexo-cosmos-v93/cosmos-01.webp");--n93-speed:24s}
+#strategies .strategy.v89-card[data-rule="branco-r2"]{--n93-cosmos:url("/nexo-cosmos-v93/cosmos-02.webp");--n93-speed:26s}
+#strategies .strategy.v89-card[data-rule="branco-r3"]{--n93-cosmos:url("/nexo-cosmos-v93/cosmos-03.webp");--n93-speed:28s}
+#strategies .strategy.v89-card[data-rule="branco-r4"]{--n93-cosmos:url("/nexo-cosmos-v93/cosmos-04.webp");--n93-speed:30s}
+#strategies .strategy.v89-card[data-rule="branco-r5"]{--n93-cosmos:url("/nexo-cosmos-v93/cosmos-05.webp");--n93-speed:32s}
+#strategies .strategy.v89-card[data-rule="branco-r6"]{--n93-cosmos:url("/nexo-cosmos-v93/cosmos-06.webp");--n93-speed:34s}
+#strategies .strategy.v89-card[data-rule="branco-r7"]{--n93-cosmos:url("/nexo-cosmos-v93/cosmos-07.webp");--n93-speed:36s}
+#strategies .strategy.v89-card[data-rule="branco-r8"]{--n93-cosmos:url("/nexo-cosmos-v93/cosmos-08.webp");--n93-speed:38s}
+#strategies .strategy.v89-card[data-rule="branco-r9"]{--n93-cosmos:url("/nexo-cosmos-v93/cosmos-09.webp");--n93-speed:40s}
+#strategies .strategy.v89-card[data-rule="branco-r10"]{--n93-cosmos:url("/nexo-cosmos-v93/cosmos-10.webp");--n93-speed:42s}
+#strategies .strategy.v89-card[data-rule="branco-r11"]{--n93-cosmos:url("/nexo-cosmos-v93/cosmos-11.webp");--n93-speed:44s}
+#strategies .strategy.v89-card[data-rule="branco-r12"]{--n93-cosmos:url("/nexo-cosmos-v93/cosmos-12.webp");--n93-speed:46s}
+#strategies .strategy.v89-card[data-rule="branco-r13"]{--n93-cosmos:url("/nexo-cosmos-v93/cosmos-13.webp");--n93-speed:48s}
+#strategies .strategy.v89-card[data-rule="branco-r14"]{--n93-cosmos:url("/nexo-cosmos-v93/cosmos-14.webp");--n93-speed:50s}
