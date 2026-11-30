@@ -169,6 +169,21 @@ async function persistSnapshot(env,game,parsed){
     await putR2(env,'recovery/archive-blitz-double-'+old[0].seq+'.json',prev);
     added=recovered;certified=true;
     gap={after_seq:Math.max(0,...old.map(x=>Number(x.seq)||0)),previous_latest_minute:latestOld,resumed_oldest_minute:added.at(-1).minute_epoch,observed_epoch:now,reason:'divergencia_confirmada_duas_coletas',precision:'minute'};
+   }else if(game.id==='brabet-double'){
+    // NEXO_BRABET_RECOVERY_V92
+    if(!validWindow(parsed,now))throw Error('JANELA_BRABET_INVALIDA_OU_ANTIGA');
+    const key='recovery/brabet-double-v92.json';
+    const prior=await getR2(env,key,null);
+    const recovered=recoveryPrefix(old,parsed,prior,now);
+    if(!recovered){
+     if(!prior||prior.seq!==old[0].seq||prior.cutoff!==old[0].minute_epoch||!Number.isSafeInteger(prior.at)||now-prior.at>=15||now<prior.at){
+      await putR2(env,key,{at:now,seq:old[0].seq,cutoff:old[0].minute_epoch,rows:parsed});
+     }
+     throw Error('SEM_SOBREPOSICAO: BRABET aguardando segunda janela compativel');
+    }
+    await putR2(env,'recovery/archive-brabet-double-'+old[0].seq+'.json',prev);
+    added=recovered;
+    gap={after_seq:Math.max(0,...old.map(x=>Number(x.seq)||0)),previous_latest_minute:latestOld,resumed_oldest_minute:added.at(-1).minute_epoch,observed_epoch:now,reason:'divergencia_confirmada_duas_coletas',precision:'minute'};
    }else throw Error('SEM_SOBREPOSICAO: dados antigos preservados; verificar lacuna');
   }
  }
