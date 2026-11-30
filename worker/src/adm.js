@@ -1,3 +1,4 @@
+// NEXO_V96_CORES_FAST
 import {freeAdmin} from './nexo-free-v90.js'; // NEXO_FREE_V90
 import {socialCloudAdmin} from './nexo-social-cloud-v12.js';
 import {socialAdmin} from './nexo-social-v1.js'; // NEXO_SOCIAL_V1
@@ -720,7 +721,7 @@ async function dispatch(env,config,evt,{privateOnly=false}={}){
  }));
 }
 
-async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,globalCache=null,numberLookup=null,entryRoundId=null){
+async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,globalCache=null,numberLookup=null,entryRoundId=null,onCaptureQueued=null){
  const v26FireStart=Date.now(); // NEXO V26.4 TELEMETRIA
  // O estado/placar continua correto, mas notificacoes velhas nao serao enviadas.
  if(deadlineAtMs&&Date.now()>=deadlineAtMs){console.warn('V22: evento vencido nao enviado',type,r.seq);return;}
@@ -750,7 +751,7 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
  if(type==='attention'&&settings.botEnabled)await beginAttention(env,evt);
  await dispatch(env,settings,evt);
  // NEXO_COLORS_CAPTURE_V2: apenas fila de registros encerrados; nenhuma captura nesta execução.
- if(settings.botEnabled&&evt.gameId==='blitz-double'&&['win_black','win_red','win_white','red'].includes(evt.type)){try{await queueCapture(env,{...evt,entryRoundId});}catch(e){console.warn('Fila Cores: falha isolada');}}
+ if(settings.botEnabled&&evt.gameId==='blitz-double'&&['win_black','win_red','win_white','red'].includes(evt.type)){try{const captureEvent={...evt,entryRoundId};if(await queueCapture(env,captureEvent)){if(typeof onCaptureQueued==='function')onCaptureQueued(captureEvent);}}catch(e){console.warn('Fila Cores: falha isolada');}}
  console.log('NEXO V26.4 EVENTO',JSON.stringify({type,seq:r.seq,totalMs:Date.now()-v26FireStart,preDespachoMs:v26EventSavedAt-v26FireStart,despachoMs:Date.now()-v26EventSavedAt}));
 }
 async function simulate(s,rows){const state={recent:[],active:null};const score=scoreDefault(dayBR());const events=[];
@@ -912,7 +913,7 @@ async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,
   if(diagnostics)diagnostics.analysisMs=(diagnostics.analysisMs||0)+Date.now()-analysisStarted;
   refreshed.clear();
   const deliveryStarted=Date.now();
-  for(const e of events)await fireEvent(env,settings,e.s,e.r,e.type,e.step,deadlineAtMs,global,strategyNumbers,e.entryRoundId);
+  for(const e of events)await fireEvent(env,settings,e.s,e.r,e.type,e.step,deadlineAtMs,global,strategyNumbers,e.entryRoundId,diagnostics?.onCaptureQueued);
   if(diagnostics)diagnostics.deliveryMs=(diagnostics.deliveryMs||0)+Date.now()-deliveryStarted;
   await putDoc(env,v11GameKey(game.id),{ownerId,lastSeq:r.seq,updatedAt:now()});
   analysisStarted=Date.now();
@@ -987,7 +988,7 @@ export async function processNewRounds(env,game,records,deadlineAtMs=0,diagnosti
     // Operações de R2 independentes: confirmar ambas antes de emitir eventos.
     score.updatedAt=now();
     await Promise.all([putDoc(env,runtimeKey(s.id),state),putDoc(env,scoreKey(s.id),score)]);
-   for(const action of actions)await fireEvent(env,settings,s,r,action.type,action.step,deadlineAtMs,global,null,action.entryRoundId);
+   for(const action of actions)await fireEvent(env,settings,s,r,action.type,action.step,deadlineAtMs,global,null,action.entryRoundId,diagnostics?.onCaptureQueued);
   }
   await putDoc(env,v11GameKey(game.id),{ownerId,lastSeq:r.seq,updatedAt:now()});
  }
@@ -1779,7 +1780,7 @@ export async function scheduledAdmin(env){
  }
 }
 
-export async function scheduledColorsCapture(env){
+export async function scheduledColorsCapture(env,captureEvent=null){
  const st=await getDoc(env,K.settings,settingsDefault);if(!st.botEnabled||!await hasBot(env))return;
- await drainCaptureQueue(env,{groups:async()=>{const owner=await getDoc(env,K.owner,null);return st.privateOnly===true?(owner?.id?[{id:String(owner.id),private:true,selected:true,admin:true}]:[]):getDoc(env,K.groups,[])},sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:form=>tg(env,'sendPhoto',form)});
+ await drainCaptureQueue(env,{groups:async()=>{const owner=await getDoc(env,K.owner,null);return st.privateOnly===true?(owner?.id?[{id:String(owner.id),private:true,selected:true,admin:true}]:[]):getDoc(env,K.groups,[])},sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:form=>tg(env,'sendPhoto',form)},captureEvent);
 }

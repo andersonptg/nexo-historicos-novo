@@ -1,3 +1,4 @@
+// NEXO_V96_CORES_FAST
 // NEXO_CAPTURA_409_V81
 // NEXO_BLITZ_DESTINOS_V79
 // Independent post-result images, never creates entry events or changes scores.
@@ -115,12 +116,19 @@ export async function queueCapture(env,evt){
  return !!await env.R2.put(key,JSON.stringify(record),{onlyIf:{etagDoesNotMatch:'*'},httpMetadata:{contentType:'application/json'}});
 }
 // Independent scheduled invocation. Bounded work; no automatic resend after an uncertain delivery.
-export async function drainCaptureQueue(env,opts){
+export async function drainCaptureQueue(env,opts,captureEvent=null){
  if(!env.R2)return;
  const cfg={...defaults,...await get(env,CONFIG,{})};
- const page=await env.R2.list({prefix:QUEUE,limit:20});let count=0;
+ // Exact freshly queued round; older pending jobs cannot block the fast path.
+ let page;
+ if(captureEvent){
+  if(captureEvent.gameId!=='blitz-double'||!valid(captureEvent)||!['win_black','win_red','win_white'].includes(captureEvent.type)||!/^[a-zA-Z0-9_-]{1,90}$/.test(String(captureEvent.roundId)))return;
+  page={objects:[{key:QUEUE+String(captureEvent.seq).padStart(16,'0')+'-'+captureEvent.roundId+'.json'}]};
+ }else page=await env.R2.list({prefix:QUEUE,limit:20});
+ let count=0;
  for(const item of page.objects||[]){
   const evt=await get(env,item.key,null);
+  if(captureEvent&&(!evt||evt.id!==captureEvent.id||evt.type!==captureEvent.type))continue;
   if(!evt||!cfg.enabled||evt.at<(cfg.enabledSince||0)||fresh()-evt.at>MAX_AGE){await env.R2.delete(item.key);continue;}
   if(count++>=3)break;
   const claim=ROOT+'claims-v2/'+item.key.slice(QUEUE.length);

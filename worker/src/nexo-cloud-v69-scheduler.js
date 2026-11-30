@@ -1,3 +1,4 @@
+// NEXO_V96_CORES_FAST
 /* NEXO V6.9 — alocação justa das consultas do coletor Cloud.
  * Intervalos pretendidos, não garantias sobre quando a fonte publica resultados.
  * Um único Durable Object, concorrência limitada e redução automática após falhas.
@@ -8,7 +9,8 @@ export function collectionInterval(game,status={}){
   return Math.min(600000,60000*(2**Math.min(3,Math.max(0,failures-1))));
  if(game.id==='blitz-crash')return 8000;
  if(game.id==='blitz-crash-2')return 12000;
- if(game.id==='blitz-double'||game.id==='blitz-fortune-double')return 15000;
+ if(game.id==='blitz-double')return 5000;
+ if(game.id==='blitz-fortune-double')return 15000;
  if(game.platform==='Brabet')return 15000;
  if(game.platform==='Blitz')return 18000;
  return 60000;

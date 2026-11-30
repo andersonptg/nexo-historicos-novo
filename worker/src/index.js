@@ -1,3 +1,4 @@
+// NEXO_V96_CORES_FAST
 import {scheduledFree} from './nexo-free-v90.js'; // NEXO_FREE_V90
 export {NexoFreeV90} from './nexo-free-v90.js';
 import {scheduledSocialCloud} from './nexo-social-cloud-v12.js';
@@ -181,7 +182,12 @@ export class NexoCoordinator {
    const first=jobs.entries().next().value;
    const started=Date.now(),batchSize=old.length||1;
    // V25: medir analise/persistencia separadamente de eventos e Telegram.
-   const diagnostics={analysisMs:null,deliveryMs:null};
+   const diagnostics={analysisMs:null,deliveryMs:null,onCaptureQueued:evt=>{
+    // After durable queue write and confirmed result dispatch. Cron remains fallback.
+    if(evt.gameId!=='blitz-double'||!['win_black','win_red','win_white'].includes(evt.type))return;
+    const task=scheduledColorsCapture(this.env,evt).catch(()=>console.warn('V96 captura imediata: falha isolada'));
+    this.state.waitUntil(task);
+   }};
    const ageRef=old.length?old[0][1]:first[1];
    const age=Number(ageRef?.enqueuedAtMs)>0?Math.max(0,started-ageRef.enqueuedAtMs):null;
    try{
