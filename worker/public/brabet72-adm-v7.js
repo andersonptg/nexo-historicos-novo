@@ -30,6 +30,7 @@
   const draft={}; const saved={};
   const schema = data=>({
     registration:{enabled:data?.registration?.enabled===true,url:data?.registration?.url||'',label:data?.registration?.label||'🔗 CADASTRE-SE'},
+    galeFormat:data?.galeFormat==='stones'?'stones':'text',
     templates:{...defaultTemplates,...data?.templates}
   });
   function previewText(template) {
@@ -68,7 +69,12 @@
     const tags=el('div','v7-events');for(const [key,title,emoji] of evs){const b=button(emoji+' '+title,'v7-chip',()=>{$('v7-card-'+key)?.scrollIntoView({behavior:'smooth',block:'center'});document.querySelectorAll('.v7-chip').forEach(v=>v.classList.toggle('active',v===b))});b.dataset.event=key;tags.append(b)}nav.append(tags);container.append(nav);
     const list=el('div','v7-list');list.id='v7-list';for(const [key,title,emoji,kind] of evs)list.append(makeCard(key,title,emoji,kind));container.append(list);
     const gales=panel('↪️ GALE 1 e GALE 2 — sempre em texto','section','v7-gales');
-    gales.append(el('p','v7-help','As mensagens dos gales são editáveis e independentes dos stickers/GIFs.'));
+    gales.append(el('p','v7-help','Escolha um formato exclusivo de envio. Os textos antigos ficam salvos.'));
+    const format=el('select');format.id='v99-gale-format';format.add(new Option('Texto tradicional','text'));format.add(new Option('Pedras acumuladas │ divisória fina','stones'));
+    const formatLabel=el('label','','Formato de envio dos GALES');formatLabel.append(format);
+    const formatPreview=el('p','v7-help','🔴 2  →  🔴 2 │ 🔴 7');
+    const formatSave=button('Salvar formato de GALE','v7-action v7-primary',()=>void saveGaleFormatV99());formatSave.id='v99-gale-save';formatSave.disabled=true;
+    format.onchange=()=>renderPreview();gales.append(formatLabel,formatPreview,formatSave);
     for(const key of ['gale1','gale2']){
       const row=el('div','v7-gale-row');const label=el('label','',labelFor(key));
       const field=el('textarea');field.rows=2;field.maxLength=1500;field.id='v7-text-'+key;field.addEventListener('input',()=>{stateFor(key).text=field.value;setDirty(key)});
@@ -119,6 +125,7 @@
     const badge=$('v7-badge-'+key);if(badge){badge.textContent=saved[key]?'✓ Salvo globalmente':'Não salvo';badge.classList.toggle('v7-saved',!!saved[key])}
   }
   function draw(){if(!doc)return;for(const k of Object.keys(defaultTemplates))paintCard(k);
+    $('v99-gale-format').value=doc.galeFormat;$('v99-gale-save').disabled=false;
     const link=doc.registration||{};$('v7-link-url').value=link.url||'';$('v7-link-label').value=link.label||'🔗 CADASTRE-SE';$('v7-link-enabled').checked=link.enabled===true;renderPreview();}
   function setDoc(config){doc=schema(config);for(const key of Object.keys(defaultTemplates)){
     const t=doc.templates[key];saved[key]=t?.saved===true;
@@ -145,7 +152,7 @@
     const after=($('v12-2-after-text')?.value||'🎲 Após pedra: {pedra}').replace(/\{quadrado(?:_espaco)?\}/g,'{pedra}');
     bubble(host,previewText(after),'after-pattern');
    }
-   step('gale1');step('gale2');step('green');
+   if($('v99-gale-format')?.value==='stones'){bubble(host,'🔴 2');bubble(host,'🔴 2 │ 🔴 7');}else{step('gale1');step('gale2');}step('green');
    if($('v12-stone-enabled')?.checked!==false&&s?.showStoneAfter!==false){
     const stone=($('v12-stone-text')?.value||'🎲 Pedra sorteada: {pedra}').replace(/\{quadrado(?:_espaco)?\}/g,'{pedra}');
     bubble(host,previewText(stone),'stone');
@@ -188,6 +195,10 @@
       const data=await api('global-signals',payload('PUT',{mode:'event',key,template:{text:item.text||'',type:item.type,assetId:item.assetId||'',sendWithMedia:item.sendWithMedia!==false}}));
       doc=schema(data.config);saved[key]=true;draft[key]={...item};paintCard(key);setDirty(key,false);status(labelFor(key)+' salvo para todas as estratégias.');
     }catch(e){status('Falha ao salvar '+labelFor(key)+': '+e.message,true)}finally{busy=false;}
+  }
+  async function saveGaleFormatV99(){if(busy||!doc)return;busy=true;
+    try{const data=await api('global-signals',payload('PUT',{mode:'galeFormat',galeFormat:$('v99-gale-format').value}));doc=schema(data.config);$('v99-gale-format').value=doc.galeFormat;status('Formato de GALE salvo.');renderPreview();}
+    catch(e){status('Erro ao salvar formato: '+e.message,true)}finally{busy=false;}
   }
   async function saveRegistration(){if(busy)return;
     const url=$('v7-link-url').value.trim(),label=$('v7-link-label').value.trim()||'🔗 CADASTRE-SE',enabled=$('v7-link-enabled').checked;

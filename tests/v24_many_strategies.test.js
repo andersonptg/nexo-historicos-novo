@@ -35,7 +35,7 @@ function harness(count=165){
  const minute=Math.floor(Date.now()/60_000)*60;
  const round=(seq,number,color)=>({id:rid(seq+5000),seq,number,color,minute_epoch:minute});
  put(names.strategies,strategies);
- put(ROOT+'admin/settings.json',{botEnabled:false,resetMidnight:false});
+ put(ROOT+'admin/settings.json',{botEnabled:true,resetMidnight:false}); // V100: R2 simulado, sem destinos.
  for(const s of strategies)put(ROOT+'runtime/'+s.id+'.json',{lastSeq:100,recent:[round(100,5,'red')],active:null});
  const env={R2};const server=new NexoCoordinator({storage},env);
  return {raw,kv,operations,R2,storage,put,get,env,server,strategies,round};

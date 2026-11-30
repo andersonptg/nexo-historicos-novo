@@ -48,7 +48,7 @@ test('V20: Gale global altera todas as regras sem ativar as pausadas',async()=>{
 test('V20: alvo somente branco encerra apenas com pedra zero e respeita Gale 2',async()=>{
  const h=harness();const sid='a'.repeat(32),stamp=Math.floor(Date.now()/60000)*60;
  const strategy={id:sid,name:'Apenas branco',enabled:true,archived:false,gameId:'brabet-double',target:'white',maxGale:2,pattern:['red'],jokerWhite:false,messages:{},media:{}};
- h.put('nexo-v3/admin/strategies.json',[strategy]);h.put('nexo-v3/admin/settings.json',{botEnabled:false});
+ h.put('nexo-v3/admin/strategies.json',[strategy]);h.put('nexo-v3/admin/settings.json',{botEnabled:true}); // V100: apenas simulacao, sem destinos.
  h.put('nexo-v3/runtime/'+sid+'.json',{lastSeq:0,recent:[],active:null});
  const round=(seq,number,color)=>({seq,id:seq.toString(16).padStart(32,'0'),number,color,minute_epoch:stamp});
  await processNewRounds(h.env,{id:'brabet-double'},[round(1,3,'red')]);

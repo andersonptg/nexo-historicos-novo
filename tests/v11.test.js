@@ -20,7 +20,7 @@ function harness(){
 
 test('V11: somente uma estratégia abre entrada por rodada, mesmo com dois padrões iguais',async()=>{
  const h=harness(),a=h.strategy('a'.repeat(32)),b=h.strategy('b'.repeat(32));
- h.put('nexo-v3/admin/strategies.json',[a,b]);h.put('nexo-v3/admin/settings.json',{botEnabled:false});
+ h.put('nexo-v3/admin/strategies.json',[a,b]);h.put('nexo-v3/admin/settings.json',{botEnabled:true}); // V100: R2 simulado, sem destinos.
  for(const s of [a,b])h.put('nexo-v3/runtime/'+s.id+'.json',{lastSeq:0,recent:[],active:null});
  await h.push(1,1,'red');await h.push(2,2,'red');
  assert.equal(h.events().filter(x=>x.type==='entry_black').length,1);
@@ -32,7 +32,7 @@ test('V11: somente uma estratégia abre entrada por rodada, mesmo com dois padr�
 
 test('V12.2: entrada tem cadastro e após-pedra; WIN não repete cadastro',async()=>{
  const h=harness(),s=h.strategy('c'.repeat(32));
- h.put('nexo-v3/admin/strategies.json',[s]);h.put('nexo-v3/admin/settings.json',{botEnabled:false});
+ h.put('nexo-v3/admin/strategies.json',[s]);h.put('nexo-v3/admin/settings.json',{botEnabled:true}); // V100: R2 simulado, sem destinos.
  h.put('nexo-v3/runtime/'+s.id+'.json',{lastSeq:0,recent:[],active:null});
  h.put('nexo-v3/admin/global-signals.json',{registration:{enabled:true,url:'https://example.org/registrar',label:'CADASTRE-SE'},templates:{green:{saved:true,type:'text',sendWithMedia:false,text:'✅ WIN NO {pedra}'}}});
  await h.push(1,1,'red');await h.push(2,3,'red');await h.push(3,8,'black');

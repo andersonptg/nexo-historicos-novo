@@ -13,7 +13,10 @@ const envFrom=mem=>({R2:{get:async key=>mem.has(key)?{json:async()=>structuredCl
 
 test('V6.9: Blitz Crash e Brabet recebem prioridade sem apagar outros jogos',()=>{
  const g=id=>({id,platform:id.startsWith('brabet')?'Brabet':'Blitz',eligible:true,source_url:'https://historicosblaze.com/results/blitz/crash'});
- assert.ok(collectionInterval(g('blitz-crash'))<collectionInterval(g('blitz-double')));
+ // V96: Double 5s, Crash 8s; ambos conservam prioridade sobre jogos comuns.
+ assert.equal(collectionInterval(g('blitz-double')),5000);
+ assert.equal(collectionInterval(g('blitz-crash')),8000);
+ assert.ok(collectionInterval(g('blitz-crash'))<collectionInterval({id:'smash-crash',platform:'Smash'}));
  assert.ok(collectionInterval(g('blitz-double'))<60000);
  assert.ok(collectionInterval(g('brabet-double'))<60000);
  assert.ok(collectionInterval({id:'smash-crash',platform:'Smash'})>=60000);

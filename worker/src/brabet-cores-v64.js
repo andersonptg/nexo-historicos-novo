@@ -728,7 +728,18 @@ async function dispatch(env,config,evt,{privateOnly=false}={}){
  }));
 }
 
-async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,globalCache=null,numberLookup=null,entryRoundId=null,onCaptureQueued=null){
+// NEXO_V99_GALE_FORMAT: preserve only confirmed results of the current cycle.
+export function galeStoneV99(active,r){
+ const previous=Array.isArray(active.galeStones)?active.galeStones.slice(0,1):[];
+ const stone={number:r.number,color:r.color};
+ active.galeStones=[...previous,stone];
+ return active.galeStones.slice();
+}
+export function galeTextV99(gameId,mode,type,stones){
+ if(gameId!=="brabet-double"||mode!=='stones'||!['gale1','gale2'].includes(type)||!Array.isArray(stones)||!stones.length)return null;
+ return stones.slice(0,2).map(r=>(r.color==='black'?'⚫':r.color==='white'?'⚪':"🔴")+' '+String(r.number)).join(' │ ');
+}
+async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,globalCache=null,numberLookup=null,entryRoundId=null,onCaptureQueued=null,galeStones=null){
  const v26FireStart=Date.now(); // NEXO V26.4 TELEMETRIA
  // O estado/placar continua correto, mas notificacoes velhas nao serao enviadas.
  if(deadlineAtMs&&Date.now()>=deadlineAtMs){console.warn('V22: evento vencido nao enviado',type,r.seq);return;}
@@ -738,6 +749,8 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
  const message=String(savedText||'').trim()?savedText:defaultSignalText(key);
  const media=globalSaved?{type:template.type,assetId:template.assetId}:(strategy.media?.[type]||{type:'text'});
  const evt={runSession:settings.runSession||'',id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
+  const galeLineV99=galeTextV99(evt.gameId,global.galeFormat,type,galeStones);
+  if(galeLineV99!==null){evt.message=galeLineV99;evt.media={type:'text',assetId:''};evt.showStoneBeforeMedia=false;}
   if(['entry_black','entry_red','entry_white'].includes(type)){
    if(global.registration?.enabled===true)evt.registration=global.registration;
    const after=global?.afterPattern||{enabled:true,text:V12_2_AFTER_PATTERN_DEFAULT};
@@ -897,10 +910,10 @@ async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,
     else if(a.step<s.maxGale){a.step++;type='gale'+a.step;(await scoreFor(s))[type]++}
     else{type='red';(await scoreFor(s)).red++}
     scoreDirty.add(s.id);runtimeDirty.add(s.id);
-    events.push({s,r,type,step:a.step,entryRoundId:a.roundId});
+    events.push({s,r,type,step:a.step,entryRoundId:a.roundId,galeStones:['gale1','gale2'].includes(type)?galeStoneV99(a,r):null});
     if(['red','win_white','win_red','win_black'].includes(type)){st.active=null;ownerId=null;closedInThisRound=true;}
    }else if(!ownerId&&!closedInThisRound&&full&&(!preferred||preferred.id===s.id)){
-    st.active={step:0,roundId:r.id};ownerId=s.id;
+    st.active={step:0,roundId:r.id,galeStones:[]};ownerId=s.id;
     (await scoreFor(s)).entries++;scoreDirty.add(s.id);runtimeDirty.add(s.id);
     events.push({s,r,type:s.target==='red'?'entry_red':s.target==='white'?'entry_white':'entry_black',step:0});
    }else if(!ownerId&&!preferred&&!closedInThisRound&&!attentionOwnerId&&settings.botEnabled&&almost&&!st.attentionEventId){
@@ -920,7 +933,7 @@ async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,
   if(diagnostics)diagnostics.analysisMs=(diagnostics.analysisMs||0)+Date.now()-analysisStarted;
   refreshed.clear();
   const deliveryStarted=Date.now();
-  for(const e of events)await fireEvent(env,settings,e.s,e.r,e.type,e.step,deadlineAtMs,global,strategyNumbers,e.entryRoundId,diagnostics?.onCaptureQueued);
+  for(const e of events)await fireEvent(env,settings,e.s,e.r,e.type,e.step,deadlineAtMs,global,strategyNumbers,e.entryRoundId,diagnostics?.onCaptureQueued,e.galeStones);
   if(diagnostics)diagnostics.deliveryMs=(diagnostics.deliveryMs||0)+Date.now()-deliveryStarted;
   await putDoc(env,v11GameKey(game.id),{ownerId,lastSeq:r.seq,updatedAt:now()});
   analysisStarted=Date.now();
@@ -981,12 +994,12 @@ export async function processNewRounds(env,game,records,deadlineAtMs=0,diagnosti
     else if(r.color===s.target){type=s.target==='red'?'win_red':'win_black';score.green++}
     else if(a.step<s.maxGale){a.step++;type='gale'+a.step;score[type]++}
     else{type='red';score.red++}
-    actions.push({type,step:a.step,entryRoundId:a.roundId});
+    actions.push({type,step:a.step,entryRoundId:a.roundId,galeStones:['gale1','gale2'].includes(type)?galeStoneV99(a,r):null});
     if(['red','win_white','win_red','win_black'].includes(type)){
      state.active=null;ownerId=null;closedInThisRound=true;
     }
    }else if(!ownerId&&!closedInThisRound&&full&&(!preferred||preferred.id===s.id)){
-    state.active={step:0,roundId:r.id};ownerId=s.id;score.entries++;
+    state.active={step:0,roundId:r.id,galeStones:[]};ownerId=s.id;score.entries++;
     actions.push({type:s.target==='red'?'entry_red':s.target==='white'?'entry_white':'entry_black',step:0});
    }else if(!ownerId&&!preferred&&!closedInThisRound&&!attentionOwnerId&&settings.botEnabled&&almost&&!state.attentionEventId){
     state.attentionEventId=s.id+'_'+r.id+'_attention';
@@ -996,7 +1009,7 @@ export async function processNewRounds(env,game,records,deadlineAtMs=0,diagnosti
     // Operações de R2 independentes: confirmar ambas antes de emitir eventos.
     score.updatedAt=now();
     await Promise.all([putDoc(env,runtimeKey(s.id),state),putDoc(env,scoreKey(s.id),score)]);
-   for(const action of actions)await fireEvent(env,settings,s,r,action.type,action.step,deadlineAtMs,global,null,action.entryRoundId,diagnostics?.onCaptureQueued);
+   for(const action of actions)await fireEvent(env,settings,s,r,action.type,action.step,deadlineAtMs,global,null,action.entryRoundId,diagnostics?.onCaptureQueued,action.galeStones);
   }
   await putDoc(env,v11GameKey(game.id),{ownerId,lastSeq:r.seq,updatedAt:now()});
  }
@@ -1186,7 +1199,10 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
   if(path==='/api/adm/global-signals'&&req.method==='PUT'){
    const b=await req.json();if(!b||typeof b!=='object')return err('Configuração inválida');
    const current=await globalDoc(env),next={...emptyGlobal(),...current,templates:{...(current.templates||{})}};
-   if(b.mode==='link')next.registration=validRegistration(b.registration);
+   if(b.mode==='galeFormat'){
+    if(!['text','stones'].includes(b.galeFormat))return err('Formato de GALE invalido.',400);
+    next.galeFormat=b.galeFormat;
+   }else if(b.mode==='link')next.registration=validRegistration(b.registration);
    else if(b.mode==='afterPattern'){
       if(!b.afterPattern||typeof b.afterPattern!=='object'||typeof b.afterPattern.text!=='string'||b.afterPattern.text.length>400)return err('Mensagem Após pedra inválida. Limite: 400 caracteres.',400);
       const afterText=b.afterPattern.text.trim();

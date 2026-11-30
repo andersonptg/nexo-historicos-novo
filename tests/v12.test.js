@@ -46,13 +46,13 @@ test('V12: WIN com sticker NAO envia texto e nao envia pedra quando opcao desati
 });
 
 test('V12: modelo editavel da pedra usa quadradinho, e estrategia pode omitir só a sua pedra',async()=>{
- const h=harness();h.setup();h.put('nexo-v3/admin/settings.json',{botEnabled:false});
+ const h=harness();h.setup();delete h.env.NEXO_TELEGRAM_BOT_TOKEN;await h.env.R2.delete('nexo-v3/telegram/owner.json'); // V100: sem destino real.
  h.put('nexo-v3/admin/global-signals.json',{stone:{enabled:true,text:'🎲 Resultado: {quadrado} / {cor}'},templates:{green:{saved:true,type:'text',assetId:'',text:'✅ WIN NO {pedra}'}}});
  for(const r of [h.row(1,2,'red'),h.row(2,3,'red'),h.row(3,8,'black')])await processNewRounds(h.env,{id:'brabet-double'},[r]);
  const win=h.events().find(x=>x.type==='win_black');
  assert.equal(win.message,'✅ WIN NO ⚫8');
  assert.equal(win.stoneAfter,'🎲 Resultado: ⚫8 / PRETO');
- const g=harness();g.setup();g.put('nexo-v3/admin/settings.json',{botEnabled:false});g.strategy.showStoneAfter=false;g.put('nexo-v3/admin/strategies.json',[g.strategy]);
+ const g=harness();g.setup();delete g.env.NEXO_TELEGRAM_BOT_TOKEN;await g.env.R2.delete('nexo-v3/telegram/owner.json');g.strategy.showStoneAfter=false;g.put('nexo-v3/admin/strategies.json',[g.strategy]);
  for(const r of [g.row(1,2,'red'),g.row(2,3,'red'),g.row(3,8,'black')])await processNewRounds(g.env,{id:'brabet-double'},[r]);
  assert.equal(g.events().find(x=>x.type==='win_black').stoneAfter,undefined);
 });

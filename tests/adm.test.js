@@ -34,7 +34,9 @@ test('ADM create/update strategy, separate black/red messages, no automatic Gale
  const boot=await (await worker.fetch(req('/api/adm/bootstrap',{headers:{Cookie:cookie}}),env)).json();assert.equal(boot.strategies.length,1);
 });
 test('V3 automatic score flow processes only new rounds, with Gale 1 and separate white/red',async()=>{
- const {env,reqBody,req,auth}=setup(),cookie=await auth(),stamp=Math.floor(Date.now()/1000)-200;
+ const {env,reqBody,req,auth,bucket}=setup(),cookie=await auth(),stamp=Math.floor(Date.now()/1000)-200;
+ // V100: motor ligado apenas no R2 simulado, sem token nem destinos.
+ await bucket.put('nexo-v3/admin/settings.json',JSON.stringify({botEnabled:true}));
  const s=(await(await worker.fetch(reqBody('/api/adm/strategies','POST',{name:'Regra TESTE',target:'black',pattern:['red'],maxGale:1,messages:{entry_black:'ENTRADA',gale1:'GALE 1',win_black:'GANHOU'}},cookie),env)).json()).strategy;
  await worker.fetch(reqBody('/api/adm/strategies/'+s.id,'PUT',{...s,enabled:true},cookie),env);
  async function ingest(n,color,seq){const row={id:seq.toString(16).padStart(32,'a'),minute_epoch:stamp+seq*60,number:n,color,seq};const r=await worker.fetch(req('/api/ingest',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+env.NEXO_V1_INGEST_TOKEN},body:JSON.stringify({game_id:'brabet-double',items:[row]})}),env);assert.equal(r.status,200);return row}

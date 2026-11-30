@@ -68,7 +68,7 @@ test('V22: fila fresca preserva eventos e nao cria job duplicado na repeticao',a
 test('V22: Gale atrasado pode atualizar placar sem enviar evento Telegram antigo',async()=>{
   const h=harness();const sid='a'.repeat(32);
   h.put('nexo-v3/admin/strategies.json',[{id:sid,name:'Teste',enabled:true,archived:false,gameId:'brabet-double',target:'red',pattern:['black'],maxGale:2,jokerWhite:false,messages:{},media:{}}]);
-  h.put('nexo-v3/admin/settings.json',{botEnabled:false});
+  h.put('nexo-v3/admin/settings.json',{botEnabled:true}); // V100: apenas simulacao, sem destinos.
   h.put('nexo-v3/runtime/'+sid+'.json',{lastSeq:0,recent:[],active:null});
   await processNewRounds(h.env,{id:'brabet-double'},[h.row(1,9,'black')],Date.now()-1);
   const score=JSON.parse(h.mem.get('nexo-v3/scores/'+sid+'.json'));
