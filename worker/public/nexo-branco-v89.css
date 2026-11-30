@@ -27,3 +27,20 @@
 #strategies .v89-card .muted,#strategies .v89-card small,#scores .v89-card small{color:#bed1e3!important}
 #strategies .v89-card .row>b,#scores .v89-card>b{font-size:1.08rem!important;color:#f3f9ff!important}
 @media(max-width:550px){#strategies .strategy.v89-card,#scores .strategy.v89-card{padding:16px!important}#strategies,#scores{gap:22px!important}}
+
+/* NEXO_V91_BRANCOS — somente fundos individuais e uma coluna; demais estilos V90 preservados. */
+#strategies,#scores{grid-template-columns:minmax(0,1fr)!important;gap:24px!important}
+#strategies .strategy.v89-card:nth-child(1),#scores .strategy.v89-card:nth-child(1){background:#253d56!important}
+#strategies .strategy.v89-card:nth-child(2),#scores .strategy.v89-card:nth-child(2){background:#304059!important}
+#strategies .strategy.v89-card:nth-child(3),#scores .strategy.v89-card:nth-child(3){background:#354158!important}
+#strategies .strategy.v89-card:nth-child(4),#scores .strategy.v89-card:nth-child(4){background:#3b3d54!important}
+#strategies .strategy.v89-card:nth-child(5),#scores .strategy.v89-card:nth-child(5){background:#263f46!important}
+#strategies .strategy.v89-card:nth-child(6),#scores .strategy.v89-card:nth-child(6){background:#30434e!important}
+#strategies .strategy.v89-card:nth-child(7),#scores .strategy.v89-card:nth-child(7){background:#3a4058!important}
+#strategies .strategy.v89-card:nth-child(8),#scores .strategy.v89-card:nth-child(8){background:#3a3b4c!important}
+#strategies .strategy.v89-card:nth-child(9),#scores .strategy.v89-card:nth-child(9){background:#294756!important}
+#strategies .strategy.v89-card:nth-child(10),#scores .strategy.v89-card:nth-child(10){background:#3e4052!important}
+#strategies .strategy.v89-card:nth-child(11),#scores .strategy.v89-card:nth-child(11){background:#314a47!important}
+#strategies .strategy.v89-card:nth-child(12),#scores .strategy.v89-card:nth-child(12){background:#3d434d!important}
+#strategies .strategy.v89-card:nth-child(13),#scores .strategy.v89-card:nth-child(13){background:#353d5a!important}
+#strategies .strategy.v89-card:nth-child(14),#scores .strategy.v89-card:nth-child(14){background:#2c4653!important}

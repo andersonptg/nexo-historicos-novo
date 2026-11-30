@@ -30,6 +30,7 @@ function loadEvent(){const e=$('event').value,x=state.config.templates[e];$('tem
 function updatePreview(){
  if($('mediaType').value!=='text'){$('msgPreview').textContent='Somente figurinha/GIF escolhido na biblioteca; nenhum texto sera enviado.';return;}
  const e=$('event').value;
+ if(e==='entry'){ $('msgPreview').textContent='BRABET DOUBLE BRANCO PRO\n        ▫️17:25▫️29\n\n(Prévia de entrada por minuto; devedoras e mídias mantêm seus próprios formatos.)'; return; } // NEXO_V91_BRANCOS
  
  $('msgPreview').textContent=template($('template').value,{hora:'17',minuto:'25',numero:'29',janela:'17:24 / 17:27 / 17:30',estrategia:'Branco + vizinhos'});
 }
