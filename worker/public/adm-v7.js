@@ -70,9 +70,9 @@
     const list=el('div','v7-list');list.id='v7-list';for(const [key,title,emoji,kind] of evs)list.append(makeCard(key,title,emoji,kind));container.append(list);
     const gales=panel('↪️ GALE 1 e GALE 2 — sempre em texto','section','v7-gales');
     gales.append(el('p','v7-help','Escolha um formato exclusivo de envio. Os textos antigos ficam salvos.'));
-    const format=el('select');format.id='v99-gale-format';format.add(new Option('Texto tradicional','text'));format.add(new Option('Pedras acumuladas │ divisória fina','stones'));
+    const format=el('select');format.id='v99-gale-format';format.add(new Option('Texto tradicional','text'));format.add(new Option('Barra dinâmica │ divisória fina','stones'));
     const formatLabel=el('label','','Formato de envio dos GALES');formatLabel.append(format);
-    const formatPreview=el('p','v7-help','🟠 2  →  🟠 2 │ 🟠 7');
+    const formatPreview=el('p','v7-help','Uma única barra: 🟠2 → 🟠2 │ 🟠7 → 🟠2 │ 🟠7 │ ⚫12');
     const formatSave=button('Salvar formato de GALE','v7-action v7-primary',()=>void saveGaleFormatV99());formatSave.id='v99-gale-save';formatSave.disabled=true;
     format.onchange=()=>renderPreview();gales.append(formatLabel,formatPreview,formatSave);
     for(const key of ['gale1','gale2']){
@@ -152,7 +152,7 @@
     const after=($('v12-2-after-text')?.value||'🎲 Após pedra: {pedra}').replace(/\{quadrado(?:_espaco)?\}/g,'{pedra}');
     bubble(host,previewText(after),'after-pattern');
    }
-   if($('v99-gale-format')?.value==='stones'){bubble(host,'🟠 2');bubble(host,'🟠 2 │ 🟠 7');}else{step('gale1');step('gale2');}step('green');
+   if($('v99-gale-format')?.value==='stones'){bubble(host,'🟠2 │ 🟠7 │ ⚫12');}else{step('gale1');step('gale2');}step('green');
    if($('v12-stone-enabled')?.checked!==false&&s?.showStoneAfter!==false){
     const stone=($('v12-stone-text')?.value||'🎲 Pedra sorteada: {pedra}').replace(/\{quadrado(?:_espaco)?\}/g,'{pedra}');
     bubble(host,previewText(stone),'stone');

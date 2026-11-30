@@ -18,6 +18,7 @@ import {cloudAdmin} from './nexo-cloud-v5.js';
 import {crashV3Admin} from './crash-v3.js';
 import {fortuneAdmin} from './nexo-fortune-v71-server.js';
 import {captureAdmin,queueCapture,drainCaptureQueue,confirmedEntryText} from './nexo-colors-capture-v2.js';
+import {historyMarkupV101,updateHistoryBarV101} from './nexo-history-bar-v101.js';
 const ROOT='nexo-v3/';
 const K={settings:ROOT+'admin/settings.json',strategies:ROOT+'admin/strategies.json',groups:ROOT+'telegram/groups.json',media:ROOT+'media/catalog.json',bot:ROOT+'telegram/bot-encrypted.json',owner:ROOT+'telegram/owner.json',pair:ROOT+'telegram/pair.json'};
 const activeGame=env=>env?.NEXO_ACTIVE_GAME==='blitz-double'?'blitz-double':'brabet-double';
@@ -641,8 +642,23 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   const v26StageMs=Date.now()-v26StageStart; // NEXO V26.4 TELEMETRIA
   console.log('NEXO V26.4 ETAPA',JSON.stringify({type:evt.type,stage,private:!!group.private,totalMs:v26StageMs,telegramMs:v26TelegramMs,outrasOperacoesMs:Math.max(0,v26StageMs-v26TelegramMs)}));
  };
+ // V101: update only the dedicated result bar, never the original entry or result sticker.
+ let barHandledV101=false;
+ if(tracked&&evt.historyBarV101&&!v22ExpiredEvent(evt)){
+  const isGale=['gale1','gale2'].includes(evt.type);barHandledV101=isGale;
+  try{
+   const h=evt.historyBarV101;
+   const original=await getDoc(env,v11StageKey({id:h.entryId},group.id),null);
+   if(original?.completed&&Object.values(original.confirmed||{}).some(s=>Number(s?.messageId)>0)){
+    const barKey=ROOT+'history-bar-v101/'+encodeURIComponent(String(evt.runSession||''))+'/'+encodeURIComponent(String(deliveryToken).split(':',1)[0])+'/'+encodeURIComponent(h.entryId)+'_'+v11ChatTag(group.id)+'.json';
+    const markup=historyMarkupV101(h.stones,evt.gameId);
+    await updateHistoryBarV101({read:()=>getDoc(env,barKey,null),write:s=>putDoc(env,barKey,s),call:(method,body)=>tgUsing(deliveryToken,method,body),chat:group.id,seq:evt.seq,markup});
+    barHandledV101=isGale;
+   }
+  }catch(e){console.warn('V101 barra: falha isolada');barHandledV101=isGale;}
+ }
  // V12: somente UMA forma de mensagem por evento: TEXTO OU STICKER OU GIF.
- if(evt.message&&!['sticker','gif'].includes(evt.media?.type))await deliver('text','sendMessage',{chat_id:group.id,text:evt.message,disable_web_page_preview:true});
+ if(!barHandledV101&&evt.message&&!['sticker','gif'].includes(evt.media?.type))await deliver('text','sendMessage',{chat_id:group.id,text:evt.message,disable_web_page_preview:true});
  const m=evt.media;
  if(m?.type==='sticker'||m?.type==='gif'){
   const assets=await getDoc(env,K.media,[]),asset=assets.find(a=>a.id===m.assetId&&a.kind===m.type);
@@ -730,7 +746,7 @@ async function dispatch(env,config,evt,{privateOnly=false}={}){
 
 // NEXO_V99_GALE_FORMAT: preserve only confirmed results of the current cycle.
 export function galeStoneV99(active,r){
- const previous=Array.isArray(active.galeStones)?active.galeStones.slice(0,1):[];
+ const previous=Array.isArray(active.galeStones)?active.galeStones.slice(0,2):[];
  const stone={number:r.number,color:r.color};
  active.galeStones=[...previous,stone];
  return active.galeStones.slice();
@@ -751,6 +767,9 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
  const evt={runSession:settings.runSession||'',id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
   const galeLineV99=galeTextV99(evt.gameId,global.galeFormat,type,galeStones);
   if(galeLineV99!==null){evt.message=galeLineV99;evt.media={type:'text',assetId:''};evt.showStoneBeforeMedia=false;}
+  if(evt.gameId==='blitz-double'&&global.galeFormat==='stones'&&entryRoundId&&Array.isArray(galeStones)&&galeStones.length){
+   evt.historyBarV101={entryId:strategy.id+'_'+entryRoundId+'_'+(strategy.target==='red'?'entry_red':strategy.target==='white'?'entry_white':'entry_black'),stones:galeStones};
+  }
   if(['entry_black','entry_red','entry_white'].includes(type)){
    if(global.registration?.enabled===true)evt.registration=global.registration;
    const after=global?.afterPattern||{enabled:true,text:V12_2_AFTER_PATTERN_DEFAULT};
@@ -910,7 +929,7 @@ async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,
     else if(a.step<s.maxGale){a.step++;type='gale'+a.step;(await scoreFor(s))[type]++}
     else{type='red';(await scoreFor(s)).red++}
     scoreDirty.add(s.id);runtimeDirty.add(s.id);
-    events.push({s,r,type,step:a.step,entryRoundId:a.roundId,galeStones:['gale1','gale2'].includes(type)?galeStoneV99(a,r):null});
+    events.push({s,r,type,step:a.step,entryRoundId:a.roundId,galeStones:galeStoneV99(a,r)});
     if(['red','win_white','win_red','win_black'].includes(type)){st.active=null;ownerId=null;closedInThisRound=true;}
    }else if(!ownerId&&!closedInThisRound&&full&&(!preferred||preferred.id===s.id)){
     st.active={step:0,roundId:r.id,galeStones:[]};ownerId=s.id;
@@ -994,7 +1013,7 @@ export async function processNewRounds(env,game,records,deadlineAtMs=0,diagnosti
     else if(r.color===s.target){type=s.target==='red'?'win_red':'win_black';score.green++}
     else if(a.step<s.maxGale){a.step++;type='gale'+a.step;score[type]++}
     else{type='red';score.red++}
-    actions.push({type,step:a.step,entryRoundId:a.roundId,galeStones:['gale1','gale2'].includes(type)?galeStoneV99(a,r):null});
+    actions.push({type,step:a.step,entryRoundId:a.roundId,galeStones:galeStoneV99(a,r)});
     if(['red','win_white','win_red','win_black'].includes(type)){
      state.active=null;ownerId=null;closedInThisRound=true;
     }
