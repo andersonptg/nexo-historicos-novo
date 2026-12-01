@@ -369,13 +369,51 @@ export default {
    }
    if(path==='/api/health')return out({ok:true,version:'2.0.0',storage:!!env.R2,motor:cloudMainEnabled(env)?'cloudflare':'termux'});
    if(path==='/api/catalog')return out({games:gameList(env).map(({id,platform,game,kind,source,enabled,precision})=>({id,platform,game,kind,source,enabled,precision}))});
+   // NEXO_V114_1_COORDINATOR_FIX
    if((path==='/api/termux-history-v113'||path==='/api/termux-probe-v114')&&request.method==='POST'){
-    if(!tokenOK(request,env))return out({error:'Credencial ausente ou invalida'},401);
-    if(!cloudMainEnabled(env)||env.NEXO_ACTIVE_GAME!=='blitz-double'||!env.NEXO_COORDINATOR)return out({error:'Integracao indisponivel'},503);
-    const raw=await request.text();if(raw.length>50000)return out({error:'Janela muito grande'},413);
-    const stub=env.NEXO_COORDINATOR.get(env.NEXO_COORDINATOR.idFromName('nexo-blitz-double-v11'));
-    if(path==='/api/termux-probe-v114'){let body;try{body=JSON.parse(raw)}catch{return out({ok:false,error:'JSON invalido'},400)};return stub.fetch('https://nexo.internal/v11/termux-main-history',{method:'POST',body:JSON.stringify({rows:body?.rows,probeOnly:true})});}
-    return stub.fetch('https://nexo.internal/v11/termux-main-history',{method:'POST',body:raw});
+    if(!tokenOK(request,env))
+     return out({error:'Credencial ausente ou invalida'},401);
+
+    if(!cloudMainEnabled(env)||env.NEXO_ACTIVE_GAME!=='blitz-double'||!env.NEXO_COORDINATOR)
+     return out({error:'Integracao indisponivel'},503);
+
+    const raw=await request.text();
+
+    if(raw.length>50000)
+     return out({error:'Janela muito grande'},413);
+
+    let body;
+    try{body=JSON.parse(raw)}
+    catch{return out({error:'JSON invalido'},400)}
+
+    try{
+     const stub=env.NEXO_COORDINATOR.get(
+      env.NEXO_COORDINATOR.idFromName('nexo-blitz-double-v11')
+     );
+
+     const payload=path==='/api/termux-probe-v114'
+      ? {rows:body?.rows,probeOnly:true}
+      : body;
+
+     return await stub.fetch(
+      'https://nexo.internal/v11/termux-main-history',
+      {method:'POST',body:JSON.stringify(payload)}
+     );
+
+    }catch(e){
+     const detail=String(e?.message||'');
+     const quota=/quota|daily limit|free tier|limit exceeded/i.test(detail);
+     const overloaded=e?.overloaded===true;
+     const diagnostic=quota?'QUOTA_LIMIT':overloaded?'OVERLOADED':'COORDINATOR_FAILURE';
+
+     console.warn('NEXO V114.1:',diagnostic);
+
+     return out({
+      ok:false,
+      error:'Coordenador indisponivel',
+      diagnostic
+     },503);
+    }
    }
     if(path==='/api/ingest'&&request.method==='POST'){
      if(!tokenOK(request,env))return out({error:'Credencial ausente ou invalida'},401);
