@@ -1,3 +1,4 @@
+import {localHistoryIngest} from './nexo-local-history-v116.js'; // NEXO_LOCAL_HISTORIES_V116
 import {sourceState,switchSource,localProbe,recordSource,sourceStatus} from './nexo-source-v113.js'; // NEXO_HISTORY_SOURCE_V113
 // NEXO_V96_CORES_FAST
 import {scheduledFree} from './nexo-free-v90.js'; // NEXO_FREE_V90
@@ -302,6 +303,7 @@ export default {
  async fetch(request,env){
   const url=new URL(request.url);const path=url.pathname;
   try{
+   if(path==='/api/local-history-v116')return await localHistoryIngest(request,env,tokenOK);
    const brabetReply=await brabetBrancoSync(request,env,url,tokenOK);if(brabetReply)return brabetReply;
    const brancoReply=await brancoVipSync(request,env,url,tokenOK);if(brancoReply)return brancoReply;
    const cloudReply=await cloudPublic(request,env,url);if(cloudReply)return cloudReply;
