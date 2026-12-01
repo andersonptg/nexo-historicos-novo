@@ -23,13 +23,19 @@ export async function recordSource(st,state,origin,added,now=Date.now()){
  }
 }
 const json=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
+// NEXO_UI_V114: expose only bounded operational diagnostics.
+export async function sourceStatus(st,now=Date.now()){
+ const s=await sourceState(st);
+ return {...s,serverNow:now,pending:!!await st.get('nexo-cloud-main-v1-pending')};
+}
 export async function sourceAdmin(req,env){
- if(!env.NEXO_COORDINATOR||env.NEXO_ACTIVE_GAME!=='blitz-double'||env.NEXO_CLOUD_MAIN_BRIDGE!=='1'||env.NEXO_CORES_LOCAL_RETIRED!=='1')return json({ok:false,error:'Integracao Blitz indisponivel'},503);
+ if(!env.NEXO_COORDINATOR)return json({ok:false,error:'Coordenador Cloudflare indisponível'},503);
+ if(env.NEXO_ACTIVE_GAME!=='blitz-double'||env.NEXO_CLOUD_MAIN_BRIDGE!=='1'||env.NEXO_CORES_LOCAL_RETIRED!=='1')return json({ok:false,error:'Configuração de integração Blitz não confirmada'},503);
  const stub=env.NEXO_COORDINATOR.get(env.NEXO_COORDINATOR.idFromName('nexo-blitz-double-v11'));
- if(req.method==='GET')return stub.fetch('https://nexo.internal/v113/source',{method:'GET'});
+ if(req.method==='GET'){try{return await stub.fetch('https://nexo.internal/v113/source',{method:'GET'});}catch{return json({ok:false,error:'Coordenador não respondeu; verifique cota e conexão'},503);}}
  if(req.method!=='POST'||req.headers.get('Origin')!==new URL(req.url).origin||!/^application\/json(?:;|$)/i.test(req.headers.get('Content-Type')||''))return json({ok:false},403);
  const raw=await req.text();if(raw.length>200)return json({ok:false},413);
  let x;try{x=JSON.parse(raw)}catch{return json({ok:false},400)}
  if(!['cloud','termux'].includes(x?.mode))return json({ok:false},400);
- return stub.fetch('https://nexo.internal/v113/source',{method:'POST',body:JSON.stringify({mode:x.mode})});
+ try{return await stub.fetch('https://nexo.internal/v113/source',{method:'POST',body:JSON.stringify({mode:x.mode})});}catch{return json({ok:false,error:'Coordenador não confirmou a alteração; consulte o estado novamente'},503);}
 }

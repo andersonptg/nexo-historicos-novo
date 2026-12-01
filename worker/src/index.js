@@ -1,4 +1,4 @@
-import {sourceState,switchSource,localProbe,recordSource} from './nexo-source-v113.js'; // NEXO_HISTORY_SOURCE_V113
+import {sourceState,switchSource,localProbe,recordSource,sourceStatus} from './nexo-source-v113.js'; // NEXO_HISTORY_SOURCE_V113
 // NEXO_V96_CORES_FAST
 import {scheduledFree} from './nexo-free-v90.js'; // NEXO_FREE_V90
 export {NexoFreeV90} from './nexo-free-v90.js';
@@ -244,9 +244,9 @@ export class NexoCoordinator {
    if(path==='/v113/source'){
     try{
      const st=this.state.storage;
-     if(request.method==='GET')return out({ok:true,...await sourceState(st)});
+     if(request.method==='GET')return out({ok:true,...await sourceStatus(st)}); // NEXO_UI_V114
      if(request.method!=='POST')return out({ok:false},405);
-     const b=await request.json();return out({ok:true,...await switchSource(st,b?.mode)});
+     const b=await request.json();await switchSource(st,b?.mode);return out({ok:true,...await sourceStatus(st)});
     }catch(e){return out({ok:false,error:String(e.message||e).slice(0,160)},409);}
    }
    if(path==='/v11/cloud-main-history'||path==='/v11/termux-main-history'){
@@ -259,6 +259,7 @@ export class NexoCoordinator {
      const source=Array.isArray(payload)?payload:payload?.rows;
      if(origin==='termux'){
       mode=await localProbe(storage,mode,source);
+      if(payload?.probeOnly===true)return out({ok:true,probe:true,...await sourceStatus(storage)});
       if(mode.mode!=='termux')return out({ok:true,added:0,skipped:'cloud'});
      }
      const certified=origin==='cloud'&&!Array.isArray(payload)&&payload?.certified===true;
@@ -368,11 +369,12 @@ export default {
    }
    if(path==='/api/health')return out({ok:true,version:'2.0.0',storage:!!env.R2,motor:cloudMainEnabled(env)?'cloudflare':'termux'});
    if(path==='/api/catalog')return out({games:gameList(env).map(({id,platform,game,kind,source,enabled,precision})=>({id,platform,game,kind,source,enabled,precision}))});
-   if(path==='/api/termux-history-v113'&&request.method==='POST'){
+   if((path==='/api/termux-history-v113'||path==='/api/termux-probe-v114')&&request.method==='POST'){
     if(!tokenOK(request,env))return out({error:'Credencial ausente ou invalida'},401);
     if(!cloudMainEnabled(env)||env.NEXO_ACTIVE_GAME!=='blitz-double'||!env.NEXO_COORDINATOR)return out({error:'Integracao indisponivel'},503);
     const raw=await request.text();if(raw.length>50000)return out({error:'Janela muito grande'},413);
     const stub=env.NEXO_COORDINATOR.get(env.NEXO_COORDINATOR.idFromName('nexo-blitz-double-v11'));
+    if(path==='/api/termux-probe-v114'){let body;try{body=JSON.parse(raw)}catch{return out({ok:false,error:'JSON invalido'},400)};return stub.fetch('https://nexo.internal/v11/termux-main-history',{method:'POST',body:JSON.stringify({rows:body?.rows,probeOnly:true})});}
     return stub.fetch('https://nexo.internal/v11/termux-main-history',{method:'POST',body:raw});
    }
     if(path==='/api/ingest'&&request.method==='POST'){
