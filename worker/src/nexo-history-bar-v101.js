@@ -8,7 +8,7 @@ export function historyTextV102(stones,game){
  }).join(' | ');
 }
 // Same message ID throughout; no deletion before a confirmed replacement, no stale duplicates.
-export async function updateHistoryBarV101({read,write,call,chat,seq,text}){
+export async function updateHistoryBarV101({read,write,call,chat,seq,text,replyEntryId}){
  if(!Number.isSafeInteger(seq)||seq<1||typeof text!=='string'||!text.trim())throw Error('Historico invalido');
  const prev=await read();
  if(prev?.seq>=seq||prev?.state==='uncertain')return false;
@@ -21,7 +21,9 @@ export async function updateHistoryBarV101({read,write,call,chat,seq,text}){
   await write({state:'sent',messageId:prev.messageId,seq,format:'text-v102'});return true;
  }
  await write({state:'uncertain',seq,format:'text-v102'});
- const sent=await call('sendMessage',{chat_id:chat,text,disable_web_page_preview:true});
+ const body={chat_id:chat,text,disable_web_page_preview:true};
+ if(Number.isSafeInteger(replyEntryId)&&replyEntryId>0)body.reply_parameters={message_id:replyEntryId,allow_sending_without_reply:true};
+ const sent=await call('sendMessage',body);
  if(!Number.isSafeInteger(sent?.message_id)||sent.message_id<=0)throw Error('ID da mensagem nao confirmado');
  await write({state:'sent',messageId:sent.message_id,seq,format:'text-v102'});return true;
 }

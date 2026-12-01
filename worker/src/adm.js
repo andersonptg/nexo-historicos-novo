@@ -42,7 +42,7 @@ const OWNER_ID_KEY=ROOT+'telegram/owner-request.json';
 const GLOBAL_KEYS=['entry_black','entry_red','entry_white','green','white','red','attention','bot_on','gale1','gale2'];
 const GLOBAL_MAP={entry_black:'entry_black',entry_red:'entry_red',entry_white:'entry_white',win_black:'green',win_red:'green',win_white:'white',red:'red',attention:'attention',gale1:'gale1',gale2:'gale2',bot_on:'bot_on'};
 const V12_2_AFTER_PATTERN_DEFAULT='🎲 Após pedra: {pedra}';
-const emptyGlobal=()=>({version:3,registration:{enabled:false,url:'',label:'🔗 CADASTRE-SE'},afterPattern:{enabled:true,text:V12_2_AFTER_PATTERN_DEFAULT},stone:{enabled:true,text:'🎲 Pedra sorteada: {pedra}'},templates:{},updatedAt:0});
+const emptyGlobal=()=>({version:3,registration:{enabled:false,url:'',label:'🔗 CADASTRE-SE'},afterPattern:{enabled:true,text:V12_2_AFTER_PATTERN_DEFAULT},stone:{enabled:true,text:'🎲 Pedra sorteada: {pedra}'},templates:{},replyEntryV103:false,updatedAt:0});
 const globalDoc=env=>getDoc(env,GLOBAL_KEY,emptyGlobal());
 function validRegistration(r){
  if(!r||typeof r!=='object')throw Error('Dados do link inválidos.');
@@ -653,7 +653,10 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
    if(original?.completed&&(original.entrySuppressedV102===true||Object.values(original.confirmed||{}).some(s=>Number(s?.messageId)>0))){
     const barKey=ROOT+'history-bar-v101/'+encodeURIComponent(String(evt.runSession||''))+'/'+encodeURIComponent(String(deliveryToken).split(':',1)[0])+'/'+encodeURIComponent(h.entryId)+'_'+v11ChatTag(group.id)+'.json';
     const text=historyTextV102(h.stones,evt.gameId);
-    await updateHistoryBarV101({read:()=>getDoc(env,barKey,null),write:s=>putDoc(env,barKey,s),call:(method,body)=>tgUsing(deliveryToken,method,body),chat:group.id,seq:evt.seq,text});
+    // V103: reply to this cycle's confirmed main text, never to a link or another bot.
+    const mainId=Number(original.confirmed?.text?.messageId);
+    const replyEntryId=h.replyEntryV103===true&&original.entrySuppressedV102!==true&&original.entryBotV103===String(deliveryToken).split(':',1)[0]&&Number.isSafeInteger(mainId)&&mainId>0?mainId:undefined;
+    await updateHistoryBarV101({read:()=>getDoc(env,barKey,null),write:s=>putDoc(env,barKey,s),call:(method,body)=>tgUsing(deliveryToken,method,body),chat:group.id,seq:evt.seq,text,replyEntryId});
     barHandledV101=isGale;
    }
   }catch(e){console.warn('V101 barra: falha isolada');barHandledV101=isGale;}
@@ -683,6 +686,7 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
  if(['win_black','win_red','win_white'].includes(evt.type)&&evt.stoneAfter)await deliver('stone','sendMessage',{chat_id:group.id,text:evt.stoneAfter,disable_web_page_preview:true});
  if(tracked){
   if(suppressEntryV102)progress.entrySuppressedV102=true;
+  if(['entry_black','entry_red'].includes(evt.type)&&!suppressEntryV102&&progress.confirmed?.text?.messageId)progress.entryBotV103=String(deliveryToken).split(':',1)[0];
   progress.completed=true;progress.updatedAt=now();await putDoc(env,stageKey,progress);
   const current=await getDoc(env,v11BlockKey(group.id),null);
   if(current?.eventId===evt.id)await env.R2.delete?.(v11BlockKey(group.id));
@@ -770,7 +774,7 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
   const galeLineV99=galeTextV99(evt.gameId,global.galeFormat,type,galeStones);
   if(galeLineV99!==null){evt.message=galeLineV99;evt.media={type:'text',assetId:''};evt.showStoneBeforeMedia=false;}
   if(evt.gameId==='blitz-double'&&global.galeFormat==='stones'&&entryRoundId&&Array.isArray(galeStones)&&galeStones.length){
-   evt.historyBarV101={entryId:strategy.id+'_'+entryRoundId+'_'+(strategy.target==='red'?'entry_red':strategy.target==='white'?'entry_white':'entry_black'),stones:galeStones};
+   evt.historyBarV101={entryId:strategy.id+'_'+entryRoundId+'_'+(strategy.target==='red'?'entry_red':strategy.target==='white'?'entry_white':'entry_black'),stones:galeStones,replyEntryV103:global.replyEntryV103===true};
   }
   if(evt.gameId==='blitz-double'&&['entry_black','entry_red'].includes(type)&&global.sendMainEntryV102===false)evt.hideMainEntryV102=true;
   if(['entry_black','entry_red','entry_white'].includes(type)){
@@ -1344,7 +1348,9 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
    if(b.mode==='galeFormat'){
     if(!['text','stones'].includes(b.galeFormat))return err('Formato de GALE invalido.',400);
     if(b.sendMainEntryV102!==undefined&&typeof b.sendMainEntryV102!=='boolean')return err('Opcao de entrada invalida.',400);
+    if(b.replyEntryV103!==undefined&&typeof b.replyEntryV103!=='boolean')return err('Opcao de citar entrada invalida.',400);
     next.galeFormat=b.galeFormat;
+    if(b.replyEntryV103!==undefined)next.replyEntryV103=b.replyEntryV103;
     if(b.sendMainEntryV102!==undefined)next.sendMainEntryV102=b.sendMainEntryV102;
    }else if(b.mode==='link')next.registration=validRegistration(b.registration);
    else if(b.mode==='afterPattern'){
