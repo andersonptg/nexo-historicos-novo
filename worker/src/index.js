@@ -1,3 +1,4 @@
+import {localPublic117} from './nexo-local-public-v117.js'; // NEXO_PORTAL_V117
 import {localHistoryIngest} from './nexo-local-history-v116.js'; // NEXO_LOCAL_HISTORIES_V116
 import {sourceState,switchSource,localProbe,recordSource,sourceStatus} from './nexo-source-v113.js'; // NEXO_HISTORY_SOURCE_V113
 // NEXO_V96_CORES_FAST
@@ -303,6 +304,7 @@ export default {
  async fetch(request,env){
   const url=new URL(request.url);const path=url.pathname;
   try{
+   if(path==='/api/local-public-v117')return await localPublic117(request,env);
    if(path==='/api/local-history-v116')return await localHistoryIngest(request,env,tokenOK);
    const brabetReply=await brabetBrancoSync(request,env,url,tokenOK);if(brabetReply)return brabetReply;
    const brancoReply=await brancoVipSync(request,env,url,tokenOK);if(brancoReply)return brancoReply;

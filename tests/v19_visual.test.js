@@ -6,7 +6,7 @@ const source=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const asset=p=>readFileSync(new URL('../worker/public/pedras-v19/'+p,import.meta.url));
 
 test('V19: site e ADM incluem estilo e JS sem alterar a API do motor',()=>{
-  for(const p of ['worker/public/index.html','worker/public/adm.html']){
+  for(const p of ['worker/public/nexo-cloud-legacy-v117.html','worker/public/adm.html']){
     const h=source(p);
     assert.equal(h.split('nexo-v19.css?v=19.0.0').length-1,1);
     assert.equal(h.split('nexo-v19.js?v=19.0.0').length-1,1);

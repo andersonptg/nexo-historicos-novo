@@ -8,7 +8,10 @@ const index=readFileSync('worker/public/index.html','utf8');
 const cloud=readFileSync('worker/src/nexo-cloud-v5.js','utf8');
 test('V6.7: entrada inicial abre central unificada, com splash e acesso ADM',()=>{
  assert.match(html,/id="n67-splash"/);assert.match(html,/id="n67-start"/);assert.match(html,/id="n67-history"/);
- assert.match(index,/location\.replace\('\/historicos\.html'\)/);
+ assert.match(readFileSync('worker/public/nexo-cloud-legacy-v117.html','utf8'),/location\.replace\('\/historicos\.html'\)/);
+ assert.match(index,/href="\/historicos\.html"/);assert.match(index,/href="\/adm\.html"/);
+ assert.match(index,/href="\/nexo-local-v117\.html"/);assert.match(index,/href="\/nexo-local-adm-v117\.html"/);
+ assert.doesNotMatch(index,/location\.replace\(/);
  assert.match(html,/href="\/adm\.html"/);assert.match(html,/id="nx6-menu-open"/);
 });
 test('V6.7: menu lateral rolavel agrupa plataformas e jogos',()=>{
