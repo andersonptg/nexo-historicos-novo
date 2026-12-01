@@ -45,7 +45,9 @@ export async function openToken(env){const stored=await get(env,KEY.token,null);
 async function stats(env){return get(env,ROOT+'scores.json',{})}
 export function validCfg(b,prev){ // NEXO_WHITE_V75
  if(!b||typeof b!=='object')throw Error('JSON invalido');
- const cfg={...prev};
+ const cfg={...prev}; // NEXO_WHITE_HISTORY_V107
+ if(b.historyPrivateV107!==undefined){if(typeof b.historyPrivateV107!=='boolean')throw Error('Histórico inválido');cfg.historyPrivateV107=b.historyPrivateV107;}
+ if(b.historyCountV107!==undefined){if(![50,100].includes(b.historyCountV107))throw Error('Escolha 50 ou 100 pedras');cfg.historyCountV107=b.historyCountV107;}
  // NEXO_V89: isolated per-rule save; the normal strategy switch remains independent.
  if(b.exactNotice!==undefined){const n=b.exactNotice;if(!n||!defs.some(d=>d.id===n.id)||typeof n.enabled!=='boolean'||typeof n.message!=='string'||n.message.trim().length>900)throw Error('Aviso invalido');cfg.exactNotices={...(prev.exactNotices||{}),[n.id]:{enabled:n.enabled,message:n.message.trim()}};}
  // NEXO_V6_PRIVADO

@@ -1,3 +1,4 @@
+import {ruleKey,duplicateOf,activeCollision} from './nexo-dedup-v107.js'; // NEXO_DEDUP_V107
 // NEXO_V83_TELEGRAM_CAPTURA
 // NEXO_PARIDADE_V82
 import {brabetRed,redGlobal} from './nexo-brabet-red-v71.js'; // NEXO_BRABET_VERMELHO_V71
@@ -1263,11 +1264,11 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
      if(!Array.isArray(input)||input.length<1||input.length>10)return err('Envie de 1 a 10 padroes por lote.',400);
      const gale=Number(body.maxGale);
      if(![0,1,2].includes(gale))return err('Gale deve ser 0, 1 ou 2.',400);
-     const all=await strategies();const keys=new Set(all.filter(x=>!x.archived).map(x=>x.target+'|'+JSON.stringify(x.pattern)));
+     const all=await strategies();const keys=new Set(all.filter(x=>!x.archived).map(ruleKey));
      const added=[];let skipped=0;
      for(const raw of input){
        if(!raw||typeof raw!=='object'||!Array.isArray(raw.tokens)||raw.tokens.length<1||raw.tokens.length>MAX_PATTERN_STONES||!TARGETS.includes(raw.target)||raw.tokens.some(t=>typeof t!=='string'||!(['red','black','white','*'].includes(t)||/^(?:n:)(?:[0-9]|1[0-4])$/.test(t))))return err('Padrao ou alvo invalido.',400);
-       const key=raw.target+'|'+JSON.stringify(raw.tokens);
+       const key=ruleKey({gameId:activeGame(env),target:raw.target,pattern:raw.tokens,maxGale:gale,jokerWhite:false});
        if(keys.has(key)){skipped++;continue;}
        const title='Histórico · '+raw.tokens.map(t=>t==='red'?'🔴':t==='black'?'⚫':t==='white'?'⚪':t.startsWith('n:')?t.slice(2):'★').join(' ')+' → '+(raw.target==='white'?'⚪':raw.target==='red'?'🔴':'⚫');
        const item=validateStrategy({name:title.slice(0,70),gameId:activeGame(env),target:raw.target,pattern:raw.tokens,maxGale:gale,enabled:false,showStoneAfter:true,showAfterPattern:true,showNumbers:true,jokerWhite:false},null);
@@ -1287,6 +1288,7 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
      const body=await req.json(),gale=Number(body?.maxGale);
      if(body?.confirm!==true||![0,1,2].includes(gale))return err('Confirme um Gale valido (0, 1 ou 2).',400);
      const all=await strategies(),updated=all.map(s=>s.archived?s:{...s,maxGale:gale,updatedAt:now()});
+     if(activeCollision(updated))return err('A alteração de Gale criaria estratégias ativas duplicadas. Pause as duplicadas antes.',409);
      await putDoc(env,strategyStorage(env),updated);
      return json({ok:true,count:all.filter(s=>!s.archived).length,maxGale:gale,notice:'O Gale atualizado vale tambem para os proximos eventos das regras ativas.'});
    }
@@ -1300,6 +1302,7 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
        return err('Confirme o estado e informe 1 a 10 IDs únicos de estratégias.',400);
      const all=await strategies(),desired=body.enabled,idSet=new Set(ids);
      const changed=all.filter(x=>idSet.has(x.id)&&!x.archived&&x.enabled!==desired);
+     if(desired&&changed.some(s=>all.some(x=>x.id!==s.id&&!x.archived&&(x.enabled||idSet.has(x.id))&&ruleKey(x)===ruleKey(s))))return err('Lote contém estratégias duplicadas. Ative somente uma por sequência.',409);
      const notFound=ids.filter(id=>!all.some(s=>s.id===id&&!s.archived));
      if(notFound.length)return err('Uma ou mais estratégias não existem ou foram arquivadas.',404);
      if(!changed.length)return json({ok:true,changed:0,unchanged:ids.length,enabled:desired});
@@ -1332,7 +1335,7 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
   if(path==='/api/adm/strategies'&&req.method==='POST'){
    const b=await req.json();const all=await strategies();/* V10: sem limite artificial de 30 estratégias; o armazenamento e as cotas do Worker continuam valendo. */
    if(b&&typeof b==='object'&&!String(b.name||'').trim()){let n=1;const existing=new Set(all.filter(x=>!x.archived).map(x=>x.name));while(existing.has('Estratégia '+n))n++;b.name='Estratégia '+n;}
-    const s=validateStrategy({...b,gameId:activeGame(env),enabled:false},null);all.push(s);await putDoc(env,strategyStorage(env),all);
+    const s=validateStrategy({...b,gameId:activeGame(env),enabled:false},null);const dupe=duplicateOf(all,s);if(dupe)return err('Estratégia já cadastrada: '+dupe.name,409);all.push(s);await putDoc(env,strategyStorage(env),all);
    const latest=await recentR2(env,s.gameId);const max=Math.max(0,...(latest.items||[]).map(x=>Number(x.seq)||0));
    await putDoc(env,runtimeKey(s.id),{lastSeq:max,recent:[],active:null});await resetScore(env,s.id);
    return json({ok:true,strategy:s});
@@ -1347,7 +1350,8 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
    }
    if(req.method==='PUT'&&!match[2]){
     const b=await req.json();const was=all[idx].enabled;const previous=all[idx],s=validateStrategy({...b,gameId:activeGame(env)},previous);
-    const changed=JSON.stringify(s.pattern)!==JSON.stringify(previous.pattern)||s.jokerWhite!==previous.jokerWhite;
+    const dup=duplicateOf(all,s);if(dup&&(ruleKey(s)!==ruleKey(previous)||(s.enabled&&!was&&all.some(x=>x.id!==s.id&&!x.archived&&x.enabled&&ruleKey(x)===ruleKey(s)))))return err('Estratégia já cadastrada: '+dup.name,409);
+     const changed=JSON.stringify(s.pattern)!==JSON.stringify(previous.pattern)||s.jokerWhite!==previous.jokerWhite;
     const reset=changed||(s.enabled&&!was);
     if(reset||!s.enabled){
       const oldRuntime=await getDoc(env,runtimeKey(s.id),null);
