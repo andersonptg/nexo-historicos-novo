@@ -1,3 +1,4 @@
+import {recovery111} from './nexo-recovery-v111.js';
 import {ruleKey,duplicateOf,activeCollision} from './nexo-dedup-v107.js'; // NEXO_DEDUP_V107
 import {historyPrefs} from './nexo-history-adm-v106.js';
 import {recoveryAdm} from './nexo-recovery-adm-v1.js';
@@ -1174,6 +1175,7 @@ export async function routeAdmin(req,env,url){
  // NEXO_RECOVERY_ADM_V1: somente depois da autenticação ADM existente.
  // NEXO_HISTORY_ADM_V106
  if(path==='/api/adm/recovery/history-prefs')return historyPrefs(req,env);
+ if(path.startsWith('/api/adm/recovery/v111/'))return recovery111(req,env,path);
  if(path.startsWith('/api/adm/recovery/'))return recoveryAdm(req,env,path);
 
  if(path==='/api/adm/nexo-free-v90'||path.startsWith('/api/adm/nexo-free-v90/'))return freeAdmin(req,env);
