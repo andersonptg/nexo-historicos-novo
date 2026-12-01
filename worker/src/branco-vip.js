@@ -30,7 +30,7 @@ const defs=[
 // NEXO_V88_BRANCOS
 // NEXO_V62_BRANCOS
 const defaults=()=>({version:1,privateOnly:false,captureDirection:'right',enabled:false,revision:0,protection:true,offset:4,houses4:4,houses11:4,captureEnabled:false,captureCaption:'',redNotifications:true,entryLinkEnabled:false,entryLinkReply:false,entryLinkName:'Entre aqui',entryLinkUrl:'',replyToEntry:true,debtPriority:true,debtEnterNow:true,debtHouseMessages:true,deleteHouseMessages:true,templates:{attention:{text:'⚠️ ATENÇÃO · BRANCO',type:'text',assetId:''},entry:{text:'BLITZ PRO BRANCO\n     ▫️{hora}:{minuto}▫️{numero}',type:'text',assetId:''},green:{text:'✅ GREEN BRANCO',type:'text',assetId:''},red:{text:'🔴 RED BRANCO',type:'text',assetId:''}},strategies:defs.map((x,i)=>({...x,enabled:i<6})),updatedAt:0});
-const normalizeCfg=x=>({...defaults(),...x,captureDirection:'right',captureEnabled:x?.captureEnabled===true,redNotifications:x?.redNotifications!==false,replyToEntry:x?.replyToEntry!==false,debtPriority:x?.debtPriority!==false,debtEnterNow:x?.debtEnterNow!==false,debtHouseMessages:x?.debtHouseMessages!==false,deleteHouseMessages:x?.deleteHouseMessages!==false,protection:true,offset:4,strategies:defs.map((d,i)=>({...d,enabled:x?.strategies?.find(s=>s.id===d.id)?.enabled??(i<6)})),houses4:Number.isInteger(x?.houses4)?x.houses4:4,houses11:Number.isInteger(x?.houses11)?x.houses11:4});
+const normalizeCfg=x=>({...defaults(),...x,historyPrivateV107:false,captureDirection:'right',captureEnabled:x?.captureEnabled===true,redNotifications:x?.redNotifications!==false,replyToEntry:x?.replyToEntry!==false,debtPriority:x?.debtPriority!==false,debtEnterNow:x?.debtEnterNow!==false,debtHouseMessages:x?.debtHouseMessages!==false,deleteHouseMessages:x?.deleteHouseMessages!==false,protection:true,offset:4,strategies:defs.map((d,i)=>({...d,enabled:x?.strategies?.find(s=>s.id===d.id)?.enabled??(i<6)})),houses4:Number.isInteger(x?.houses4)?x.houses4:4,houses11:Number.isInteger(x?.houses11)?x.houses11:4});
 const j=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail=(e,status=400)=>j({ok:false,error:e},status);
 const get=async(env,k,d)=>{const r=await env.R2.get(k);if(!r)return structuredClone(d);try{return await r.json()}catch{throw Error('JSON corrompido em '+k)}};
@@ -46,7 +46,7 @@ async function stats(env){return get(env,ROOT+'scores.json',{})}
 export function validCfg(b,prev){ // NEXO_WHITE_V75
  if(!b||typeof b!=='object')throw Error('JSON invalido');
  const cfg={...prev}; // NEXO_WHITE_HISTORY_V107
- if(b.historyPrivateV107!==undefined){if(typeof b.historyPrivateV107!=='boolean')throw Error('Histórico inválido');cfg.historyPrivateV107=b.historyPrivateV107;}
+ cfg.historyPrivateV107=false; // NEXO_HISTORICO_UNICO_V108
  if(b.historyCountV107!==undefined){if(![50,100].includes(b.historyCountV107))throw Error('Escolha 50 ou 100 pedras');cfg.historyCountV107=b.historyCountV107;}
  // NEXO_V89: isolated per-rule save; the normal strategy switch remains independent.
  if(b.exactNotice!==undefined){const n=b.exactNotice;if(!n||!defs.some(d=>d.id===n.id)||typeof n.enabled!=='boolean'||typeof n.message!=='string'||n.message.trim().length>900)throw Error('Aviso invalido');cfg.exactNotices={...(prev.exactNotices||{}),[n.id]:{enabled:n.enabled,message:n.message.trim()}};}

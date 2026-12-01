@@ -648,7 +648,11 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
  };
  // V101: update only the dedicated result bar, never the original entry or result sticker.
  let barHandledV101=false;
- if(tracked&&evt.historyBarV101&&!v22ExpiredEvent(evt)){
+ let pinnedHistoryV108=false; // NEXO_HISTORICO_UNICO_V108
+ if(tracked&&evt.historyBarV101&&!group.private){
+  try{const pref=await getDoc(env,'nexo-history-adm-v1/blitz-cores.json',null);pinnedHistoryV108=pref?.enabled===true&&Array.isArray(pref.groups)&&pref.groups.includes(String(group.id));}catch{}
+ }
+ if(tracked&&evt.historyBarV101&&!pinnedHistoryV108&&!v22ExpiredEvent(evt)){
   const isGale=['gale1','gale2'].includes(evt.type);barHandledV101=isGale;
   try{
    const h=evt.historyBarV101;
