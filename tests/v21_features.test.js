@@ -27,7 +27,7 @@ function harness(){
 test('V21: só ativa regras pausadas, sem reiniciar as ativas; reenvio é idempotente',async()=>{
  const h=harness(),cookie=await h.login(),now=Math.floor(Date.now()/60_000)*60;
  const ids=['a','b','c'].map(x=>x.repeat(32));
- const strategies=ids.map((id,i)=>({id,name:'Teste '+i,gameId:'brabet-double',target:'black',pattern:['red'],enabled:i===0,archived:false,maxGale:2}));
+ const strategies=ids.map((id,i)=>({id,name:'Teste '+i,gameId:'brabet-double',target:'black',pattern:[['red','black','white'][i]],enabled:i===0,archived:false,maxGale:2}));
  h.put('nexo-v3/admin/strategies.json',strategies);
  h.put('nexo-v1/games/brabet-double/latest.json',{items:[{id:'x',seq:88,minute_epoch:now,number:8,color:'black'}]});
  h.put('nexo-v3/runtime/'+ids[0]+'.json',{lastSeq:42,recent:[{seq:41}],active:{step:1}});

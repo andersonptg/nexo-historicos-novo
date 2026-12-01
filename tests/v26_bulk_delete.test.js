@@ -23,8 +23,9 @@ function harness(){
  const req=(path,method='GET',body,headers={})=>new Request('https://nexo.test'+path,{method,headers:{Origin:'https://nexo.test',...(body!==undefined?{'Content-Type':'application/json'}:{}),...headers},...(body!==undefined?{body:JSON.stringify(body)}:{})});
  const doReq=(path,method,body,cookie)=>worker.fetch(req(path,method,body,{Cookie:cookie}),env);
  async function login(){const resp=await worker.fetch(req('/api/adm/login','POST',{password:env.NEXO_ADM_PASSWORD}),env);assert.equal(resp.status,200);return resp.headers.get('set-cookie').split(';')[0]}
+ let testRuleNumber=0;
  async function create(cookie,name){
-  const resp=await doReq('/api/adm/strategies','POST',{name,target:'black',pattern:['red','black'],maxGale:0},cookie);
+  const resp=await doReq('/api/adm/strategies','POST',{name,target:'black',pattern:['red','black','n:'+String(testRuleNumber++)],maxGale:0},cookie);
   assert.equal(resp.status,200);return (await resp.json()).strategy;
  }
  return {data,calls,env,req,doReq,login,create,setFail(value){blockCatalogueWrite=value}};
