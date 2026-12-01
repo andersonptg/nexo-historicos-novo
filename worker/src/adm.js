@@ -1,3 +1,4 @@
+import {historyPrefs} from './nexo-history-adm-v106.js';
 import {recoveryAdm} from './nexo-recovery-adm-v1.js';
 // NEXO_V96_CORES_FAST
 import {freeAdmin} from './nexo-free-v90.js'; // NEXO_FREE_V90
@@ -1166,6 +1167,8 @@ export async function routeAdmin(req,env,url){
  if(path==='/api/adm/local-control-panel'&&req.method==='GET')return Response.redirect(new URL('/controle-termux',req.url),302); // NEXO_TERMO_CONTROL_PUBLIC_SHELL
  if(!await authenticated(req,env))return err('Entre com a senha de administrador.',401);
  // NEXO_RECOVERY_ADM_V1: somente depois da autenticação ADM existente.
+ // NEXO_HISTORY_ADM_V106
+ if(path==='/api/adm/recovery/history-prefs')return historyPrefs(req,env);
  if(path.startsWith('/api/adm/recovery/'))return recoveryAdm(req,env,path);
 
  if(path==='/api/adm/nexo-free-v90'||path.startsWith('/api/adm/nexo-free-v90/'))return freeAdmin(req,env);
