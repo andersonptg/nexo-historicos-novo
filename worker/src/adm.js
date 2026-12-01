@@ -18,7 +18,7 @@ import {cloudAdmin} from './nexo-cloud-v5.js';
 import {crashV3Admin} from './crash-v3.js';
 import {fortuneAdmin} from './nexo-fortune-v71-server.js';
 import {captureAdmin,queueCapture,drainCaptureQueue,confirmedEntryText} from './nexo-colors-capture-v2.js';
-import {historyMarkupV101,updateHistoryBarV101} from './nexo-history-bar-v101.js';
+import {historyTextV102,updateHistoryBarV101} from './nexo-history-bar-v101.js';
 const ROOT='nexo-v3/';
 const K={settings:ROOT+'admin/settings.json',strategies:ROOT+'admin/strategies.json',groups:ROOT+'telegram/groups.json',media:ROOT+'media/catalog.json',bot:ROOT+'telegram/bot-encrypted.json',owner:ROOT+'telegram/owner.json',pair:ROOT+'telegram/pair.json'};
 const activeGame=env=>env?.NEXO_ACTIVE_GAME==='blitz-double'?'blitz-double':'brabet-double';
@@ -606,6 +606,7 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
  }
  if(progress.uncertain)throw Error('Envio incerto em '+progress.uncertain+'; revisar antes de retentar');
  if(progress.completed)return;
+ const suppressEntryV102=tracked&&evt.hideMainEntryV102===true&&['entry_black','entry_red'].includes(evt.type)&&evt.gameId==='blitz-double';
   const deliver=async(stage,method,body)=>{
   if(progress.confirmed[stage])return;
   const v26StageStart=Date.now(); // NEXO V26.4 TELEMETRIA
@@ -649,18 +650,18 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   try{
    const h=evt.historyBarV101;
    const original=await getDoc(env,v11StageKey({id:h.entryId},group.id),null);
-   if(original?.completed&&Object.values(original.confirmed||{}).some(s=>Number(s?.messageId)>0)){
+   if(original?.completed&&(original.entrySuppressedV102===true||Object.values(original.confirmed||{}).some(s=>Number(s?.messageId)>0))){
     const barKey=ROOT+'history-bar-v101/'+encodeURIComponent(String(evt.runSession||''))+'/'+encodeURIComponent(String(deliveryToken).split(':',1)[0])+'/'+encodeURIComponent(h.entryId)+'_'+v11ChatTag(group.id)+'.json';
-    const markup=historyMarkupV101(h.stones,evt.gameId);
-    await updateHistoryBarV101({read:()=>getDoc(env,barKey,null),write:s=>putDoc(env,barKey,s),call:(method,body)=>tgUsing(deliveryToken,method,body),chat:group.id,seq:evt.seq,markup});
+    const text=historyTextV102(h.stones,evt.gameId);
+    await updateHistoryBarV101({read:()=>getDoc(env,barKey,null),write:s=>putDoc(env,barKey,s),call:(method,body)=>tgUsing(deliveryToken,method,body),chat:group.id,seq:evt.seq,text});
     barHandledV101=isGale;
    }
   }catch(e){console.warn('V101 barra: falha isolada');barHandledV101=isGale;}
  }
  // V12: somente UMA forma de mensagem por evento: TEXTO OU STICKER OU GIF.
- if(!barHandledV101&&evt.message&&!['sticker','gif'].includes(evt.media?.type))await deliver('text','sendMessage',{chat_id:group.id,text:evt.message,disable_web_page_preview:true});
+ if(!suppressEntryV102&&!barHandledV101&&evt.message&&!['sticker','gif'].includes(evt.media?.type))await deliver('text','sendMessage',{chat_id:group.id,text:evt.message,disable_web_page_preview:true});
  const m=evt.media;
- if(m?.type==='sticker'||m?.type==='gif'){
+ if(!suppressEntryV102&&(m?.type==='sticker'||m?.type==='gif')){
   const assets=await getDoc(env,K.media,[]),asset=assets.find(a=>a.id===m.assetId&&a.kind===m.type);
   if(!asset)throw Error('Midia nao encontrada para '+evt.type);
   const method=m.type==='gif'?'sendAnimation':'sendSticker',field=m.type==='gif'?'animation':'sticker';
@@ -681,6 +682,7 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
  if(['entry_black','entry_red','entry_white'].includes(evt.type)&&evt.afterPattern)await deliver('after-pattern','sendMessage',{chat_id:group.id,text:evt.afterPattern,disable_web_page_preview:true});
  if(['win_black','win_red','win_white'].includes(evt.type)&&evt.stoneAfter)await deliver('stone','sendMessage',{chat_id:group.id,text:evt.stoneAfter,disable_web_page_preview:true});
  if(tracked){
+  if(suppressEntryV102)progress.entrySuppressedV102=true;
   progress.completed=true;progress.updatedAt=now();await putDoc(env,stageKey,progress);
   const current=await getDoc(env,v11BlockKey(group.id),null);
   if(current?.eventId===evt.id)await env.R2.delete?.(v11BlockKey(group.id));
@@ -770,6 +772,7 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
   if(evt.gameId==='blitz-double'&&global.galeFormat==='stones'&&entryRoundId&&Array.isArray(galeStones)&&galeStones.length){
    evt.historyBarV101={entryId:strategy.id+'_'+entryRoundId+'_'+(strategy.target==='red'?'entry_red':strategy.target==='white'?'entry_white':'entry_black'),stones:galeStones};
   }
+  if(evt.gameId==='blitz-double'&&['entry_black','entry_red'].includes(type)&&global.sendMainEntryV102===false)evt.hideMainEntryV102=true;
   if(['entry_black','entry_red','entry_white'].includes(type)){
    if(global.registration?.enabled===true)evt.registration=global.registration;
    const after=global?.afterPattern||{enabled:true,text:V12_2_AFTER_PATTERN_DEFAULT};
@@ -1340,7 +1343,9 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
    const current=await globalDoc(env),next={...emptyGlobal(),...current,templates:{...(current.templates||{})}};
    if(b.mode==='galeFormat'){
     if(!['text','stones'].includes(b.galeFormat))return err('Formato de GALE invalido.',400);
+    if(b.sendMainEntryV102!==undefined&&typeof b.sendMainEntryV102!=='boolean')return err('Opcao de entrada invalida.',400);
     next.galeFormat=b.galeFormat;
+    if(b.sendMainEntryV102!==undefined)next.sendMainEntryV102=b.sendMainEntryV102;
    }else if(b.mode==='link')next.registration=validRegistration(b.registration);
    else if(b.mode==='afterPattern'){
       if(!b.afterPattern||typeof b.afterPattern!=='object'||typeof b.afterPattern.text!=='string'||b.afterPattern.text.length>400)return err('Mensagem Após pedra inválida. Limite: 400 caracteres.',400);

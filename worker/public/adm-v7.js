@@ -31,6 +31,7 @@
   const schema = data=>({
     registration:{enabled:data?.registration?.enabled===true,url:data?.registration?.url||'',label:data?.registration?.label||'🔗 CADASTRE-SE'},
     galeFormat:data?.galeFormat==='stones'?'stones':'text',
+    sendMainEntryV102:data?.sendMainEntryV102!==false,
     templates:{...defaultTemplates,...data?.templates}
   });
   function previewText(template) {
@@ -70,11 +71,12 @@
     const list=el('div','v7-list');list.id='v7-list';for(const [key,title,emoji,kind] of evs)list.append(makeCard(key,title,emoji,kind));container.append(list);
     const gales=panel('↪️ GALE 1 e GALE 2 — sempre em texto','section','v7-gales');
     gales.append(el('p','v7-help','Escolha um formato exclusivo de envio. Os textos antigos ficam salvos.'));
-    const format=el('select');format.id='v99-gale-format';format.add(new Option('Texto tradicional','text'));format.add(new Option('Barra dinâmica │ divisória fina','stones'));
+    const format=el('select');format.id='v99-gale-format';format.add(new Option('Texto tradicional','text'));format.add(new Option('Pedras acumuladas | texto normal','stones'));
     const formatLabel=el('label','','Formato de envio dos GALES');formatLabel.append(format);
-    const formatPreview=el('p','v7-help','Uma única barra: 🟠2 → 🟠2 │ 🟠7 → 🟠2 │ 🟠7 │ ⚫12');
+    const formatPreview=el('p','v7-help','Uma mensagem: 🟠1 → 🟠1 | 🟠2 → 🟠1 | 🟠2 | ⚫8');
     const formatSave=button('Salvar formato de GALE','v7-action v7-primary',()=>void saveGaleFormatV99());formatSave.id='v99-gale-save';formatSave.disabled=true;
-    format.onchange=()=>renderPreview();gales.append(formatLabel,formatPreview,formatSave);
+    const entryLabel=el('label','v7-toggle');const entryToggle=el('input');entryToggle.type='checkbox';entryToggle.id='v102-main-entry';entryToggle.checked=true;entryToggle.onchange=renderPreview;entryLabel.append(entryToggle,el('span','','Enviar mensagem principal de entrada (ambas as cores)'));
+    format.onchange=()=>renderPreview();gales.append(formatLabel,entryLabel,formatPreview,formatSave);
     for(const key of ['gale1','gale2']){
       const row=el('div','v7-gale-row');const label=el('label','',labelFor(key));
       const field=el('textarea');field.rows=2;field.maxLength=1500;field.id='v7-text-'+key;field.addEventListener('input',()=>{stateFor(key).text=field.value;setDirty(key)});
@@ -125,7 +127,7 @@
     const badge=$('v7-badge-'+key);if(badge){badge.textContent=saved[key]?'✓ Salvo globalmente':'Não salvo';badge.classList.toggle('v7-saved',!!saved[key])}
   }
   function draw(){if(!doc)return;for(const k of Object.keys(defaultTemplates))paintCard(k);
-    $('v99-gale-format').value=doc.galeFormat;$('v99-gale-save').disabled=false;
+    $('v99-gale-format').value=doc.galeFormat;$('v102-main-entry').checked=doc.sendMainEntryV102;$('v99-gale-save').disabled=false;
     const link=doc.registration||{};$('v7-link-url').value=link.url||'';$('v7-link-label').value=link.label||'🔗 CADASTRE-SE';$('v7-link-enabled').checked=link.enabled===true;renderPreview();}
   function setDoc(config){doc=schema(config);for(const key of Object.keys(defaultTemplates)){
     const t=doc.templates[key];saved[key]=t?.saved===true;
@@ -142,7 +144,7 @@
     else if(asset)host.append(makeImg(asset,'v7-chat-sticker'));
     else bubble(host,'Selecione o '+(item.type==='gif'?'GIF':'sticker')+' para o evento.','attention');
    };
-   step('attention');step('entry_'+(s?.target==='red'?'red':'black'));
+   step('attention');if($('v102-main-entry')?.checked!==false)step('entry_'+(s?.target==='red'?'red':'black'));
    if($('v7-link-enabled')?.checked&&$('v7-link-url')?.value){
     try{const u=new URL($('v7-link-url').value);if(u.protocol==='https:'){
      const link=el('a','v7-chat-link',$('v7-link-label').value||'🔗 CADASTRE-SE');link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';host.append(link);
@@ -152,7 +154,7 @@
     const after=($('v12-2-after-text')?.value||'🎲 Após pedra: {pedra}').replace(/\{quadrado(?:_espaco)?\}/g,'{pedra}');
     bubble(host,previewText(after),'after-pattern');
    }
-   if($('v99-gale-format')?.value==='stones'){bubble(host,'🟠2 │ 🟠7 │ ⚫12');}else{step('gale1');step('gale2');}step('green');
+   if($('v99-gale-format')?.value==='stones'){bubble(host,s?.target==='red'?'⚫8 | ⚫12 | 🟠3':'🟠1 | 🟠2 | ⚫8');}else{step('gale1');step('gale2');}step('green');
    if($('v12-stone-enabled')?.checked!==false&&s?.showStoneAfter!==false){
     const stone=($('v12-stone-text')?.value||'🎲 Pedra sorteada: {pedra}').replace(/\{quadrado(?:_espaco)?\}/g,'{pedra}');
     bubble(host,previewText(stone),'stone');
@@ -197,7 +199,7 @@
     }catch(e){status('Falha ao salvar '+labelFor(key)+': '+e.message,true)}finally{busy=false;}
   }
   async function saveGaleFormatV99(){if(busy||!doc)return;busy=true;
-    try{const data=await api('global-signals',payload('PUT',{mode:'galeFormat',galeFormat:$('v99-gale-format').value}));doc=schema(data.config);$('v99-gale-format').value=doc.galeFormat;status('Formato de GALE salvo.');renderPreview();}
+    try{const data=await api('global-signals',payload('PUT',{mode:'galeFormat',galeFormat:$('v99-gale-format').value,sendMainEntryV102:$('v102-main-entry').checked}));doc=schema(data.config);$('v99-gale-format').value=doc.galeFormat;$('v102-main-entry').checked=doc.sendMainEntryV102;status('Formato e opcao de entrada salvos.');renderPreview();}
     catch(e){status('Erro ao salvar formato: '+e.message,true)}finally{busy=false;}
   }
   async function saveRegistration(){if(busy)return;

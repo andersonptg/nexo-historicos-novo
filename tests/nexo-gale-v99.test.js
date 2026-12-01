@@ -32,14 +32,19 @@ for(const [name,api,game,root,emoji] of [['Blitz',blitz,'blitz-double','nexo-v3/
 test('ADM: modo independente, autenticacao e preservacao dos textos',async()=>{
  const {R2,put}=memory();const env={R2,NEXO_ADM_PASSWORD:'h'.repeat(38),NEXO_ACTIVE_GAME:'blitz-double'};
  const req=(path,method='GET',body,cookie='')=>new Request('https://nexo.test'+path,{method,headers:{Origin:'https://nexo.test','Content-Type':'application/json',Cookie:cookie},...(body?{body:JSON.stringify(body)}:{})});
- const body={mode:'galeFormat',galeFormat:'stones'},a='/api/adm/global-signals',b='/api/adm/brabet-cores/global-signals';
+ const body={mode:'galeFormat',galeFormat:'stones',sendMainEntryV102:false},a='/api/adm/global-signals',b='/api/adm/brabet-cores/global-signals';
  assert.equal((await worker.fetch(req(a,'PUT',body),env)).status,401);
  const login=await worker.fetch(req('/api/adm/login','POST',{password:env.NEXO_ADM_PASSWORD}),env);assert.equal(login.status,200);const cookie=login.headers.get('set-cookie').split(';')[0];
  put('nexo-v3/admin/global-signals.json',{templates:{gale1:{saved:true,text:'ANTIGO',type:'text'}}});
  const saved=await worker.fetch(req(a,'PUT',body,cookie),env);assert.equal(saved.status,200);const c=(await saved.json()).config;assert.equal(c.galeFormat,'stones');assert.equal(c.templates.gale1.text,'ANTIGO');
  assert.notEqual((await (await worker.fetch(req(b,'GET',null,cookie),env)).json()).config.galeFormat,'stones');
- assert.equal((await worker.fetch(req(b,'PUT',body,cookie),env)).status,200);
+ assert.equal(c.sendMainEntryV102,false);
+ assert.notEqual((await (await worker.fetch(req(b,'GET',null,cookie),env)).json()).config.sendMainEntryV102,false);
+ assert.equal((await worker.fetch(req(b,'PUT',{...body,sendMainEntryV102:true},cookie),env)).status,200);
+ assert.equal((await worker.fetch(req(a,'PUT',{...body,sendMainEntryV102:'false'},cookie),env)).status,400);
+ assert.equal((await (await worker.fetch(req(b,'GET',null,cookie),env)).json()).config.sendMainEntryV102,true);
  assert.equal((await worker.fetch(req(a,'PUT',{mode:'galeFormat',galeFormat:'bad'},cookie),env)).status,400);
  assert.equal((await worker.fetch(req(a,'PUT',{mode:'galeFormat',galeFormat:'text'},cookie),env)).status,200);
+ assert.equal((await (await worker.fetch(req(a,'GET',null,cookie),env)).json()).config.sendMainEntryV102,false);
  assert.equal((await (await worker.fetch(req(b,'GET',null,cookie),env)).json()).config.galeFormat,'stones');
 });
