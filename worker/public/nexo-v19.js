@@ -1,3 +1,4 @@
+// NEXO_V130_UI
 /* NEXO V19 - Somente interface. Nao faz fetch, nao envia Telegram e nao modifica preferencias do servidor. */
 'use strict';
 (() => {
@@ -174,7 +175,7 @@
         const img=el('img','nexo-blitz-png-img');img.src=src;img.alt='Coringa';img.draggable=false;
         b.replaceChildren(img);b.classList.add('nexo-blitz-palette-host');
       }else if(['red','black','white'].includes(color)){
-        imageInto(b,genericURL(color),'Cor '+color);
+        if(!b.querySelector(':scope > .nexo-v7-face'))imageInto(b,genericURL(color),'Cor '+color);
       }
     }
   }

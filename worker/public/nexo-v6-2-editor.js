@@ -1,3 +1,4 @@
+// NEXO_V130_UI
 /* NEXO Blitz V6.2 - somente montador e gráficos a partir dos placares existentes.
    Nenhuma chamada de rede, nenhum envio Telegram, nenhum cadastro automático. */
 (()=>{
@@ -24,7 +25,7 @@
       for(const node of changes)node.nodeValue=node.nodeValue.replace(/vermelho/gi,'laranja');
     }
     const select=editor?.querySelector('#st-target');
-    if(select){for(const opt of select.options)opt.textContent=opt.textContent.replace(/vermelho/gi,'LARANJA');}
+    if(select){for(const opt of select.options){const text=opt.textContent.replace(/vermelho/gi,'LARANJA');if(text!==opt.textContent)opt.textContent=text;}}
 
   };
   function markExactButtons(){
@@ -51,7 +52,7 @@
   function make(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
   let graphRoot=null,observedRoot=null;
   function makeCharts(){
-    const pg=$('page-placares');if(!pg)return;
+    const pg=$('page-placares');if(!pg||pg.hidden)return;
     const existing=$('v17-score-values');if(!existing)return;
     if(!graphRoot){
       graphRoot=make('section','nexo-v6-graphs');graphRoot.id='nexo-v6-graphs';
@@ -72,6 +73,7 @@
     const source=$('v17-score-values'),dest=$('nexo-v6-bars'),summary=$('nexo-v6-graph-summary');
     if(!source||!dest||!summary)return;
     const vals=[['WIN','green'],['BRANCOS','white'],['RED','red'],['ENTRADAS','entries']].map(([name,k])=>({name,key:k,value:readCell(source,name)}));
+    const sig=JSON.stringify(vals.map(x=>x.value));if(dest.dataset.nx130Graph===sig)return;dest.dataset.nx130Graph=sig;
     if(vals.some(x=>x.value===null)){
       dest.replaceChildren();summary.textContent='Carregue os placares para visualizar os gráficos.';return;
     }

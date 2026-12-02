@@ -1,3 +1,4 @@
+// NEXO_V130_UI
 /* NEXO PRO V13 - somente interface publica; nenhuma chave de ADM no cliente */
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
@@ -11,22 +12,20 @@ function ensureNode(){
  if(!listHead)throw Error('NEXO V14: cabecalho da grade de historico ausente');
  listHead.before(preview);
  const toolbar=document.createElement('div');toolbar.className='npro-toolbar';toolbar.id='npro-toolbar';
- const direction=button('↔ Reverter direção','Inverter o lado de chegada dos resultados');
- const theme=button('☀️ Modo claro','Alternar tema');
- const alert=button('🔔 Alerta de branco','Ativar notificacao quando uma rodada branca for confirmada');
- const sound=button('🔊 Fogos com som','Ativar o som de fogos com toque');
+ const direction=button('Reverter direção','Inverter o lado de chegada dos resultados');
+ const theme=button('Modo claro','Alternar tema');
+ const alert=button('Alerta de branco','Ativar notificacao quando uma rodada branca for confirmada');
+ const sound=button('Fogos com som','Ativar o som de fogos com toque');
  const link=document.createElement('a');link.className='npro-play-badge npro-platform';link.hidden=true;link.target='_blank';link.rel='noopener noreferrer external';link.textContent='Abrir plataforma ↗';
- toolbar.append(direction,theme,alert,sound,link);
+ direction.dataset.nx130Icon='direction';theme.dataset.nx130Icon='theme';alert.dataset.nx130Icon='alert';sound.dataset.nx130Icon='sound';toolbar.append(direction,theme,alert,sound);
  toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label','Opções do histórico, deslize lateralmente');
  board.insertBefore(toolbar,board.querySelector('.n67-controls')||board.firstChild);
- const grid=$('nx6-grid');const refresh=()=>{const rev=saved('reverse')==='1';grid?.classList.toggle('npro-reverse',rev);direction.textContent='↔ Reverter direção';direction.title=rev?'Direita → esquerda':'Esquerda → direita';direction.setAttribute('aria-pressed',rev?'true':'false');const light=saved('light')==='1';document.body.classList.toggle('npro-light',light);theme.textContent=light?'🌙 Modo escuro':'☀️ Modo claro';theme.setAttribute('aria-pressed',light?'true':'false');alert.textContent='🔔 Alerta de branco';alert.setAttribute('aria-pressed',state.alerts?'true':'false');sound.textContent='🔊 Fogos com som';sound.setAttribute('aria-pressed',state.sound?'true':'false');};
+ const grid=$('nx6-grid');const refresh=()=>{const rev=saved('reverse')==='1';grid?.classList.toggle('npro-reverse',rev);direction.textContent='Reverter direção';direction.title=rev?'Direita → esquerda':'Esquerda → direita';direction.setAttribute('aria-pressed',rev?'true':'false');const light=saved('light')==='1';document.body.classList.toggle('npro-light',light);theme.textContent=light?'Modo escuro':'Modo claro';theme.setAttribute('aria-pressed',light?'true':'false');alert.textContent='Alerta de branco';alert.setAttribute('aria-pressed',state.alerts?'true':'false');sound.textContent='Fogos com som';sound.setAttribute('aria-pressed',state.sound?'true':'false');};
  direction.onclick=()=>{saved('reverse',saved('reverse')==='1'?'0':'1');refresh();};
  theme.onclick=()=>{saved('light',saved('light')==='1'?'0':'1');refresh();};
  alert.onclick=async()=>{state.alerts=!state.alerts;saved('alerts',state.alerts?'1':'0');if(state.alerts){unlock();if('Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission();}catch{}}}refresh();};
  sound.onclick=()=>{state.sound=!state.sound;saved('sound',state.sound?'1':'0');if(state.sound){unlock();state.audio?.resume().then(()=>fireworkSound()).catch(()=>{});}refresh();};
  state.alerts=saved('alerts')==='1';state.sound=saved('sound')==='1';refresh();
- fetch('/api/adm/nexo-pro-public',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(x=>{if(!x?.enabled||!/^https:\/\//i.test(x.url||''))return;link.textContent='↗ '+(x.name||'Abrir plataforma');link.href=x.url;
- const title=$('nx6-title');const update=()=>{link.hidden=!/blitz/i.test(title?.textContent||'')};if(title)new MutationObserver(update).observe(title,{childList:true,subtree:true});update();}).catch(()=>{});
  // O link configurado vale para as paginas de cada jogo; evitando redirects forcados.
 }
 function unlock(){try{const A=window.AudioContext||window.webkitAudioContext;if(A){state.audio??=new A();state.audio.resume().catch(()=>{});}}catch{}}
@@ -79,7 +78,7 @@ function watchWhite(){
    previous=key;
    if(isNew&&white){
     if(state.alerts&&'Notification' in window&&Notification.permission==='granted'){
-     try{new Notification('⚪ Branco confirmado no NEXO',{body:stamp,icon:'/nexo-brand-v1-192.png',tag:'npro-white-'+Date.now()})}catch{}
+     try{new Notification('⚪ Branco confirmado no NEXO',{body:stamp,icon:'/nexo-v130-icon-192.png',tag:'npro-white-'+Date.now()})}catch{}
     }
     fireworkSound();
    }
@@ -98,7 +97,7 @@ function installPWA(){if('serviceWorker' in navigator)navigator.serviceWorker.re
 function privateAdmin(){fetch('/api/adm/me',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(!j?.ok)return;const b=document.createElement('a');b.className='n12-float-nav';b.textContent='⚙ ADM';b.href='/adm.html';b.setAttribute('aria-label','Painel administrativo');document.body.append(b);}).catch(()=>{});
  document.querySelectorAll('a[href="/adm.html"],a[href="/adm.html#estrategias"]').forEach(x=>{if(x.closest('.n67-drawer')||x.closest('.n67-footer')||x.closest('.n67-header-right'))x.hidden=true;});
 }
-function logos(){const brand=document.querySelector('.n67-brand .n67-mark');if(brand){let img=document.createElement('img');img.src='/nexo-brand-v1-192.png';img.alt='NEXO PRO';img.className='npro-icon';brand.replaceWith(img);}const splash=document.querySelector('.n67-splash-emblem');if(splash){let img=document.createElement('img');img.src='/nexo-brand-v1-logo.png';img.className='npro-splash-logo';img.alt='NEXO HISTÓRICO PRO';splash.replaceWith(img);}
+function logos(){const brand=document.querySelector('.n67-brand .n67-mark');if(brand){let img=document.createElement('img');img.src='/nexo-v130-icon-192.png';img.alt='NEXO PRO';img.className='npro-icon';brand.replaceWith(img);}const splash=document.querySelector('.n67-splash-emblem');if(splash){let img=document.createElement('img');img.src='/nexo-v130-logo.png';img.className='npro-splash-logo';img.alt='NEXO HISTÓRICO PRO';splash.replaceWith(img);}
 }
 function illustratedPlatforms(){const root=$('n67-platform-cards');if(!root)return;const draw=()=>{for(const c of root.querySelectorAll('.n67-platform-card')){if(c.dataset.nproDecorated)return;const title=(c.querySelector('strong')?.textContent||'').toLowerCase();const platform=title.includes('blitz')?'blitz':title.includes('brabet')?'brabet':title.includes('813bet')?'813bet':'other';const art=platform==='blitz'?'⚡':platform==='brabet'?'◇':platform==='813bet'?'◉':'✧';c.dataset.nproPlatform=platform;c.dataset.nproDecorated='1';const deco=document.createElement('span');deco.className='npro-platform-illustration';deco.textContent=art;deco.setAttribute('aria-hidden','true');c.append(deco);}};
  new MutationObserver(draw).observe(root,{childList:true});draw();}

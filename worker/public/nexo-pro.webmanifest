@@ -10,25 +10,25 @@
     "standalone",
     "minimal-ui"
   ],
-  "background_color": "#06111b",
-  "theme_color": "#06111b",
+  "background_color": "#02161b",
+  "theme_color": "#02161b",
   "orientation": "any",
   "lang": "pt-BR",
   "icons": [
     {
-      "src": "/nexo-brand-v1-192.png",
+      "src": "/nexo-v130-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/nexo-brand-v1-512.png",
+      "src": "/nexo-v130-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/nexo-brand-v1-maskable.png",
+      "src": "/nexo-v130-icon-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
