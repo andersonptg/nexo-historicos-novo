@@ -6,6 +6,7 @@
  const robot=document.querySelector('meta[name="nexo-history-robot"]')?.content;
  const endpoints={'blitz-cores':'/api/adm/groups','brabet-cores':'/api/adm/brabet-cores/groups','blitz-branco':'/api/adm/branco-vip','brabet-branco':'/api/adm/brabet-branco'};
  if(!endpoints[robot]||document.getElementById('nxhist-adm'))return;
+ if(robot==='blitz-cores'&&document.getElementById('nx123-history'))return; // NEXO_V123_HISTORY_PANEL
  const anchor=document.getElementById(robot.endsWith('cores')?'group-list':'groups');if(!anchor)return;
  const card=document.createElement('section');card.id='nxhist-adm';card.hidden=true;card.style.cssText='margin:12px 0;padding:12px;border:1px solid #38bdf8;border-radius:12px';
  card.innerHTML='<label style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="nxhist-master" disabled> <strong>Enviar histórico fixado automaticamente</strong></label><small>6 pedras anteriores + resultado atual à direita. Independente dos sinais. Marque os grupos autorizados.</small><p id="nxhist-preview" style="font-size:.85em;overflow-wrap:anywhere"></p><div id="nxhist-groups"></div><button type="button" id="nxhist-save" disabled>Salvar histórico</button> <button type="button" id="nxhist-refresh">Atualizar grupos</button><p id="nxhist-note" role="status"></p>';

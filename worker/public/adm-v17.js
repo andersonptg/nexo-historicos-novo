@@ -58,6 +58,34 @@
   if(/^\d+$/.test(asNumber))return Number(asNumber)===index+1;
   return String(s.name||'').toLocaleLowerCase('pt-BR').includes(query);
  }
+ // NEXO_V124_GALES
+ function galeV124(score){
+  const count=k=>Number.isSafeInteger(score?.[k])&&score[k]>=0?score[k]:null;
+  const entries=count('entries'),g1=count('gale1'),g2=count('gale2');
+  const pct=n=>n===null||entries===null||!entries||n>entries?null:100*n/entries;
+  return {entries,g1,g2,p1:pct(g1),p2:pct(g2),inconsistent:entries!==null&&(g1!==null&&g1>entries||g2!==null&&g2>entries||g1!==null&&g2!==null&&g2>g1)};
+ }
+ function galeChartV124(strategy,score){
+  const data=galeV124(score),fmt=n=>n===null?'—':n.toLocaleString('pt-BR');
+  const pc=n=>n===null?'—':n.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+  const dialog=el('dialog','nx124-dialog');dialog.setAttribute('aria-label','Distribuição de Gales');
+  const title=el('h2','','Distribuição de Gales');const close=btn('Fechar',()=>dialog.close());
+  dialog.append(title,el('p','',strategy.name||'Estratégia'),el('p','','Placar: '+(score?.day||'dia atual')+' · Entradas: '+fmt(data.entries)));
+  for(const [label,n,p,cls] of [['Chegou ao Gale 1',data.g1,data.p1,'g1'],['Chegou ao Gale 2',data.g2,data.p2,'g2']]){
+   const row=el('div','nx124-bar-row');row.append(el('strong','',label),el('span','',fmt(n)+' · '+pc(p)));
+   const track=el('div','nx124-track'),bar=el('div','nx124-bar '+cls);bar.style.width=(p===null?0:Math.max(0,Math.min(100,p)))+'%';track.append(bar);row.append(track);dialog.append(row);
+  }
+  if(data.inconsistent)dialog.append(el('p','nx124-warn','Contadores não conciliados. Consulte os registros do dia; percentuais incompatíveis não são calculados.'));
+  dialog.append(el('p','nx124-note','Percentual sobre entradas registradas. Um ciclo que chegou ao Gale 2 também pode contar no Gale 1. Não são contagens de GREEN por Gale nem previsão. Dados podem incluir ciclos ainda abertos ou interrompidos.'),close);
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();close.focus();
+ }
+ function v124Stats(score,strategy){
+  const container=v26Stats(score),grid=container.firstElementChild,data=galeV124(score);
+  for(const [label,value,kind] of [['GALE 1',data.g1,'gale1'],['GALE 2',data.g2,'gale2']]){
+   const item=el('div','v26-stat '+kind);item.append(el('small','',label),el('strong','',value??'—'));grid.append(item);
+  }
+  container.append(btn('▥ Gráfico de Gales',()=>galeChartV124(strategy,score),'nx124-chart'));return container;
+ }
  function v26Stats(score){
   const win=Number(score?.green||0),white=Number(score?.white||0),red=Number(score?.red||0);
   const closed=win+white+red;
@@ -91,7 +119,7 @@
    card.append(el('small','v17-muted',(s.target==='white'?'⚪ SOMENTE BRANCO':s.target==='red'?'🟠 LARANJA + BRANCO':'⚫ PRETO + BRANCO')+' • até Gale '+(s.maxGale||0)));
    const actions=labelButtons(card);
    actions.append(btn('✎ Editar',()=>showEditor(s)),btn('▥ Placar',()=>showScore(s)),btn(s.enabled?'Ⅱ Pausar':'▶ Ativar',()=>void toggle(s),s.enabled?'danger':'primary'),btn('🗑 Excluir',()=>void v25DeleteRule(s,index+1),'v25-rule-delete'));
-   card.append(v26Stats(scores.get(s.id)));
+   card.append(v124Stats(scores.get(s.id),s));
    host.append(card);
   }
  }

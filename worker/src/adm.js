@@ -1,3 +1,4 @@
+import {historyPanelV123} from './nexo-history-panel-v123.js';
 import {cancelBeforeEntryV122} from './nexo-attention-order-v122.js'; // NEXO_V122_ATTENTION_ORDER
 import {attentionPaused,attentionReady} from './nexo-attention-v121.js'; // NEXO_V121_ATTENTION
 import {handoffTime,handoffCandidate} from './nexo-v119-handoff.js';
@@ -1248,6 +1249,7 @@ export async function routeAdmin(req,env,url){
  if(path==='/api/adm/me')return json({ok:await authenticated(req,env),configured:hasPassword(env)});
  if(path==='/api/adm/local-control-panel'&&req.method==='GET')return Response.redirect(new URL('/controle-termux',req.url),302); // NEXO_TERMO_CONTROL_PUBLIC_SHELL
  if(!await authenticated(req,env))return err('Entre com a senha de administrador.',401);
+ if(path==='/api/adm/history-cores-v123')return await historyPanelV123(req,env); // NEXO_V123_HISTORY_PANEL
  // NEXO_RECOVERY_ADM_V1: somente depois da autenticação ADM existente.
  // NEXO_HISTORY_ADM_V106
  if(path==='/api/adm/recovery/history-prefs')return historyPrefs(req,env);

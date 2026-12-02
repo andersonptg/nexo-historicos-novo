@@ -1,0 +1,7 @@
+/* Scoped to the existing strategy cards and the new read-only dialog. */
+#v17-cards .v26-card-stats{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#v17-cards .v26-stat.gale1{border-color:#b7791f;color:#fcd58a}
+#v17-cards .v26-stat.gale2{border-color:#d36b41;color:#ffc0a0}
+.nx124-chart{margin-top:8px!important;width:100%;color:#c1e8ff!important;border:1px solid #3979a9!important;background:#13273c!important;border-radius:12px}
+.nx124-dialog{color:#e7f0ff;background:#101d30;border:1px solid #41678c;border-radius:18px;max-width:540px;width:calc(100% - 32px);max-height:80vh;padding:20px;overflow:auto}
+.nx124-dialog::backdrop{background:#050c17b8}.nx124-dialog h2{margin:0 0 12px;color:#d7efff}.nx124-dialog p{line-height:1.45;color:#b6c9e0}.nx124-bar-row{display:grid;grid-template-columns:1fr auto;gap:8px;margin:18px 0}.nx124-track{height:16px;border-radius:8px;background:#25364b;grid-column:1/-1;overflow:hidden}.nx124-bar{height:100%;border-radius:8px}.nx124-bar.g1{background:#edb347}.nx124-bar.g2{background:#ef845e}.nx124-dialog .nx124-note{font-size:.85rem}.nx124-dialog .nx124-warn{color:#ffc18a}.nx124-dialog button{width:100%;margin-top:10px}
