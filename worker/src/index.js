@@ -462,6 +462,21 @@ export default {
      })));
      return out({games,checked_at:now()});
    }
+   // NEXO_DAY_V129: read the entire existing daily archive. No ingestion or signals.
+   if(path==='/api/history-day-v129'){
+     if(request.method!=='GET')return out({error:'Metodo invalido'},405);
+     if(!env.R2)return out({error:'R2 indisponivel'},503);
+     const id=url.searchParams.get('game_id'),day=url.searchParams.get('day');
+     if(id!=='blitz-double'||!gameById(id,env))return out({error:'Jogo nao suportado'},404);
+     if(!day||!/^\d{4}-\d{2}-\d{2}$/.test(day))return out({error:'Data invalida'},400);
+     const parsed=new Date(day+'T00:00:00Z');
+     if(!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==day)return out({error:'Data invalida'},400);
+     const obj=await env.R2.get(base(id)+'days/'+day+'.json');
+     const doc=obj?await obj.json():null;
+     if(doc&&(!Array.isArray(doc.items)||doc.game_id!==id||doc.day!==day))return out({error:'Arquivo diario invalido'},503);
+     const items=doc?.items||[];
+     return out({game_id:id,day,items,total:items.length,archived:!!obj,updated_at:doc?.updated_at||null,source_precision:'minute'});
+   }
    if(path==='/api/history'){
      if(!env.R2)return out({error:'R2 nao configurado'},503);
      const id=url.searchParams.get('game_id')||env.NEXO_ACTIVE_GAME||'brabet-double';
