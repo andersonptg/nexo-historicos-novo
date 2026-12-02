@@ -17,7 +17,7 @@ import {crashPublic} from './crash-v2.js';
 import {fortunePublic} from './nexo-fortune-v71-server.js';
 import {cloudPublic,cloudHeartbeat} from './nexo-cloud-v5.js';
 export {NexoCloudCollector} from './nexo-cloud-v5.js';
-import {routeAdmin,processNewRounds,resetAfterCatchup,scheduledAdmin} from './adm.js';
+import {routeAdmin,processNewRounds,resetAfterCatchup,scheduledAdmin,colorsHistoryPinV121} from './adm.js'; // NEXO_V121_COLORS_PIN
 import {scheduledColorsCapture} from './adm.js';
 import {processWhiteRounds,resetWhiteAfterCatchup,whiteHasActiveForecast,whiteShouldBlockLegacy,scheduledWhite} from './white.js';
 
@@ -329,6 +329,7 @@ export default {
        revision:desired?.revision||0,remoteBotEnabled:remote?.botEnabled===true});
    }
 
+   if(path==='/api/history-pin-cores-v121')return await colorsHistoryPinV121(request,env,tokenOK);
    const adminReply=await routeAdmin(request,env,url);if(adminReply)return adminReply;
    // NEXO_LOCAL_SCORE_V4: sync de placares, sem qualquer envio ao Telegram.
    if(path==='/api/local/score-sync'&&request.method==='POST'){

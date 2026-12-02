@@ -1,3 +1,4 @@
+import {attentionPaused,attentionReady} from './nexo-attention-v121.js'; // NEXO_V121_ATTENTION
 import {handoffTime,handoffCandidate} from './nexo-v119-handoff.js';
 import {localHistoryAdmin} from './nexo-local-history-v116.js'; // NEXO_LOCAL_HISTORIES_V116
 import {sourceAdmin} from './nexo-source-v113.js'; // NEXO_HISTORY_SOURCE_V113
@@ -713,6 +714,7 @@ async function v97ArchivePrevious(env){
 }
 async function dispatch(env,config,evt,{privateOnly=false}={}){
  if(!config.botEnabled||v22ExpiredEvent(evt))return;
+ if(evt.type==='attention'&&attentionPaused(await globalDoc(env),evt.gameId))return;
  const currentV97=await getDoc(env,K.settings,settingsDefault);if(!currentV97.botEnabled||String(currentV97.runSession||'')!==String(config.runSession||'')||(Number(currentV97.runStartedAt||0)>Number(evt.at||0)&&evt.type!=='bot_on'))return; // NEXO_V97
  // V26.5: ler privado e grupos juntos; decidir os destinos somente apos ambas as leituras.
  const [owner,all]=await Promise.all([
@@ -772,10 +774,33 @@ export function galeTextV99(gameId,mode,type,stones){
  if(gameId!=="blitz-double"||mode!=='stones'||!['gale1','gale2'].includes(type)||!Array.isArray(stones)||!stones.length)return null;
  return stones.slice(0,2).map(r=>(r.color==='black'?'⚫':r.color==='white'?'⚪':"🟠")+' '+String(r.number)).join(' │ ');
 }
+// NEXO_V121_ATTENTION: authenticated read-only metadata, no bot token returned.
+export async function colorsHistoryPinV121(req,env,tokenOK){
+ if(!tokenOK(req,env))return err('Nao autorizado',401);
+ if(req.method!=='GET')return err('Metodo invalido',405);
+ if(!env.R2)return err('R2 indisponivel',503);
+ try{
+  const [token,groups,pref,whiteGroups,whitePref]=await Promise.all([botToken(env),getDoc(env,K.groups,[]),getDoc(env,'nexo-history-adm-v1/blitz-cores.json',null),getDoc(env,'nexo-branco-vip/v1/groups.json',[]),getDoc(env,'nexo-history-adm-v1/blitz-branco.json',null)]);
+  if(!/^\d+:[A-Za-z0-9_-]+$/.test(token)||!Array.isArray(groups)||!Array.isArray(whiteGroups))return err('Configuracao indisponivel',503);
+  const whiteIds=new Set(whiteGroups.filter(g=>g.admin===true&&(whitePref===null?g.selected===true:whitePref?.enabled===true&&Array.isArray(whitePref.groups)&&whitePref.groups.includes(String(g.id)))).map(g=>String(g.id)));
+  return json({ok:true,botId:token.split(':',1)[0],pref,groups:groups.filter(g=>g.admin===true&&!whiteIds.has(String(g.id))).map(g=>({id:String(g.id),name:g.name,admin:true,selected:g.selected===true}))});
+ }catch{return err('Configuracao indisponivel',503);}
+}
+async function permitAttentionV121(env,gameId){
+ if(gameId!=='blitz-double')return true;
+ try{
+  if(attentionPaused(await globalDoc(env),gameId))return false;
+  if(env.NEXO_BLITZ_ONLY_V119!=='1')return true;
+  const key=ROOT+'runtime/blitz-attention-v121.json',last=await getDoc(env,key,null),stamp=Date.now();
+  if(!attentionReady(Number(last?.atMs||0),stamp))return false;
+  await putDoc(env,key,{atMs:stamp});return true;
+ }catch{return false;}
+}
 async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,globalCache=null,numberLookup=null,entryRoundId=null,onCaptureQueued=null,galeStones=null){
  const v26FireStart=Date.now(); // NEXO V26.4 TELEMETRIA
  // O estado/placar continua correto, mas notificacoes velhas nao serao enviadas.
  if(deadlineAtMs&&Date.now()>=deadlineAtMs){console.warn('V22: evento vencido nao enviado',type,r.seq);return;}
+ if(type==='attention'&&!await permitAttentionV121(env,strategy.gameId))return;
  const global=globalCache||await globalDoc(env),key=GLOBAL_MAP[type],template=global?.templates?.[key];
  const globalSaved=template?.saved===true;
  const savedText=globalSaved?template.text:(strategy.messages?.[type]||'');
@@ -946,7 +971,7 @@ async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,
   for(const s of strategies){
    const st=states.get(s.id);if(!st||r.seq<=Number(st.lastSeq||0))continue;
    const history=[...(st.recent||[]),r],full=matches(st,s);
-   const almost=global.templates?.attention?.saved===true&&s.pattern.length>=2&&matches(st,s,true);
+   const almost=!attentionPaused(global,game.id)&&global.templates?.attention?.saved===true&&s.pattern.length>=2&&matches(st,s,true);
    if(st.attentionEventId&&(full||!almost||ownerId||preferred||!settings.botEnabled)){
     try{await dismissAttention(env,s.id,st.attentionEventId)}
     catch(e){console.warn('V24 attention cleanup:',String(e.message||e).slice(0,100))}
@@ -1047,7 +1072,7 @@ export async function processNewRounds(env,game,records,deadlineAtMs=0,diagnosti
    const score=scoreMap.get(s.id);const actions=[];
    const history=[...(state.recent||[]),r];
    const full=matchPat(history,s.pattern,s.jokerWhite);
-   const almost=global.templates?.attention?.saved===true&&s.pattern.length>=2&&matchPat(history,s.pattern.slice(0,-1),s.jokerWhite);
+   const almost=!attentionPaused(global,game.id)&&global.templates?.attention?.saved===true&&s.pattern.length>=2&&matchPat(history,s.pattern.slice(0,-1),s.jokerWhite);
    if(state.attentionEventId&&(full||!almost||ownerId||preferred||!settings.botEnabled)){
     try{await dismissAttention(env,s.id,state.attentionEventId)}
     catch(e){console.warn('V11 attention cleanup:',String(e.message||e).slice(0,100))}
@@ -1403,7 +1428,10 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
   if(path==='/api/adm/global-signals'&&req.method==='PUT'){
    const b=await req.json();if(!b||typeof b!=='object')return err('Configuração inválida');
    const current=await globalDoc(env),next={...emptyGlobal(),...current,templates:{...(current.templates||{})}};
-   if(b.mode==='galeFormat'){
+   if(b.mode==='attentionPauseV121'){
+    if(typeof b.paused!=='boolean')return err('Estado invalido',400);
+    next.attentionPausedV121=b.paused;
+   }else if(b.mode==='galeFormat'){
     if(!['text','stones'].includes(b.galeFormat))return err('Formato de GALE invalido.',400);
     if(b.sendMainEntryV102!==undefined&&typeof b.sendMainEntryV102!=='boolean')return err('Opcao de entrada invalida.',400);
     if(b.replyEntryV103!==undefined&&typeof b.replyEntryV103!=='boolean')return err('Opcao de citar entrada invalida.',400);
@@ -1882,6 +1910,7 @@ export async function scheduledAdmin(env){
    if(row.attempts>=5||row.updatedAt+60>now())continue;
   if(row.evt?.strategyId&&!strategies.some(s=>s.id===row.evt.strategyId&&!s.archived)){await env.R2.delete?.(x.key);continue}
   if(row.evt?.type==='attention'){
+    if(attentionPaused(await globalDoc(env),row.evt.gameId)){await dismissAttention(env,row.evt.strategyId,row.evt.id);continue;}
     const track=await getDoc(env,attentionKey(row.evt.strategyId,row.evt.id),null);
     if(!track?.active){await env.R2.delete?.(x.key);continue}
   }
