@@ -11,6 +11,7 @@ import {whitePhoto,whitePhotoPreview} from './nexo-white-photo-v63.js'; // NEXO_
 const ROOT='nexo-branco-vip/v1/';
 const KEY={cfg:ROOT+'config.json',token:ROOT+'bot-aes.json',groups:ROOT+'groups.json',media:ROOT+'media.json',owner:'nexo-v3/telegram/owner.json'};
 const events=['attention','entry','green','red'];
+// NEXO_WHITE_V126
 const defs=[
  {id:'branco-r1',name:'Pedra 4 → próxima dezena',description:'Depois da pedra 4, use o minuto da pedra seguinte e calcule a próxima dezena.'},
  {id:'branco-r2',name:'Pedra 11 → minuto final 4',description:'Pedra 11: um minuto anterior como referência; próximo minuto terminado em 4.'},
@@ -26,6 +27,9 @@ const defs=[
  {id:'branco-r12',name:'4 seguido de Branco',description:'4 e branco consecutivos no mesmo minuto: +10 minutos; proteção +4.'},
  {id:'branco-r13',name:'Branco seguido de 11',description:'Branco e 11 consecutivos no mesmo minuto ou minuto seguinte: minuto do branco +10, primeira casa; proteção +4.'},
  {id:'branco-r14',name:'Minuto com rodada isolada',description:'Sequência 2–1–2 em três minutos consecutivos, sem salto de sequência: minuto central +10; proteção +4.'}
+ ,{id:'branco-r15',name:'Branco casado com 00',description:'Branco no minuto 00, confirmacao dos vizinhos: +10 minutos; protecao +4.'}
+ ,{id:'branco-r16',name:'Pedra casada + branco',description:'Segunda pedra igual ao minuto; branco na segunda rodada do minuto seguinte: referencia +10; protecao +4.'}
+ ,{id:'branco-r17',name:'Duas laranjas entre pretos',description:'Duas laranjas no mesmo minuto, entre pretas: concatenacao de minuto futuro; protecao +4.'}
 ];
 // NEXO_V89_BRANCOS
 // NEXO_V88_BRANCOS
@@ -46,7 +50,8 @@ export async function openToken(env){const stored=await get(env,KEY.token,null);
 async function stats(env){return get(env,ROOT+'scores.json',{})}
 export function validCfg(b,prev){ // NEXO_WHITE_V75
  if(!b||typeof b!=='object')throw Error('JSON invalido');
- const cfg={...prev}; // NEXO_WHITE_HISTORY_V107
+ const cfg={...prev};
+ if(b.smartV126!==undefined){if(typeof b.smartV126!=='boolean')throw Error('BOT INTELIGENTE invalido');cfg.smartV126=b.smartV126;} // NEXO_WHITE_HISTORY_V107
  cfg.historyPrivateV107=false; // NEXO_HISTORICO_UNICO_V108
  if(b.historyCountV107!==undefined){if(![50,100].includes(b.historyCountV107))throw Error('Escolha 50 ou 100 pedras');cfg.historyCountV107=b.historyCountV107;}
  // NEXO_V89: isolated per-rule save; the normal strategy switch remains independent.
@@ -69,7 +74,7 @@ export function validCfg(b,prev){ // NEXO_WHITE_V75
  cfg.protection=true;
  cfg.offset=4;
  for(const field of ['houses4','houses11']){if(b[field]!==undefined){if(!Number.isInteger(b[field])||b[field]<1||b[field]>30)throw Error('Casas devem ficar de 1 a 30');cfg[field]=b[field]}}
- if(b.strategies!==undefined){if(!Array.isArray(b.strategies)||b.strategies.length!==defs.length||defs.some((d,i)=>b.strategies[i]?.id!==d.id||typeof b.strategies[i].enabled!=='boolean'))throw Error('As catorze estrategias sao fixas e nao podem ser excluidas');cfg.strategies=defs.map((d,i)=>({...d,enabled:b.strategies[i].enabled}))}
+ if(b.strategies!==undefined){if(!Array.isArray(b.strategies)||![14,defs.length].includes(b.strategies.length)||defs.slice(0,b.strategies.length).some((d,i)=>b.strategies[i]?.id!==d.id||typeof b.strategies[i].enabled!=='boolean'))throw Error('As estrategias sao fixas e nao podem ser excluidas');cfg.strategies=defs.map((d,i)=>({...d,enabled:b.strategies[i]?.enabled??(prev.strategies?.find(x=>x.id===d.id)?.enabled===true)}))}
  if(b.templates!==undefined){if(!b.templates||typeof b.templates!=='object')throw Error('Modelos invalidos');const all=cfg.templates={...cfg.templates};for(const e of events){if(!b.templates[e])continue;const x=b.templates[e],type=x.type||'text';if(!['text','sticker','gif'].includes(type)||typeof x.text!=='string'||x.text.length>1500)throw Error('Modelo invalido em '+e);all[e]={type,text:type==='text'?x.text:'',assetId:type==='text'?'':String(x.assetId||'')}; /* NEXO_BIBLIOTECA_CENTRAL_V7 */}}
  // NEXO_V97: changes to master enable survive brief off/on between polls.
  if(cfg.enabled!==prev.enabled)cfg.runEpoch=(Number(prev.runEpoch)||0)+1;
@@ -251,7 +256,7 @@ export async function brancoVipSync(req,env,url,tokenOK){
   await put(env,KEY.media,[...list,{id:m.id,kind:m.kind,fileId:m.fileId,fileUniqueId:typeof m.fileUniqueId==='string'?m.fileUniqueId.slice(0,150):null,mime:m.mime,name:String(m.name||m.kind).slice(0,60),createdAt:Date.now()}].slice(-100));return j({ok:true})
  }
  if(p==='/api/branco-vip/scores'&&req.method==='POST'){
-  const b=await req.json().catch(()=>null);if(!b||!Number.isSafeInteger(b.seq)||b.seq<0||!/^\d{4}-\d{2}-\d{2}$/.test(b.day)||!Array.isArray(b.scores)||![6,9,13,defs.length].includes(b.scores.length))return fail('Placar invalido');
+  const b=await req.json().catch(()=>null);if(!b||!Number.isSafeInteger(b.seq)||b.seq<0||!/^\d{4}-\d{2}-\d{2}$/.test(b.day)||!Array.isArray(b.scores)||![6,9,13,14,defs.length].includes(b.scores.length))return fail('Placar invalido');
   const previous=await get(env,ROOT+'scores-checkpoint.json',null);
   if(previous&&previous.day===b.day&&b.seq<previous.seq)return fail('Snapshot anterior',409);
   const out={};for(const x of b.scores){if(!defs.some(d=>d.id===x.id)||out[x.id]||!['entries','green','red'].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0&&x[k]<=1000000))return fail('Contador invalido');out[x.id]={day:b.day,entries:x.entries,green:x.green,red:x.red,accuracy:(x.green+x.red)?Math.round(x.green*1000/(x.green+x.red))/10:null}}
