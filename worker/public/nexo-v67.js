@@ -33,6 +33,8 @@ async function fetchHistory(g,signal){const cloudUrl='/api/cloud/history?game_id
  const d=await getJSON(cloudUrl,signal);return {...d,source_label:'Cloud · R2'};
 }
 async function catalog(){try{const data=await getJSON('/api/cloud/catalog');games=(data.games||[]).filter(g=>g&&typeof g.id==='string'&&/^[a-z0-9-]+$/.test(g.id)&&typeof g.platform==='string'&&typeof g.game==='string'&&['double','fortune-double','multiplier','pending'].includes(g.kind));if(!games.length)throw Error('Catálogo vazio');}catch(e){console.warn('NEXO catálogo:',e.message);games=DEFAULT.map(x=>({...x}));tidyNotice('Catálogo indisponível no momento.');}
+ // NEXO_V119_ONLY_BLITZ: retain original catalog code but present only Blitz Double.
+ games=games.filter(g=>g.id==='blitz-double');if(!games.length)games=DEFAULT.filter(g=>g.id==='blitz-double');
  // Não criar resultados nem habilitar jogos fictícios; o fallback contém apenas nomes conhecidos.
  $('n67-platforms-count').textContent=new Set(games.map(g=>g.platform)).size;
  $('n67-games-count').textContent=games.length;

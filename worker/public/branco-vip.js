@@ -96,3 +96,21 @@ function v89RenderCards(d){
 }
 
 // NEXO_V97
+
+// NEXO_V119_WHITE_GROUPS: refresh just the group list while the bot tab is open.
+let nx119WhiteGroupsBusy=false;
+async function nx119RefreshWhiteGroups(){
+ if(nx119WhiteGroupsBusy||document.hidden||!state?.config||$('tab-bot')?.classList.contains('hidden'))return;
+ const root=$('groups');if(!root)return;
+ const dirty=()=>[...root.querySelectorAll('.groupToggle')].some(c=>c.checked!==!!state.groups.find(g=>String(g.id)===c.dataset.id)?.selected);
+ if(dirty())return;nx119WhiteGroupsBusy=true;const before=state;
+ try{const x=await api('');if(state!==before||document.hidden||$('tab-bot')?.classList.contains('hidden')||dirty()||!Array.isArray(x.groups))return;
+ const sig=a=>JSON.stringify(a.map(g=>[String(g.id),g.name,g.admin,g.selected]).sort((a,b)=>a[0].localeCompare(b[0])));
+ if(sig(x.groups)!==sig(state.groups||[])){
+  state.groups=x.groups;
+  root.replaceChildren();for(const g of x.groups){const row=document.createElement('div'),span=document.createElement('span'),small=document.createElement('small'),c=document.createElement('input');row.className='row strategy';span.textContent=g.name||'Grupo';small.textContent=g.admin?'ADM confirmado':'Sem permissão ADM';span.append(small);c.type='checkbox';c.className='groupToggle';c.dataset.id=String(g.id);c.checked=!!g.selected;c.disabled=!g.admin;row.append(span,c);root.append(row)}
+  if(!x.groups.length)root.textContent='Nenhum grupo detectado pelo bot Branco.';
+ }
+ }catch{}finally{nx119WhiteGroupsBusy=false;}
+}
+setInterval(nx119RefreshWhiteGroups,30000);

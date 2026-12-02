@@ -91,3 +91,18 @@ init();
 
 // NEXO_ADM_NAV_V4
 window.addEventListener("popstate",()=>{if(!$("shell").hidden)page(location.hash.slice(1)||"geral")});
+
+// NEXO_V119_GROUP_DISCOVERY: refresh only while groups page is visible, never overwrite unsaved selections.
+let nx119GroupsBusy=false;
+async function nx119RefreshGroups(){
+ if(nx119GroupsBusy||document.hidden||!model||$('shell')?.hidden||$('page-telegram')?.hidden)return;
+ const root=$('group-list'),privateBox=$('blitz-private-v79');if(!root||!privateBox)return;
+ const dirtyGroups=()=>[...root.querySelectorAll('input[data-group-id]')].some(c=>c.checked!==!!model.groups.find(g=>String(g.id)===c.dataset.groupId)?.selected)||privateBox.checked!==(model.settings.privateOnly===true);
+ if(dirtyGroups())return;
+ nx119GroupsBusy=true;const before=model;
+ try{const x=await api('groups');if(model!==before||document.hidden||$('page-telegram')?.hidden||dirtyGroups()||!Array.isArray(x.groups))return;
+ const sig=a=>JSON.stringify(a.map(g=>[String(g.id),g.name,g.admin,g.selected,g.type]).sort((a,b)=>a[0].localeCompare(b[0])));
+ if(sig(x.groups)!==sig(model.groups)){model.groups=x.groups;renderGroups();counters();}
+ }catch{}finally{nx119GroupsBusy=false;}
+}
+setInterval(nx119RefreshGroups,15000);

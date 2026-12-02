@@ -1,3 +1,4 @@
+import {handoffTime,handoffCandidate} from './nexo-v119-handoff.js';
 import {localHistoryAdmin} from './nexo-local-history-v116.js'; // NEXO_LOCAL_HISTORIES_V116
 import {sourceAdmin} from './nexo-source-v113.js'; // NEXO_HISTORY_SOURCE_V113
 import {recovery111} from './nexo-recovery-v111.js';
@@ -870,6 +871,19 @@ async function v24Each(items,max,work){
 }
 const v24Sig=s=>JSON.stringify([s.enabled,s.updatedAt,s.pattern,s.target,s.maxGale,s.jokerWhite,s.revision||'']);
 const v24Compact=rows=>(rows||[]).map(r=>({number:r.number,color:r.color}));
+// NEXO_V119_BLITZ: confirm the previous GREEN was sent to every current eligible destination.
+async function confirmedGreenV119(env,settings,old,r,type){
+ if(!old||!['win_black','win_red','win_white'].includes(type))return false;
+ const [current,owner,groups]=await Promise.all([getDoc(env,K.settings,settingsDefault),getDoc(env,K.owner,null),getDoc(env,K.groups,[])]);
+ if(!current.botEnabled||String(current.runSession||'')!==String(settings.runSession||'')||current.privateOnly!==settings.privateOnly||Number(current.destinationChangedAt||0)!==Number(settings.destinationChangedAt||0))return false;
+ const p=owner?.id&&/^[1-9][0-9]{4,19}$/.test(String(owner.id))?[String(owner.id)]:[];
+ const gs=groups.filter(x=>x.selected&&x.admin).slice(0,5).map(x=>String(x.id));
+ const targets=[...new Set(current.privateOnly===true?p:current.privateOnly===false?gs:[...p,...gs])];
+ if(!targets.length)return false;
+ const id=old.id+'_'+r.id+'_'+type;
+ const confirmations=await Promise.all(targets.map(chat=>getDoc(env,sentKey(id+'_'+chat.replace('-','m')),null)));
+ return confirmations.every(Boolean);
+}
 async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,allStrategies=[],diagnostics=null){
  const ordered=[...records].filter(r=>Number.isInteger(r.seq)).sort((a,b)=>a.seq-b.seq);
  if(!ordered.length)return;
@@ -927,6 +941,7 @@ async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,
   };
   let closedInThisRound=false;
   const preferred=!ownerId?strategies.find(s=>{const st=states.get(s.id);return st&&r.seq>Number(st.lastSeq||0)&&matches(st,s)}):null;
+  const nextV119=env.NEXO_BLITZ_ONLY_V119==='1'&&game.id==='blitz-double'?handoffCandidate(strategies,states,ownerId,r,matches,fresh.at(-1),deadlineAtMs):null;
   const events=[],scoreDirty=new Set(),runtimeDirty=new Set();
   for(const s of strategies){
    const st=states.get(s.id);if(!st||r.seq<=Number(st.lastSeq||0))continue;
@@ -970,6 +985,20 @@ async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,
   refreshed.clear();
   const deliveryStarted=Date.now();
   for(const e of events)await fireEvent(env,settings,e.s,e.r,e.type,e.step,deadlineAtMs,global,strategyNumbers,e.entryRoundId,diagnostics?.onCaptureQueued,e.galeStones);
+  // Previous result has been dispatched before a new cycle may be created.
+  const greenV119=events.find(e=>['win_black','win_red','win_white'].includes(e.type));
+  if(nextV119&&greenV119&&!ownerId&&handoffTime(r,fresh.at(-1),deadlineAtMs)&&await confirmedGreenV119(env,settings,greenV119.s,r,greenV119.type)&&handoffTime(r,fresh.at(-1),deadlineAtMs)){
+   const st=states.get(nextV119.id),score=await scoreFor(nextV119);
+   if(!st.active&&handoffTime(r,fresh.at(-1),deadlineAtMs)){
+    const entry=nextV119.target==='red'?'entry_red':nextV119.target==='white'?'entry_white':'entry_black';
+    st.active={step:0,roundId:r.id,galeStones:[]};score.entries++;score.updatedAt=now();
+    ownerId=nextV119.id;
+    await Promise.all([putDoc(env,runtimeKey(nextV119.id),st),putDoc(env,scoreKey(nextV119.id),score)]);
+    await putDoc(env,v24SnapshotKey(game.id),{version:24,gameId:game.id,lastSeq:r.seq,states:values,updatedAt:now()});
+    if(Date.now()<deadlineAtMs)await fireEvent(env,settings,nextV119,r,entry,0,deadlineAtMs,global,strategyNumbers,null,diagnostics?.onCaptureQueued);
+    else{st.active=null;ownerId=null;score.entries--;await Promise.all([putDoc(env,runtimeKey(nextV119.id),st),putDoc(env,scoreKey(nextV119.id),score),putDoc(env,v24SnapshotKey(game.id),{version:24,gameId:game.id,lastSeq:r.seq,states:values,updatedAt:now()})]);}
+   }
+  }
   if(diagnostics)diagnostics.deliveryMs=(diagnostics.deliveryMs||0)+Date.now()-deliveryStarted;
   await putDoc(env,v11GameKey(game.id),{ownerId,lastSeq:r.seq,updatedAt:now()});
   analysisStarted=Date.now();
@@ -1009,6 +1038,8 @@ export async function processNewRounds(env,game,records,deadlineAtMs=0,diagnosti
  }
  for(const r of ordered){
   let closedInThisRound=false;
+  const nextV119=env.NEXO_BLITZ_ONLY_V119==='1'&&game.id==='blitz-double'?handoffCandidate(strategies,states,ownerId,r,(st,s)=>matchPat([...(st.recent||[]),r],s.pattern,s.jokerWhite),ordered.at(-1),deadlineAtMs):null;
+  let greenV119=null;
   // Se mais de uma estratégia casar na mesma rodada, priorizar a primeira da lista.
   const preferred=!ownerId?strategies.find(s=>{const st=states.get(s.id);return st&&r.seq>Number(st.lastSeq||0)&&matchPat([...(st.recent||[]),r],s.pattern,s.jokerWhite)}):null;
   for(const s of strategies){
@@ -1045,7 +1076,16 @@ export async function processNewRounds(env,game,records,deadlineAtMs=0,diagnosti
     // Operações de R2 independentes: confirmar ambas antes de emitir eventos.
     score.updatedAt=now();
     await Promise.all([putDoc(env,runtimeKey(s.id),state),putDoc(env,scoreKey(s.id),score)]);
-   for(const action of actions)await fireEvent(env,settings,s,r,action.type,action.step,deadlineAtMs,global,null,action.entryRoundId,diagnostics?.onCaptureQueued,action.galeStones);
+   for(const action of actions){await fireEvent(env,settings,s,r,action.type,action.step,deadlineAtMs,global,null,action.entryRoundId,diagnostics?.onCaptureQueued,action.galeStones);if(['win_black','win_red','win_white'].includes(action.type))greenV119={s,type:action.type};}
+  }
+  if(nextV119&&greenV119&&!ownerId&&handoffTime(r,ordered.at(-1),deadlineAtMs)&&await confirmedGreenV119(env,settings,greenV119.s,r,greenV119.type)&&handoffTime(r,ordered.at(-1),deadlineAtMs)){
+   const st=states.get(nextV119.id),score=scoreMap.get(nextV119.id);
+   if(!st.active&&score&&handoffTime(r,ordered.at(-1),deadlineAtMs)){
+    st.active={step:0,roundId:r.id,galeStones:[]};score.entries++;score.updatedAt=now();ownerId=nextV119.id;
+    await Promise.all([putDoc(env,runtimeKey(nextV119.id),st),putDoc(env,scoreKey(nextV119.id),score)]);
+    if(Date.now()<deadlineAtMs)await fireEvent(env,settings,nextV119,r,nextV119.target==='red'?'entry_red':nextV119.target==='white'?'entry_white':'entry_black',0,deadlineAtMs,global,null,null,diagnostics?.onCaptureQueued);
+    else{st.active=null;ownerId=null;score.entries--;await Promise.all([putDoc(env,runtimeKey(nextV119.id),st),putDoc(env,scoreKey(nextV119.id),score)]);}
+   }
   }
   await putDoc(env,v11GameKey(game.id),{ownerId,lastSeq:r.seq,updatedAt:now()});
  }

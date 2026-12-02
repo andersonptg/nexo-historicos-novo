@@ -49,7 +49,8 @@
     "NEXO_ACTIVE_GAME": "blitz-double",
     "NEXO_CLOUD_AUTOSTART": "1",
     "NEXO_CORES_LOCAL_RETIRED": "1",
-    "NEXO_CLOUD_MAIN_BRIDGE": "1"
+    "NEXO_CLOUD_MAIN_BRIDGE": "1",
+    "NEXO_BLITZ_ONLY_V119": "1"
   },
   "browser": {
     "binding": "NEXO_COLORS_BROWSER"

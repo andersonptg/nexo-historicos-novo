@@ -1,0 +1,49 @@
+/* NEXO • visual only. Do not change visibility or control identities. */
+:root{--nx119-bg:#080d18;--nx119-panel:#111b2e;--nx119-line:#293a55;--nx119-text:#e6eefb;--nx119-muted:#9aabc4;--nx119-cyan:#45d6ef;--nx119-violet:#9f9bfa;--nx119-lime:#79e6b5;color-scheme:dark}
+body{background:radial-gradient(ellipse at 85% 0%,#182747 0%,transparent 45%),var(--nx119-bg)!important;color:var(--nx119-text)!important}
+#shell .sidebar,#shell .top{background:#0c1525!important;border-color:var(--nx119-line)!important;box-shadow:0 10px 30px #0003!important}
+#shell .pagehead{border-bottom:1px solid var(--nx119-line)!important;padding-bottom:16px!important;margin-bottom:18px!important}
+#shell .pagehead h1,#shell h2,#shell h3{color:#f2f6ff!important;letter-spacing:-.02em}
+#shell .eyebrow,#shell .menucap{color:var(--nx119-cyan)!important;letter-spacing:.13em!important;font-size:11px!important;font-weight:800!important}
+#shell .panel,#shell .metric,#shell .entry,#shell .media-card,.login-card{background:linear-gradient(155deg,#152238,#101a2b)!important;border:1px solid var(--nx119-line)!important;border-radius:16px!important;box-shadow:0 8px 20px #0002!important;color:var(--nx119-text)!important}
+#shell .entry.selected{border-color:var(--nx119-cyan)!important;box-shadow:0 0 0 1px #45d6ef45!important}
+#shell .metric strong{color:var(--nx119-cyan)!important;font-variant-numeric:tabular-nums}
+#shell .primary,#login .primary{background:linear-gradient(110deg,#45d6ef,#83c8fe)!important;color:#081521!important;border:1px solid #95e7ff!important;border-radius:12px!important;font-weight:800!important;box-shadow:0 4px 15px #45d6ef20!important}
+#shell .outline,#shell button:not(.primary):not(.danger):not(.stone):not([data-page]){border-radius:12px!important}
+#shell .outline{background:#17263c!important;border:1px solid #405779!important;color:#d7e9ff!important}
+#shell .danger{border-radius:12px!important;background:#4c2236!important;border:1px solid #af5c7d!important;color:#ffe0eb!important}
+#shell #nav button.active{background:#163650!important;border:1px solid #34778c!important;color:#b4f3ff!important}
+#shell input:not([type=checkbox]):not([type=radio]):not([type=color]),#shell select,#shell textarea,.login-card input{background:#0b1423!important;border:1px solid #364963!important;border-radius:10px!important;color:#edf4ff!important}
+#shell input[type=checkbox]{accent-color:#45d6ef}
+#shell #group-list{display:flex!important;flex-direction:column!important;gap:10px!important;max-width:100%!important}
+#shell #group-list .entry{display:flex!important;align-items:center!important;gap:13px!important;width:100%!important;box-sizing:border-box!important;padding:14px!important;margin:0!important;text-align:left!important}
+#shell #group-list .entry div{min-width:0;overflow-wrap:anywhere}
+#shell #group-list .entry input{flex:0 0 auto;width:20px;height:20px}
+#shell .nx119-section{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 18px;padding:0}
+#shell .nx119-module{padding:18px;border-radius:16px;border:1px solid #365475;background:linear-gradient(145deg,#172d43,#121b2c);min-width:0}
+#shell .nx119-module.white{border-color:#8c9ec0;background:linear-gradient(145deg,#25334b,#131c2d)}
+#shell .nx119-module h3{margin:8px 0!important;font-size:20px!important}
+#shell .nx119-module p{font-size:13px;line-height:1.5;color:#bdcce2!important}
+#shell .nx119-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#shell .nx119-links a,#shell .nx119-links button{padding:10px 12px;text-decoration:none;border:1px solid #476885;border-radius:10px;background:#1b3048;color:#cdf3ff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+#shell .nx119-info{font-size:12px;color:#a6c5df;margin:8px 0 12px;line-height:1.5}
+#shell :focus-visible,#login :focus-visible{outline:2px solid #a1eaff!important;outline-offset:3px}
+#shell button:disabled{opacity:.52;cursor:not-allowed}
+@media(max-width:620px){#shell .nx119-section{grid-template-columns:1fr}#shell .nx119-module{padding:14px}}
+
+/* White Blitz: same visual family without changing round colors, state, or hidden tabs. */
+body.nx119-white .wrap{color:#e6eefb!important}
+body.nx119-white .wrap>header{border-color:#293a55!important;background:#0c1525!important}
+body.nx119-white .wrap h1,body.nx119-white .wrap h2,body.nx119-white .wrap h3{color:#f2f6ff!important;letter-spacing:-.02em}
+body.nx119-white .wrap .muted,body.nx119-white .wrap>small{color:#aebfd8!important}
+body.nx119-white .wrap .strategy,body.nx119-white .wrap .asset{border:1px solid #354861!important;border-radius:15px!important;background:linear-gradient(145deg,#1b2b44,#111c30)!important;color:#e8f0ff!important}
+body.nx119-white .wrap .save{border:1px solid #9de6ff!important;border-radius:12px!important;color:#071422!important;background:linear-gradient(110deg,#45d6ef,#83c8fe)!important;font-weight:800!important}
+body.nx119-white .wrap #tabs button{border:1px solid #415c7d!important;border-radius:12px!important;background:#17263c!important;color:#cce4ff!important}
+body.nx119-white .wrap #tabs button.active{border-color:#9de6ff!important;color:#081521!important;background:#8cdfff!important}
+body.nx119-white .wrap input:not([type=checkbox]):not([type=radio]):not([type=color]),body.nx119-white .wrap select,body.nx119-white .wrap textarea{background:#0b1423!important;border:1px solid #364963!important;border-radius:10px!important;color:#edf4ff!important}
+body.nx119-white .wrap input[type=checkbox]{accent-color:#45d6ef}
+body.nx119-white #groups{display:flex!important;flex-direction:column!important;gap:10px!important}
+body.nx119-white #groups .strategy{display:flex!important;justify-content:space-between!important;align-items:center!important;gap:12px!important;width:100%!important;padding:14px!important;margin:0!important;box-sizing:border-box!important}
+body.nx119-white #groups .strategy span{min-width:0;overflow-wrap:anywhere}
+body.nx119-white #groups .strategy small{display:block;margin-top:4px;color:#a9c8df!important}
+body.nx119-white #groups .strategy input{flex:none;width:20px;height:20px}

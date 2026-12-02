@@ -482,7 +482,7 @@ export default {
    ctx.waitUntil(scheduledFree(env).catch(()=>console.warn('NEXO FREE: falha isolada no cron')));
    ctx.waitUntil(scheduledSocialCloud(env).catch(()=>console.warn('NEXO SOCIAL: falha isolada no cron')));
    ctx.waitUntil(scheduledColorsCapture(env).catch(()=>console.warn('Captura Cores: falha isolada no cron')));
-   ctx.waitUntil(scheduledBrabetCapture78(env).catch(()=>console.warn('Captura BRABET: falha isolada no cron')));
+   if(env.NEXO_BLITZ_ONLY_V119!=='1')ctx.waitUntil(scheduledBrabetCapture78(env).catch(()=>console.warn('Captura BRABET: falha isolada no cron'))); // NEXO_V119_ONLY_BLITZ
    ctx.waitUntil(cloudHeartbeat(env).catch(err=>console.warn('Cloud V5 kick:',String(err?.message||err).slice(0,90))));
    if(env.NEXO_COORDINATOR){const id=env.NEXO_COORDINATOR.idFromName(env.NEXO_ACTIVE_GAME==='blitz-double'?'nexo-blitz-double-v11':'nexo-brabet-double-v11');ctx.waitUntil(env.NEXO_COORDINATOR.get(id).fetch('https://nexo.internal/v11/cron',{method:'POST'}));}
    else ctx.waitUntil(Promise.allSettled(V17_WHITE_PAUSED?[scheduledAdmin(env)]:[scheduledAdmin(env),scheduledWhite(env)]));

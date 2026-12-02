@@ -311,6 +311,7 @@ export class NexoCloudCollector {
  }
  async runOne(g,statuses,mirror=false){
   const now=Date.now();const prior=statuses[g.id]||statusEmpty(g);
+  if(this.env.NEXO_BLITZ_ONLY_V119==='1'&&g.id!=='blitz-double'){statuses[g.id]={...prior,status:'pausado',added:0};return {ok:false};} // NEXO_V119_ONLY_BLITZ
   if(!g.eligible){statuses[g.id]={...prior,status:'sem_adaptador',last_attempt:now};return {ok:false};}
   try{
    const result=await collectGame(this.env,g,mirror);
@@ -340,7 +341,7 @@ export class NexoCloudCollector {
   const conf=await this.config();if(!conf.running)return;
   try{
    const states=await this.ctx.storage.get('statuses')||{};
-   const due=selectDueGames(GAMES.filter(g=>g.id==='blitz-double'||g.id==='brabet-double'),states,Date.now(),2); // NEXO_BRABET_COLETA_V3
+   const due=this.env.NEXO_BLITZ_ONLY_V119==='1'?selectDueGames(GAMES.filter(g=>g.id==='blitz-double'),states,Date.now(),1):selectDueGames(GAMES.filter(g=>g.id==='blitz-double'||g.id==='brabet-double'),states,Date.now(),2); // NEXO_BRABET_COLETA_V3
     // Consultas paralelas limitadas; nenhuma chamada ao Telegram.
     await Promise.all(due.map(({g})=>this.runOne(g,states,true)));
     await this.ctx.storage.put('statuses',states);
