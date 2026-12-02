@@ -1,3 +1,4 @@
+import {cancelBeforeEntryV122} from './nexo-attention-order-v122.js'; // NEXO_V122_ATTENTION_ORDER
 import {attentionPaused,attentionReady} from './nexo-attention-v121.js'; // NEXO_V121_ATTENTION
 import {handoffTime,handoffCandidate} from './nexo-v119-handoff.js';
 import {localHistoryAdmin} from './nexo-local-history-v116.js'; // NEXO_LOCAL_HISTORIES_V116
@@ -968,6 +969,10 @@ async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,
   const preferred=!ownerId?strategies.find(s=>{const st=states.get(s.id);return st&&r.seq>Number(st.lastSeq||0)&&matches(st,s)}):null;
   const nextV119=env.NEXO_BLITZ_ONLY_V119==='1'&&game.id==='blitz-double'?handoffCandidate(strategies,states,ownerId,r,matches,fresh.at(-1),deadlineAtMs):null;
   const events=[],scoreDirty=new Set(),runtimeDirty=new Set();
+  if(game.id==='blitz-double'&&preferred){
+   for(const id of await cancelBeforeEntryV122(strategies,states,r,preferred,(id,event)=>dismissAttention(env,id,event)))runtimeDirty.add(id);
+   attentionOwnerId=null;
+  }
   for(const s of strategies){
    const st=states.get(s.id);if(!st||r.seq<=Number(st.lastSeq||0))continue;
    const history=[...(st.recent||[]),r],full=matches(st,s);
@@ -1067,6 +1072,10 @@ export async function processNewRounds(env,game,records,deadlineAtMs=0,diagnosti
   let greenV119=null;
   // Se mais de uma estratégia casar na mesma rodada, priorizar a primeira da lista.
   const preferred=!ownerId?strategies.find(s=>{const st=states.get(s.id);return st&&r.seq>Number(st.lastSeq||0)&&matchPat([...(st.recent||[]),r],s.pattern,s.jokerWhite)}):null;
+  if(game.id==='blitz-double'&&preferred){
+   await cancelBeforeEntryV122(strategies,states,r,preferred,(id,event)=>dismissAttention(env,id,event));
+   attentionOwnerId=null;
+  }
   for(const s of strategies){
    const state=states.get(s.id);if(!state||r.seq<=Number(state.lastSeq||0))continue;
    const score=scoreMap.get(s.id);const actions=[];
