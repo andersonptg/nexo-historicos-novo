@@ -1,0 +1,19 @@
+/* V132: full-bleed artwork, no floating frame. V131 header clock retained. */
+#n67-splash.nx131-splash{display:block;position:fixed;inset:0;width:100%;height:100%;height:100dvh;padding:0!important;gap:0!important;overflow:hidden;isolation:isolate;background:#100d0a!important}
+#n67-splash.nx131-splash::before{content:"";position:absolute;inset:-24px;background:url('/nexo-v132-splash.webp') center/cover no-repeat;filter:blur(18px) brightness(.72);z-index:-1;pointer-events:none}
+#n67-splash .nx131-art-stage{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;display:block}
+#n67-splash .nx131-art{position:absolute;inset:0;display:block;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover;object-position:center 53%;border-radius:0!important;box-shadow:none!important;margin:0!important}
+/* Wide displays: preserve the portrait, blending its edges into a full-screen extension. */
+@media(min-aspect-ratio: 2/3){#n67-splash .nx131-art{object-fit:contain;object-position:center; width:min(100%, 56.28dvh)!important;left:50%;right:auto;transform:translateX(-50%);mask-image:linear-gradient(to right,transparent 0%,#000 12%,#000 88%,transparent 100%);-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 12%,#000 88%,transparent 100%)}}
+#n67-splash .nx131-splash-top{position:absolute;top:calc(9px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));z-index:3}
+#n67-splash .nx131-clock{background:#15100ce0;border-color:#b77b385e;color:#ffdb96!important;text-shadow:0 0 7px #e9a74b66;font-size:11px!important}
+#n67-splash .nx132-progress{position:absolute;bottom:0;left:0;right:0;z-index:2;padding:clamp(20px,5vh,56px) max(18px,env(safe-area-inset-right,0px)) calc(15px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));background:linear-gradient(transparent,#070503b8 48%,#070503ed);pointer-events:none}
+#n67-splash .nx132-meter{max-width:420px;margin:auto;display:grid;gap:8px}
+#n67-splash .nx132-label{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#dedbd7;font:500 clamp(10px,1.7vmin,13px)/1.3 system-ui,sans-serif;letter-spacing:.045em;text-shadow:0 1px 3px #000}
+#n67-splash #nx132-percent{color:#ffd28a;font-variant-numeric:tabular-nums;font-weight:650}
+#n67-splash .nx132-track{height:4px;overflow:hidden;border-radius:8px;background:#ffffff29;box-shadow:0 0 0 1px #ffba5033}
+#n67-splash .nx132-fill{height:100%;width:0%;border-radius:8px;background:linear-gradient(90deg,#e98912,#ffd78c);box-shadow:0 0 8px #ff9b24;transition:width .28s ease}
+#n67-splash[hidden]{display:none!important}
+#n67-splash.is-finished{opacity:0;visibility:hidden;pointer-events:none}
+@media(max-height:450px) and (orientation:landscape){#n67-splash .nx132-progress{padding-top:18px;padding-bottom:8px}#n67-splash .nx132-meter{max-width:300px;gap:4px}}
+@media(prefers-reduced-motion:reduce){#n67-splash .nx132-fill,#n67-splash{transition:none!important}}
