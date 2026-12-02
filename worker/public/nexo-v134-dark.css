@@ -1,0 +1,14 @@
+/* V134: black surfaces only; no changes to stone palettes, light theme or space mode. */
+html:has(body.n67:not(.npro-light):not(.nexo-space-on)),
+html:has(body.nx130-home:not(.npro-light):not(.light):not(.theme-light):not([data-theme="light"])):not([data-nexo-theme="light"]),
+html:has(body.nx130-admin:not(.npro-light):not(.light):not(.theme-light):not([data-theme="light"])):not([data-nexo-theme="light"]) {background:#000!important}
+body.n67:not(.npro-light):not(.nexo-space-on){background:#000!important}
+body.n67:not(.npro-light):not(.nexo-space-on) :is(.n67-shell,.n67-main,#n67-start,#n67-history,.n67-top,.n67-board,.n67-hero,.n67-platform-card,.n67-explainer,.nx130-live,.n67-controls,.npro-toolbar,.n67-drawer,.n67-platform-group,.n67-footer,.nx129-panel,.nx129-stat,.nx129-cut){background:#000!important}
+body.n67:not(.npro-light):not(.nexo-space-on) :is(.n67-controls select,.n67-controls input,.n67-search input,.nx129-panel select,.n67-summary>span,.n67-clear,.n67-text-button){background:#0a0a0a!important;color:#edf5f5!important;color-scheme:dark}
+body.n67:not(.npro-light):not(.nexo-space-on) .n67-preview:not([data-n12-color="white"]):not([data-n12-color="orange"]):not([data-n12-color="black"]){background:#000!important}
+body.n67:not(.npro-light):not(.nexo-space-on) .n67-hero-decoration{background:radial-gradient(circle,#12312e 0%,transparent 70%)}
+html:not([data-nexo-theme="light"]) body.nx130-home:not(.npro-light):not(.light):not(.theme-light):not([data-theme="light"]){background:#000!important}
+html:not([data-nexo-theme="light"]) body.nx130-home:not(.npro-light):not(.light):not(.theme-light):not([data-theme="light"]) :is(.hero,.card,.panel,.notice,.metric,.nx130-live){background:#000!important}
+html:not([data-nexo-theme="light"]) body.nx130-admin:not(.npro-light):not(.light):not(.theme-light):not([data-theme="light"]){--bg:#000;--panel:#000;--pane2:#090909;background:#000!important}
+html:not([data-nexo-theme="light"]) body.nx130-admin:not(.npro-light):not(.light):not(.theme-light):not([data-theme="light"]) :is(.panel,.strategy:not(.v89-card),.v17-card,.v17-section,.v8-card,.v6-saved,.login-card,.npro-adm-control,.v11-options,.wrap>header,.wrap>section,#sidebar,#nexo-cores-menu,.tabs,#v5-dock,.v11-adm-bottom,#nexo-v87-start,#strategy-list>.entry,#v17-cards>.v17-rule){background:#000!important}
+/* Deliberately preserve colored controls, white strategy cards and the original game tiles. */
