@@ -1,3 +1,4 @@
+import {readReactions} from './nexo-reactions-v125.js'; // NEXO_REACTIONS_V125
 // NEXO_V90_CAPTURE_CHRONO
 // NEXO_BRANCOS_V84
 // NEXO_V83_TELEGRAM_CAPTURA
@@ -210,7 +211,7 @@ export async function brancoVipSync(req,env,url,tokenOK){
  }
  if(p==='/api/branco-vip/sync'&&req.method==='GET'){
   let token=null;try{token=await openToken(env)}catch(e){return fail('Chave de criptografia indisponivel',503)}
-  return j({ok:true,config:{...cfg,sendPrivate:cfg.privateOnly===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
+  return j({ok:true,reactionsV125:await readReactions(env,'blitz-branco'),config:{...cfg,sendPrivate:cfg.privateOnly===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
  }
  if(p==='/api/branco-vip/photo-v63'&&req.method==='POST'){if(!cfg.enabled||!cfg.captureEnabled)return fail('Captura pausada',409);return whitePhoto(req,env,'blitz-double','right');}
  if(p==='/api/branco-vip/capture-events'&&req.method==='GET'){

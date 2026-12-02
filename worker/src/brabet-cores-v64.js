@@ -1,3 +1,4 @@
+import {reactConfirmed} from './nexo-reactions-v125.js'; // NEXO_REACTIONS_V125
 import {ruleKey,duplicateOf,activeCollision} from './nexo-dedup-v107.js'; // NEXO_DEDUP_V107
 // NEXO_V83_TELEGRAM_CAPTURA
 // NEXO_PARIDADE_V82
@@ -695,6 +696,7 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   progress.completed=true;progress.updatedAt=now();await putDoc(env,stageKey,progress);
   const current=await getDoc(env,v11BlockKey(group.id),null);
   if(current?.eventId===evt.id)await env.R2.delete?.(v11BlockKey(group.id));
+  await reactConfirmed(env,'brabet-cores',deliveryToken,group.id,evt.type,progress.confirmed);
  }
 }
 // NEXO V9 - prioridade do chat privado verificado; canais continuam opcionais.

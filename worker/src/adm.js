@@ -1,3 +1,4 @@
+import {reactConfirmed,reactionsAdmin} from './nexo-reactions-v125.js'; // NEXO_REACTIONS_V125
 import {historyPanelV123} from './nexo-history-panel-v123.js';
 import {cancelBeforeEntryV122} from './nexo-attention-order-v122.js'; // NEXO_V122_ATTENTION_ORDER
 import {attentionPaused,attentionReady} from './nexo-attention-v121.js'; // NEXO_V121_ATTENTION
@@ -704,6 +705,7 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   progress.completed=true;progress.updatedAt=now();await putDoc(env,stageKey,progress);
   const current=await getDoc(env,v11BlockKey(group.id),null);
   if(current?.eventId===evt.id)await env.R2.delete?.(v11BlockKey(group.id));
+  await reactConfirmed(env,'blitz-cores',deliveryToken,group.id,evt.type,progress.confirmed);
  }
 }
 // NEXO V9 - prioridade do chat privado verificado; canais continuam opcionais.
@@ -1249,6 +1251,7 @@ export async function routeAdmin(req,env,url){
  if(path==='/api/adm/me')return json({ok:await authenticated(req,env),configured:hasPassword(env)});
  if(path==='/api/adm/local-control-panel'&&req.method==='GET')return Response.redirect(new URL('/controle-termux',req.url),302); // NEXO_TERMO_CONTROL_PUBLIC_SHELL
  if(!await authenticated(req,env))return err('Entre com a senha de administrador.',401);
+ if(path==='/api/adm/reactions-v125')return await reactionsAdmin(req,env,url);
  if(path==='/api/adm/history-cores-v123')return await historyPanelV123(req,env); // NEXO_V123_HISTORY_PANEL
  // NEXO_RECOVERY_ADM_V1: somente depois da autenticação ADM existente.
  // NEXO_HISTORY_ADM_V106
