@@ -1,0 +1,9 @@
+/* V133: arte unica, preenchimento integral; sem faixa borrada lateral. */
+#n67-splash.nx131-splash{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;height:100dvh!important;padding:0!important;margin:0!important;gap:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:hidden!important;display:block;isolation:isolate;background:#100b07!important}
+#n67-splash.nx131-splash::before{content:none!important;display:none!important}
+#n67-splash .nx131-art-stage{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;display:block!important}
+#n67-splash .nx131-art{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:50% 32%!important;transform:none!important;mask-image:none!important;-webkit-mask-image:none!important;border-radius:0!important;box-shadow:none!important;margin:0!important;padding:0!important}
+@media(min-aspect-ratio:1/1){#n67-splash .nx131-art{object-position:50% 15%!important}}
+#n67-splash .nx131-splash-top,#n67-splash .nx132-progress{position:absolute;pointer-events:none}
+#n67-splash.nx131-splash[hidden]{display:none!important}
+#n67-splash.nx131-splash.is-finished{opacity:0;visibility:hidden;pointer-events:none}
