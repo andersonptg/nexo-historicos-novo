@@ -202,6 +202,12 @@ export async function brancoVipSync(req,env,url,tokenOK){
   const report={status:x.status,detail:String(x.detail||'').slice(0,95),captured:Math.max(0,Number(x.captured)||0),at:Math.floor(Date.now()/1000)};
   await put(env,ROOT+'pull-report-v6.json',report);return j({ok:true});
  }
+ // NEXO_PIN_BRANCO_V120: dedicated read-only endpoint under the existing ingest authentication.
+ if(p==='/api/branco-vip/history-pin-v120'&&req.method==='GET'){
+  let token=null;try{token=await openToken(env)}catch{return fail('Chave indisponivel',503)}
+  const pref=await get(env,'nexo-history-adm-v1/blitz-branco.json',null);
+  return j({ok:true,botToken:token,pref,groups:groups.filter(g=>g.admin===true).map(g=>({id:String(g.id),name:g.name,admin:true,selected:g.selected===true}))});
+ }
  if(p==='/api/branco-vip/sync'&&req.method==='GET'){
   let token=null;try{token=await openToken(env)}catch(e){return fail('Chave de criptografia indisponivel',503)}
   return j({ok:true,config:{...cfg,sendPrivate:cfg.privateOnly===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
