@@ -1,0 +1,2 @@
+/* Fail-open watchdog: the cover never traps the interface. No fetch or fake progress. */
+(()=>{'use strict';const splash=document.getElementById('n67-splash');if(!splash)return;let timer;function close(){clearTimeout(timer);if(splash.hidden)return;splash.classList.add('is-finished');setTimeout(()=>{splash.hidden=true;},200)}window.addEventListener('nexo:splash-ready',close,{once:true});if(splash.dataset.nx131Ready==='1')close();else timer=setTimeout(close,10000);window.addEventListener('pageshow',e=>{if(e.persisted)close()});})();

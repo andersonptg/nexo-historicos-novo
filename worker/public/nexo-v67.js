@@ -1,3 +1,4 @@
+// NEXO_V131_SPLASH
 /* NEXO V6.7 — interface unificada. Somente leitura: sem sinais, apostas ou envio ao Telegram. */
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
@@ -15,7 +16,7 @@ const dateKey=n=>{if(!n||!Number.isFinite(n))return '';try{const v=new Intl.Date
 const typeLabel=g=>g.kind==='double'?'Pedras recentes':g.kind==='fortune-double'?'Fortune Double · Panda':g.kind==='multiplier'?'Velas recentes':'Resultados recentes';
 function orderPlatforms(){return [...new Set(games.map(g=>g.platform))].sort((a,b)=>a==='Blitz'?-1:b==='Blitz'?1:a.localeCompare(b,'pt-BR'));}
 function gamesOf(platform){const weight=g=>g.game==='Double'?0:g.game==='Fortune Double'?1:g.game==='Crash'?2:g.game==='Crash 2'?3:4;return games.filter(g=>g.platform===platform).sort((a,b)=>weight(a)-weight(b)||a.game.localeCompare(b.game,'pt-BR'));}
-function liveClock(){ $('nx6-clock').textContent=new Intl.DateTimeFormat('pt-BR',{timeZone:TZ,hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date());}
+const nx131Formatter=new Intl.DateTimeFormat('pt-BR',{timeZone:TZ,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});function liveClock(){const t=nx131Formatter.format(new Date());$('nx6-clock').textContent=t;const c=$('nx131-clock');if(c&&!$('n67-splash').hidden)c.textContent=t;}
 function tidyNotice(msg){$('nx6-notice').textContent=msg||'';}
 async function getJSON(url,signal){const r=await fetch(url,{signal,cache:'no-store',headers:{Accept:'application/json'}});if(!r.ok)throw Error('HTTP '+r.status);if(!(r.headers.get('content-type')||'').includes('json'))throw Error('Resposta inválida');const j=await r.json();if(j?.ok===false)throw Error(String(j.error||'Não disponível'));return j;}
 function valid(row,kind){const t=Number(row?.minute_epoch);if(!Number.isInteger(t)||t<1600000000||t>Date.now()/1000+180)return false;if(kind==='double')return row.number!=null&&row.number!==''&&Number.isInteger(Number(row.number))&&Number(row.number)>=0&&Number(row.number)<=14;if(kind==='fortune-double')return ['red','purple','gold'].includes(row.color)&&(row.multiplier==null||(row.color==='gold'&&Number(row.multiplier)>=1));if(kind==='multiplier')return Number.isFinite(Number(row.multiplier))&&Number(row.multiplier)>=1&&Number(row.multiplier)<1e7;return false;}
@@ -32,7 +33,7 @@ async function fetchHistory(g,signal){const cloudUrl='/api/cloud/history?game_id
  }
  const d=await getJSON(cloudUrl,signal);return {...d,source_label:'Cloud · R2'};
 }
-async function catalog(){try{const data=await getJSON('/api/cloud/catalog');games=(data.games||[]).filter(g=>g&&typeof g.id==='string'&&/^[a-z0-9-]+$/.test(g.id)&&typeof g.platform==='string'&&typeof g.game==='string'&&['double','fortune-double','multiplier','pending'].includes(g.kind));if(!games.length)throw Error('Catálogo vazio');}catch(e){console.warn('NEXO catálogo:',e.message);games=DEFAULT.map(x=>({...x}));tidyNotice('Catálogo indisponível no momento.');}
+async function catalog(signal){try{const data=await getJSON('/api/cloud/catalog',signal);games=(data.games||[]).filter(g=>g&&typeof g.id==='string'&&/^[a-z0-9-]+$/.test(g.id)&&typeof g.platform==='string'&&typeof g.game==='string'&&['double','fortune-double','multiplier','pending'].includes(g.kind));if(!games.length)throw Error('Catálogo vazio');}catch(e){console.warn('NEXO catálogo:',e.message);games=DEFAULT.map(x=>({...x}));tidyNotice('Catálogo indisponível no momento.');}
  // NEXO_V119_ONLY_BLITZ: retain original catalog code but present only Blitz Double.
  games=games.filter(g=>g.id==='blitz-double');if(!games.length)games=DEFAULT.filter(g=>g.id==='blitz-double');
  // Não criar resultados nem habilitar jogos fictícios; o fallback contém apenas nomes conhecidos.
@@ -77,8 +78,7 @@ async function poll(seq){if(!active||!active.eligible||document.hidden||seq!==re
  }catch(e){if(seq!==requestId)return;delay=5000;setState(records.length?'Última confirmação · '+time(Number(records[0].minute_epoch)):'Aguardando conexão com a fonte',true);console.warn('NEXO histórico:',String(e.message).slice(0,100));tidyNotice('Falha temporária de sincronização.');}finally{clearTimeout(timeout);if(inFlight===ac)inFlight=null;if(seq===requestId&&active?.id===g.id&&!document.hidden)pollTimer=setTimeout(()=>void poll(seq),delay);}}
 function setup(){window.NexoDay129?.init(()=>{renderKey="";if(active)renderGrid();},()=>({game:active,day}));liveClock();setInterval(liveClock,1000);$('n67-explore').onclick=openMenu;$('n67-all-platforms').onclick=openMenu;$('nx6-menu-open').onclick=openMenu;$('nx6-menu-close').onclick=()=>closeMenu();$('nx6-backdrop').onclick=()=>closeMenu();$('nx6-search').addEventListener('input',renderMenu);$('n67-back').onclick=()=>showHome();$('nx6-game').addEventListener('change',e=>openGame(e.target.value));$('nx6-filter').addEventListener('change',e=>{filter=e.target.value;nx130FilterSave();renderKey='';renderGrid();});$('n67-number').addEventListener('change',e=>{number=e.target.value;nx130FilterSave();renderKey='';renderGrid();});$('n67-date').addEventListener('change',e=>{day=e.target.value;nx130FilterSave();renderKey='';renderGrid();});$('nx6-reset').onclick=()=>{filter=number='all';day='';$('nx6-filter').value='all';$('n67-number').value='all';$('n67-date').value='';nx130FilterSave();renderKey='';renderGrid();};$('nx6-refresh').onclick=()=>{if(active){stopPolling();void poll(++requestId);}};
  window.addEventListener('popstate',()=>{const id=new URLSearchParams(location.search).get('jogo');if(id&&games.some(g=>g.id===id))openGame(id,{push:false});else showHome({push:false});});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menuOpen)closeMenu();});document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPolling();else if(active?.eligible)void poll(++requestId);});window.addEventListener('online',()=>{if(active?.eligible&&!document.hidden){stopPolling();void poll(++requestId);}});
- setTimeout(()=>{$('n67-splash').classList.add('is-finished');setTimeout(()=>{$('n67-splash').hidden=true;},400);},950);
- void catalog();
+ const nx131Abort=new AbortController();const nx131Timer=setTimeout(()=>nx131Abort.abort(),8000);void catalog(nx131Abort.signal).catch(e=>{console.warn('NEXO central:',e);tidyNotice('Falha ao abrir a central. Atualize a página.');}).finally(()=>{clearTimeout(nx131Timer);const s=$('n67-splash');s.dataset.nx131Ready='1';s.classList.add('is-finished');window.dispatchEvent(new Event('nexo:splash-ready'));setTimeout(()=>{s.hidden=true;},220);});
 }
 setup();
 })();
