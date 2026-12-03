@@ -21,7 +21,44 @@ async function key(env){const secret=env.NEXO_BOT_ENCRYPTION_KEY||env.NEXO_BRANC
 async function seal(env,token){const iv=crypto.getRandomValues(new Uint8Array(12));return {iv:b64(iv),data:b64(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(env),enc.encode(token))))};}
 async function open(env,s){return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(s.iv)},await key(env),bytes(s.data)));}
 class TGError extends Error{constructor(code){super('Telegram recusou a operação (HTTP '+code+').');this.code=code;}}
-async function tg(token,method,data={}){let r,j;try{r=await fetch('https://api.telegram.org/bot'+token+'/'+method,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),...(data instanceof FormData?{body:data}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})});j=await r.json();}catch{throw Error('Comunicação com Telegram não confirmada.');}if(!r.ok||!j?.ok)throw new TGError(Number(j?.error_code)||r.status);return j.result;}
+// NEXO_V146_3_TELEGRAM
+async function tg(token,method,data={}){
+ const readOnly=['getMe','getWebhookInfo','getChat','getChatMember'].includes(method);
+ const useGet=['getMe','getWebhookInfo'].includes(method);
+ const attempts=readOnly?2:1;
+ for(let i=0;i<attempts;i++){
+  let r,j;
+  try{
+   const options={
+    method:useGet?'GET':'POST',
+    redirect:'error',
+    signal:AbortSignal.timeout(readOnly?15000:10000)
+   };
+   if(!useGet){
+    if(data instanceof FormData)options.body=data;
+    else{
+     options.headers={'Content-Type':'application/json'};
+     options.body=JSON.stringify(data);
+    }
+   }
+   r=await fetch('https://api.telegram.org/bot'+token+'/'+method,options);
+   if(r.status>=400&&r.status<500)throw new TGError(r.status);
+   j=await r.json();
+   if(!r.ok||!j?.ok)throw new TGError(Number(j?.error_code)||r.status);
+   return j.result;
+  }catch(e){
+   if(e instanceof TGError&&e.code<500)throw e;
+   if(i+1<attempts){
+    await new Promise(resolve=>setTimeout(resolve,500));
+    continue;
+   }
+   if(e instanceof TGError)throw e;
+   const reason=['TimeoutError','AbortError'].includes(e?.name)
+    ?'Tempo limite excedido':'Falha de conexao ou resposta';
+   throw Error('Telegram '+method+': '+reason+'.');
+  }
+ }
+}
 export function groupLink(raw){let u;try{u=new URL(String(raw).trim())}catch{throw Error('Link Telegram inválido.');}if(u.protocol!=='https:'||u.hostname!=='t.me'||u.port||u.username||u.password||u.search||u.hash)throw Error('Use um link https://t.me/ de grupo ou convite.');const m=u.pathname.match(/^\/(?:([A-Za-z][A-Za-z0-9_]{4,31})|\+([A-Za-z0-9_-]{8,100})|joinchat\/([A-Za-z0-9_-]{8,100}))\/?$/);if(!m||['joinchat','share','proxy','socks','login','addstickers','addemoji','boost'].includes((m[1]||'').toLowerCase()))throw Error('Link de grupo inválido.');return {url:'https://t.me/'+(m[1]||'+'+(m[2]||m[3])),username:m[1]?'@'+m[1]:null};}
 export function keyboard(s){const rows=[[{text:s.historyName,url:HISTORY}]];const links=s.links.filter(x=>x.enabled);for(let i=0;i<links.length;i+=2)rows.push(links.slice(i,i+2).map(x=>({text:x.name,url:x.url})));return {inline_keyboard:rows};}
 export function config(s,b){if(b.rev!==s.rev)throw Error('Configuração mudou. Atualize o painel.');const message=String(b.message??'').trim(),historyName=String(b.historyName??'').trim();if(!message||message.length>900||!historyName||historyName.length>64)throw Error('Texto de 1 a 900 caracteres; nome do botão até 64.');if(!Array.isArray(b.links)||b.links.length>30)throw Error('Até 30 links de migração.');const urls=new Set();const links=b.links.map(x=>{const l=groupLink(x.url),name=String(x.name??'').trim();if(!name||name.length>64||urls.has(l.url.toLowerCase())||typeof x.enabled!=='boolean')throw Error('Grupo de migração inválido ou duplicado.');urls.add(l.url.toLowerCase());return {name,url:l.url,enabled:x.enabled};});if(!Array.isArray(b.hours)||b.hours.length>12||new Set(b.hours).size!==b.hours.length||b.hours.some(h=>typeof h!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(h)))throw Error('Até 12 horários distintos, no formato HH:MM.');if(!Array.isArray(b.dest)||b.dest.length>10||new Set(b.dest).size!==b.dest.length||b.dest.some(x=>!idOK(x)||!s.chats[x]?.admin))throw Error('Selecione até 10 grupos autorizados.');for(const k of ['enabled','authorized','removePrevious','pin'])if(typeof b[k]!=='boolean')throw Error('Configuração inválida.');if(b.enabled&&(!s.bot||!b.authorized||!b.dest.length||!b.hours.length))throw Error('Configure robô, destinos, autorização e horários.');return {...s,message,historyName,links,hours:[...b.hours].sort(),dest:b.dest,enabled:b.enabled,authorized:b.authorized,removePrevious:b.removePrevious,pin:b.pin,rev:s.rev+1};}
