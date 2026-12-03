@@ -33,5 +33,12 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://nexo-historicos-novo.nexopro.workers.dev/nexo-pro.webmanifest",
+      "id": "https://nexo-historicos-novo.nexopro.workers.dev/historicos.html"
+    }
   ]
 }
