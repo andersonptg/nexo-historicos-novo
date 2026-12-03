@@ -86,7 +86,7 @@ export async function brancoVipAdmin(req,env,url){
  if(!env.R2)return fail('R2 indisponivel',503);
  const cfg=normalizeCfg(await get(env,KEY.cfg,defaults())),owner=await get(env,KEY.owner,null);
  const groups=await get(env,KEY.groups,[]),media=await get(env,KEY.media,[]);
- if(p==='/api/adm/branco-vip'&&req.method==='GET')return j({ok:true,config:cfg,ownerIdConfigured:!!owner?.id,tokenConfigured:!!await get(env,KEY.token,null),groups,media,scores:await stats(env),heartbeat:await get(env,ROOT+'heartbeat.json',null),captureHeartbeat:await get(env,ROOT+'capture-heartbeat.json',null)});
+ if(p==='/api/adm/branco-vip'&&req.method==='GET')return j({ok:true,config:cfg,ownerIdConfigured:!!owner?.id,tokenConfigured:!!await get(env,KEY.token,null),groups,media,scores:await stats(env),heartbeat:await get(env,ROOT+'heartbeat.json',null),captureHeartbeat:await get(env,ROOT+'capture-heartbeat.json',null),supervisorV148:await get(env,ROOT+'supervisor-v148.json',null)});
  // NEXO_BRANCOS_V851: route inside authenticated admin handler.
  if(p==='/api/adm/branco-vip/capture-preview'&&req.method==='GET')return whitePhotoPreview(env,'blitz-double');
  if(p.startsWith('/api/adm/branco-vip/preview/')&&req.method==='GET'){
@@ -201,6 +201,12 @@ export async function brancoVipSync(req,env,url,tokenOK){
  if(!tokenOK(req,env))return fail('Nao autorizado',401);
  if(!env.R2)return fail('R2 indisponivel',503);
  const cfg=normalizeCfg(await get(env,KEY.cfg,defaults())),groups=await get(env,KEY.groups,[]),owner=await get(env,KEY.owner,null),media=await get(env,KEY.media,[]);
+ // NEXO_BRANCO_ADM_V148: authenticated local process report, no secrets.
+ if(p==='/api/branco-vip/supervisor-v148'&&req.method==='POST'){
+  const b=await req.json().catch(()=>null);
+  if(!b||!['motor','guard','capture'].every(k=>typeof b[k]==='boolean'))return fail('Status invalido',400);
+  await put(env,ROOT+'supervisor-v148.json',{motor:b.motor,guard:b.guard,capture:b.capture,at:Math.floor(Date.now()/1000)});return j({ok:true});
+ }
  // NEXO_BRANCO_PUXAR_V6: ingest token required by brancoVipSync.
  if(p==='/api/branco-vip/pull-report'&&req.method==='POST'){
   const x=await req.json().catch(()=>null);
