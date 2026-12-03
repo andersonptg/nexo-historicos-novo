@@ -1,3 +1,4 @@
+import {SESSION_TTL,readSession145,issueSession145,sessionCookie145,shouldRenew145,revokeSession145} from './nexo-session-v145.js';
 import {reactConfirmed,reactionsAdmin} from './nexo-reactions-v125.js'; // NEXO_REACTIONS_V125
 import {historyPanelV123} from './nexo-history-panel-v123.js';
 import {cancelBeforeEntryV122} from './nexo-attention-order-v122.js'; // NEXO_V122_ATTENTION_ORDER
@@ -102,20 +103,8 @@ const eqHash=async(a,b)=>{
  const bh=new Uint8Array(await crypto.subtle.digest('SHA-256',UTF.encode(String(b))));
  let r=0;for(let i=0;i<ah.length;i++)r|=ah[i]^bh[i];return r===0;
 };
-const sign=async(exp,env)=>{
- const k=await crypto.subtle.importKey('raw',UTF.encode(env.NEXO_ADM_PASSWORD),{name:'HMAC',hash:'SHA-256'},false,['sign']);
- return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',k,UTF.encode('nexo-v3:'+exp)))).map(x=>x.toString(16).padStart(2,'0')).join('');
-};
 const hasPassword=e=>typeof e.NEXO_ADM_PASSWORD==='string'&&e.NEXO_ADM_PASSWORD.length>=16;
-async function authenticated(request,env){
- if(!hasPassword(env))return false;
- const c=(request.headers.get('Cookie')||'').match(/(?:^|;\s*)nexo_adm_v3=([^;]+)/)?.[1];
- if(!c)return false;
- const m=/^(\d{10})\.([0-9a-f]{64})$/.exec(c);if(!m)return false;
- const exp=Number(m[1]);if(exp<now()||exp>now()+7201)return false;
- return eqHash(m[2],await sign(m[1],env));
-}
-const sessionCookie=(value,maxage)=>`nexo_adm_v3=${value}; HttpOnly; Secure; SameSite=Strict; Path=/api/adm; Max-Age=${maxage}`;
+async function authenticated(request,env){return !!await readSession145(request,env);}
 function sameOrigin(req){const o=req.headers.get('Origin');return !o||o===new URL(req.url).origin;}
 async function login(req,env){
  if(!hasPassword(env))return err('Defina NEXO_ADM_PASSWORD como Secret do Worker (minimo 16 caracteres).',503);
@@ -129,8 +118,8 @@ async function login(req,env){
  if(state.until>now()&&!valid)return err('Muitas tentativas. Tente novamente mais tarde.',429);
  if(!valid){const recent=now()-state.window<900;state.fails=recent?state.fails+1:1;state.window=recent?state.window:now();state.until=state.fails>=5?now()+900:0;await putDoc(env,key,state);return err('Senha incorreta.',401)}
  await putDoc(env,key,{fails:0,until:0,window:now()});
- const exp=String(now()+7200),sig=await sign(exp,env);
- return json({ok:true,expires_at:Number(exp)},200,{'Set-Cookie':sessionCookie(exp+'.'+sig,7200)});
+ const session=await issueSession145(env);
+ return json({ok:true,expires_at:session.expires_at},200,{'Set-Cookie':sessionCookie145(session.value,SESSION_TTL)});
 }
 const textLimit=(x,n)=>typeof x==='string'?x.slice(0,n):'';
 function validateStrategy(input,previous){
@@ -1236,8 +1225,8 @@ export async function routeAdmin(req,env,url){
    try{
      if(Number(req.headers.get('Content-Length')||0)>8000)return err('Requisicao muito grande',413);
      const body=await req.json();await nproGoogleVerified(body?.credential,env);
-     const exp=String(now()+7200),sig=await sign(exp,env);
-     return json({ok:true,expires_at:Number(exp)},200,{'Set-Cookie':sessionCookie(exp+'.'+sig,7200)});
+     const session=await issueSession145(env);
+     return json({ok:true,expires_at:session.expires_at},200,{'Set-Cookie':sessionCookie145(session.value,SESSION_TTL)});
    }catch{return err('Conta Google nao autorizada ou validacao indisponivel',401);}
  }
 
@@ -1248,8 +1237,16 @@ export async function routeAdmin(req,env,url){
  }
  if(!sameOrigin(req)&&req.method!=='GET')return err('Origem nao permitida',403);
  if(path==='/api/adm/login'&&req.method==='POST')return login(req,env);
+ if(path==='/api/adm/renew'&&req.method==='POST'){
+  if(req.headers.get('Origin')!==new URL(req.url).origin)return err('Origem nao permitida',403);
+  const active=await readSession145(req,env);if(!active)return err('Entre com a senha de administrador.',401);
+  if(!shouldRenew145(active))return json({ok:true,expires_at:active.expires_at});
+  const session=await issueSession145(env,active);
+  return json({ok:true,expires_at:session.expires_at},200,{'Set-Cookie':sessionCookie145(session.value,SESSION_TTL)});
+ }
  if(path==='/api/adm/me'){
-  const response=json({ok:await authenticated(req,env),configured:hasPassword(env)});
+  const active=await readSession145(req,env);
+  const response=json({ok:!!active,configured:hasPassword(env),expires_at:active?.expires_at||null,renewable:shouldRenew145(active)});
   const headers=new Headers(response.headers);headers.set('Cache-Control','private, no-store, max-age=0');headers.set('Vary',headers.get('Vary')?headers.get('Vary')+', Cookie':'Cookie');
   return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
  }
@@ -1391,7 +1388,7 @@ export async function routeAdmin(req,env,url){
  if(path.startsWith('/api/adm/cloud/')){const r=await cloudAdmin(req,env,url);if(r)return r;}
  if(path.startsWith('/api/adm/crash/')){const crashReply=await crashAdmin(req,env,url,{sendTelegram:(method,body)=>tg(env,method,body),ownerId:(await getDoc(env,K.owner,null))?.id,groups:await getDoc(env,K.groups,[])});if(crashReply)return crashReply;}
   const whiteReply=await routeWhiteAdmin(req,env,url);if(whiteReply)return whiteReply;
- if(path==='/api/adm/logout'&&req.method==='POST')return json({ok:true},200,{'Set-Cookie':sessionCookie('',0)});
+ if(path==='/api/adm/logout'&&req.method==='POST'){await revokeSession145(await readSession145(req,env),env);return json({ok:true},200,{'Set-Cookie':sessionCookie145('',0)});}
  const settings=()=>getDoc(env,K.settings,settingsDefault);
  const strategies=()=>getDoc(env,strategyStorage(env),[]);
   const groups=()=>getDoc(env,K.groups,[]);

@@ -99,3 +99,24 @@ test('V3 discovers only group where the bot is ADM, and Telegram sends only afte
   await ingest(3,'black',9);assert.equal(outbound.filter(x=>x.method==='sendMessage').length,2);
  }finally{globalThis.fetch=old}
 });
+
+
+test('V145 ADM: sessão longa, renovação por origem, revogação real e isolamento de outra sessão',async()=>{
+ const {env,req,reqBody,auth}=setup();const realNow=Date.now;let t=realNow();Date.now=()=>t;
+ try{
+  const login=await worker.fetch(reqBody('/api/adm/login','POST',{password:env.NEXO_ADM_PASSWORD}),env);
+  assert.equal(login.status,200);const header=login.headers.get('set-cookie');assert.match(header,/HttpOnly; Secure; SameSite=Strict; Path=\/api\/adm; Max-Age=2592000/);
+  const cookie=header.split(';')[0],independent=await auth();
+  const me=async c=>{const r=await worker.fetch(req('/api/adm/me',{headers:{Cookie:c||''}}),env);assert.match(r.headers.get('cache-control'),/no-store/);return r.json();};
+  assert.equal((await me('')).ok,false);assert.equal((await me(cookie)).ok,true);assert.equal((await me(cookie)).renewable,false);
+  t+=86401000;assert.equal((await me(cookie)).renewable,true);
+  const cross=await worker.fetch(new Request('https://nexo.test/api/adm/renew',{method:'POST',headers:{Origin:'https://other.test',Cookie:cookie}}),env);assert.equal(cross.status,403);
+  const visitor=await worker.fetch(req('/api/adm/renew',{method:'POST'}),env);assert.equal(visitor.status,401);
+  const renewed=await worker.fetch(req('/api/adm/renew',{method:'POST',headers:{Cookie:cookie}}),env);assert.equal(renewed.status,200);const c2=renewed.headers.get('set-cookie').split(';')[0];assert.notEqual(c2,cookie);
+  assert.equal((await me(c2)).renewable,false);
+  const bye=await worker.fetch(req('/api/adm/logout',{method:'POST',headers:{Cookie:c2}}),env);assert.equal(bye.status,200);assert.match(bye.headers.get('set-cookie'),/Max-Age=0/);
+  assert.equal((await me(cookie)).ok,false);assert.equal((await me(c2)).ok,false);assert.equal((await me(independent)).ok,true);
+  const denied=await worker.fetch(req('/api/adm/bootstrap',{headers:{Cookie:c2}}),env);assert.equal(denied.status,401);
+  t+=2592001000;assert.equal((await me(independent)).ok,false);
+ }finally{Date.now=realNow;}
+});

@@ -1,3 +1,4 @@
+import {SESSION_TTL,readSession145,issueSession145,sessionCookie145,shouldRenew145,revokeSession145} from './nexo-session-v145.js';
 import {reactConfirmed} from './nexo-reactions-v125.js'; // NEXO_REACTIONS_V125
 import {ruleKey,duplicateOf,activeCollision} from './nexo-dedup-v107.js'; // NEXO_DEDUP_V107
 // NEXO_V83_TELEGRAM_CAPTURA
@@ -95,20 +96,8 @@ const eqHash=async(a,b)=>{
  const bh=new Uint8Array(await crypto.subtle.digest('SHA-256',UTF.encode(String(b))));
  let r=0;for(let i=0;i<ah.length;i++)r|=ah[i]^bh[i];return r===0;
 };
-const sign=async(exp,env)=>{
- const k=await crypto.subtle.importKey('raw',UTF.encode(env.NEXO_ADM_PASSWORD),{name:'HMAC',hash:'SHA-256'},false,['sign']);
- return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',k,UTF.encode('nexo-v3:'+exp)))).map(x=>x.toString(16).padStart(2,'0')).join('');
-};
 const hasPassword=e=>typeof e.NEXO_ADM_PASSWORD==='string'&&e.NEXO_ADM_PASSWORD.length>=16;
-async function authenticated(request,env){
- if(!hasPassword(env))return false;
- const c=(request.headers.get('Cookie')||'').match(/(?:^|;\s*)nexo_adm_v3=([^;]+)/)?.[1];
- if(!c)return false;
- const m=/^(\d{10})\.([0-9a-f]{64})$/.exec(c);if(!m)return false;
- const exp=Number(m[1]);if(exp<now()||exp>now()+7201)return false;
- return eqHash(m[2],await sign(m[1],env));
-}
-const sessionCookie=(value,maxage)=>`nexo_adm_v3=${value}; HttpOnly; Secure; SameSite=Strict; Path=/api/adm; Max-Age=${maxage}`;
+async function authenticated(request,env){return !!await readSession145(request,env);}
 function sameOrigin(req){const o=req.headers.get('Origin');return !o||o===new URL(req.url).origin;}
 async function login(req,env){
  if(!hasPassword(env))return err('Defina NEXO_ADM_PASSWORD como Secret do Worker (minimo 16 caracteres).',503);
@@ -122,8 +111,8 @@ async function login(req,env){
  if(state.until>now()&&!valid)return err('Muitas tentativas. Tente novamente mais tarde.',429);
  if(!valid){const recent=now()-state.window<900;state.fails=recent?state.fails+1:1;state.window=recent?state.window:now();state.until=state.fails>=5?now()+900:0;await putDoc(env,key,state);return err('Senha incorreta.',401)}
  await putDoc(env,key,{fails:0,until:0,window:now()});
- const exp=String(now()+7200),sig=await sign(exp,env);
- return json({ok:true,expires_at:Number(exp)},200,{'Set-Cookie':sessionCookie(exp+'.'+sig,7200)});
+ const session=await issueSession145(env);
+ return json({ok:true,expires_at:session.expires_at},200,{'Set-Cookie':sessionCookie145(session.value,SESSION_TTL)});
 }
 const textLimit=(x,n)=>typeof x==='string'?x.slice(0,n):'';
 function validateStrategy(input,previous){
@@ -1157,8 +1146,8 @@ export async function routeAdmin(req,env,url){
    try{
      if(Number(req.headers.get('Content-Length')||0)>8000)return err('Requisicao muito grande',413);
      const body=await req.json();await nproGoogleVerified(body?.credential,env);
-     const exp=String(now()+7200),sig=await sign(exp,env);
-     return json({ok:true,expires_at:Number(exp)},200,{'Set-Cookie':sessionCookie(exp+'.'+sig,7200)});
+     const session=await issueSession145(env);
+     return json({ok:true,expires_at:session.expires_at},200,{'Set-Cookie':sessionCookie145(session.value,SESSION_TTL)});
    }catch{return err('Conta Google nao autorizada ou validacao indisponivel',401);}
  }
 

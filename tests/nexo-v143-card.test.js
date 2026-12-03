@@ -11,6 +11,6 @@ test('V144: simulacao decorativa Blitz, ordem, sorteio sem cor repetida, freio e
  }
  assert.equal(m.ease(0),0);assert.equal(m.ease(1),1);assert(m.ease(.25)>1-m.ease(.75));
  assert.doesNotMatch(code,/\bfetch\s*\(|XMLHttpRequest|\/api\//);assert.match(code,/n67-platform-cards \.n67-platform-card/);assert.match(code,/Simulação/);
- const html=read('historicos.html');assert.match(html,/nexo-v144-card\.js\?v=144/);assert.match(html,/nexo-v144-card\.css\?v=144/);assert.match(html,/nexo-v142-owner\.js/);assert.match(html,/nexo-v141-launch\.js/);
- const sw=read('nexo-pro-sw.js');assert.match(sw,/nexo-pro-public-v144/);assert.match(sw,/nexo-v144-stones\.webp/);
+ const html=read('historicos.html');assert.match(html,/nexo-v144-card\.js\?v=144/);assert.match(html,/nexo-v144-card\.css\?v=144/);assert.match(html,/nexo-v145-session\.js/);assert.match(html,/nexo-v141-launch\.js/);
+ const sw=read('nexo-pro-sw.js');assert.match(sw,/nexo-pro-public-v145/);assert.match(sw,/nexo-v144-stones\.webp/);
 });
