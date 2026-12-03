@@ -1,0 +1,45 @@
+
+html body.n67 #n67-platform-cards .n67-platform-card.nx142-blitz-card{
+ position:relative!important;
+ isolation:isolate!important;
+ overflow:hidden!important;
+ background:linear-gradient(110deg,#25152f,#513176)!important;
+ border:1px solid #9868ca!important;
+ min-height:130px!important;
+}
+html body.n67 #n67-platform-cards .nx142-blitz-card>.nx142-reel{
+ position:absolute!important;
+ inset:0!important;
+ z-index:0!important;
+ pointer-events:none!important;
+ background-image:url('/nexo-v141-reel.webp');
+ background-repeat:repeat-x;
+ background-size:340px 100%;
+ animation:nx142-spin 6s linear infinite;
+ opacity:.85;
+}
+.nx142-reel::after{
+ content:'';
+ position:absolute;
+ inset:0;
+ background:linear-gradient(90deg,#120a20 0%,#120a20aa 35%,transparent 80%);
+}
+#n67-platform-cards .nx142-blitz-card .nx137-title,
+#n67-platform-cards .nx142-blitz-card .n67-arrow{
+ position:relative!important;
+ z-index:3!important;
+ text-shadow:0 2px 10px #000;
+}
+#n67-platform-cards .nx142-blitz-card .nx137-title :is(small,strong){
+ color:#fff!important;
+}
+#n67-platform-cards .nx142-blitz-card .nx137-roulette{
+ visibility:hidden!important;
+}
+@keyframes nx142-spin{
+ from{background-position:0 center}
+ to{background-position:-340px center}
+}
+@media(prefers-reduced-motion:reduce){
+ .nx142-reel{animation:none!important}
+}

@@ -9,7 +9,7 @@ const cloud=readFileSync('worker/src/nexo-cloud-v5.js','utf8');
 
 test('V141: abertura direta e ADM protegido',()=>{
  const entry=readFileSync('worker/public/nexo-v141-entry.js','utf8');
- const owner=readFileSync('worker/public/nexo-v141-owner.js','utf8');
+ const owner=readFileSync('worker/public/nexo-v142-owner.js','utf8');
  const manifest=JSON.parse(readFileSync('worker/public/nexo-pro.webmanifest','utf8'));
 
  assert.match(entry,/location\.replace\('\/historicos\.html'/);
@@ -21,7 +21,7 @@ test('V141: abertura direta e ADM protegido',()=>{
  assert.match(html,/id="n67-start"/);
  assert.match(html,/id="n67-history"/);
  assert.match(html,/id="nx6-menu-open"/);
- assert.match(html,/nexo-v141-owner\.js/);
+ assert.match(html,/nexo-v142-owner\.js/);
  assert.match(owner,/\/api\/adm\/me/);
  assert.match(owner,/j\?\.ok===true/);
  assert.match(owner,/cache:'no-store'/);
