@@ -12,6 +12,7 @@ import {historyPrefs} from './nexo-history-adm-v106.js';
 import {recoveryAdm} from './nexo-recovery-adm-v1.js';
 // NEXO_V96_CORES_FAST
 import {freeAdmin} from './nexo-free-v90.js'; // NEXO_FREE_V90
+import {historyPublicationAdmin} from './nexo-history-pub-v146.js';
 import {socialCloudAdmin} from './nexo-social-cloud-v12.js';
 import {socialAdmin} from './nexo-social-v1.js'; // NEXO_SOCIAL_V1
 // NEXO_V83_TELEGRAM_CAPTURA
@@ -649,7 +650,10 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
  if(tracked&&evt.historyBarV101&&!group.private){
   try{const pref=await getDoc(env,'nexo-history-adm-v1/blitz-cores.json',null);pinnedHistoryV108=pref?.enabled===true&&Array.isArray(pref.groups)&&pref.groups.includes(String(group.id));}catch{}
  }
- if(tracked&&evt.historyBarV101&&!pinnedHistoryV108&&!v22ExpiredEvent(evt)){
+ let legacyHistoryPausedV146=false;
+ if(evt.historyBarV101){try{legacyHistoryPausedV146=(await getDoc(env,'nexo-history-pub-v146/legacy-paused.json',null))?.paused===true;}catch{}}
+ if(legacyHistoryPausedV146&&['gale1','gale2'].includes(evt.type))evt={...evt,message:evt.type==='gale1'?'GALE 1':'GALE 2'};
+ if(tracked&&evt.historyBarV101&&!pinnedHistoryV108&&!legacyHistoryPausedV146&&!v22ExpiredEvent(evt)){
   const isGale=['gale1','gale2'].includes(evt.type);barHandledV101=isGale;
   try{
    const h=evt.historyBarV101;
@@ -1263,6 +1267,7 @@ export async function routeAdmin(req,env,url){
  if(path.startsWith('/api/adm/recovery/'))return recoveryAdm(req,env,path);
 
  if(path==='/api/adm/nexo-free-v90'||path.startsWith('/api/adm/nexo-free-v90/'))return freeAdmin(req,env);
+ if(path==='/api/adm/history-publication-v146'||path.startsWith('/api/adm/history-publication-v146/'))return historyPublicationAdmin(req,env);
  if(path==='/api/adm/nexo-social-cloud-v12')return socialCloudAdmin(req,env);
  if(path==='/api/adm/nexo-social-v1')return socialAdmin(req,env); // NEXO_SOCIAL_V1
  if(path.startsWith('/api/adm/colors-capture')){const cap=await captureAdmin(req,env,path,()=>recentR2(env,'blitz-double'));if(cap)return cap;}

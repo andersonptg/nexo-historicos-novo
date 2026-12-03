@@ -4,6 +4,8 @@ import {sourceState,switchSource,localProbe,recordSource,sourceStatus} from './n
 // NEXO_V96_CORES_FAST
 import {scheduledFree} from './nexo-free-v90.js'; // NEXO_FREE_V90
 export {NexoFreeV90} from './nexo-free-v90.js';
+import {scheduledHistoryPublication} from './nexo-history-pub-v146.js';
+export {NexoHistoryPubV146} from './nexo-history-pub-v146.js';
 import {scheduledSocialCloud} from './nexo-social-cloud-v12.js';
 import {scheduledColorsCapture as scheduledBrabetCapture78} from './brabet-cores-v64.js'; // NEXO_BRABET_CAPTURE_V78
 import {brabetLiveControl} from './brabet-cores-v64.js'; // NEXO_BRABET_LIVE_V74
@@ -496,6 +498,7 @@ export default {
  },
  async scheduled(event,env,ctx){
    ctx.waitUntil(scheduledFree(env).catch(()=>console.warn('NEXO FREE: falha isolada no cron')));
+    ctx.waitUntil(scheduledHistoryPublication(env).catch(()=>console.warn('NEXO V146: falha isolada no cron')));
    ctx.waitUntil(scheduledSocialCloud(env).catch(()=>console.warn('NEXO SOCIAL: falha isolada no cron')));
    ctx.waitUntil(scheduledColorsCapture(env).catch(()=>console.warn('Captura Cores: falha isolada no cron')));
    if(env.NEXO_BLITZ_ONLY_V119!=='1')ctx.waitUntil(scheduledBrabetCapture78(env).catch(()=>console.warn('Captura BRABET: falha isolada no cron'))); // NEXO_V119_ONLY_BLITZ

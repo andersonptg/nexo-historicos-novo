@@ -20,6 +20,7 @@
   "durable_objects": {
     "bindings": [
       {"name": "NEXO_FREE_V90", "class_name": "NexoFreeV90"},
+      {"name":"NEXO_HISTORY_PUB_V146","class_name":"NexoHistoryPubV146"},
       {
         "name": "NEXO_COORDINATOR",
         "class_name": "NexoCoordinator"
@@ -43,7 +44,8 @@
         "NexoCloudCollector"
       ]
     },
-    {"tag":"nexo_free_v90_sqlite","new_sqlite_classes":["NexoFreeV90"]}
+    {"tag":"nexo_free_v90_sqlite","new_sqlite_classes":["NexoFreeV90"]},
+    {"tag":"nexo_history_pub_v146_sqlite","new_sqlite_classes":["NexoHistoryPubV146"]}
   ],
   "vars": {
     "NEXO_ACTIVE_GAME": "blitz-double",

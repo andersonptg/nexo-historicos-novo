@@ -640,7 +640,10 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
  if(tracked&&evt.historyBarV101&&!group.private){
   try{const pref=await getDoc(env,'nexo-history-adm-v1/brabet-cores.json',null);pinnedHistoryV108=pref?.enabled===true&&Array.isArray(pref.groups)&&pref.groups.includes(String(group.id));}catch{}
  }
- if(tracked&&evt.historyBarV101&&!pinnedHistoryV108&&!v22ExpiredEvent(evt)){
+ let legacyHistoryPausedV146=false;
+ if(evt.historyBarV101){try{legacyHistoryPausedV146=(await getDoc(env,'nexo-history-pub-v146/legacy-paused.json',null))?.paused===true;}catch{}}
+ if(legacyHistoryPausedV146&&['gale1','gale2'].includes(evt.type))evt={...evt,message:evt.type==='gale1'?'GALE 1':'GALE 2'};
+ if(tracked&&evt.historyBarV101&&!pinnedHistoryV108&&!legacyHistoryPausedV146&&!v22ExpiredEvent(evt)){
   const isGale=['gale1','gale2'].includes(evt.type);barHandledV101=isGale;
   try{
    const h=evt.historyBarV101;
