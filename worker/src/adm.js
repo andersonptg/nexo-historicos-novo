@@ -1248,7 +1248,11 @@ export async function routeAdmin(req,env,url){
  }
  if(!sameOrigin(req)&&req.method!=='GET')return err('Origem nao permitida',403);
  if(path==='/api/adm/login'&&req.method==='POST')return login(req,env);
- if(path==='/api/adm/me')return json({ok:await authenticated(req,env),configured:hasPassword(env)});
+ if(path==='/api/adm/me'){
+  const response=json({ok:await authenticated(req,env),configured:hasPassword(env)});
+  const headers=new Headers(response.headers);headers.set('Cache-Control','private, no-store, max-age=0');headers.set('Vary',headers.get('Vary')?headers.get('Vary')+', Cookie':'Cookie');
+  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+ }
  if(path==='/api/adm/local-control-panel'&&req.method==='GET')return Response.redirect(new URL('/controle-termux',req.url),302); // NEXO_TERMO_CONTROL_PUBLIC_SHELL
  if(!await authenticated(req,env))return err('Entre com a senha de administrador.',401);
  if(path==='/api/adm/reactions-v125')return await reactionsAdmin(req,env,url);

@@ -1,0 +1,3 @@
+/* NEXO V138 - botão exclusivo da sessão ADM */
+#nx138-owner-adm{position:fixed!important;top:calc(12px + env(safe-area-inset-top,0px))!important;right:12px!important;z-index:10000!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:36px!important;min-width:58px!important;padding:7px 13px!important;border:1px solid #ddd!important;border-radius:10px!important;background:#fff!important;color:#111!important;font:700 13px system-ui,sans-serif!important;box-shadow:0 2px 8px #0003!important;cursor:pointer!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;}
+#nx138-owner-adm:focus-visible{outline:3px solid #fb923c!important;outline-offset:2px!important}
