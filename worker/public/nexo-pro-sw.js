@@ -1,4 +1,18 @@
 
+/* NEXO_V140_PUBLIC_NAV: network-first for the public entry and launch assets. */
+self.addEventListener('fetch',event=>{
+ const u=new URL(event.request.url);
+ if(u.origin!==self.location.origin||event.request.method!=='GET')return;
+ if(u.pathname==='/api/adm/me'){
+  event.stopImmediatePropagation();event.respondWith(fetch(event.request,{cache:'no-store'}));return;
+ }
+ if((event.request.mode==='navigate'&&['/','/index.html','/historicos','/historicos.html'].includes(u.pathname))||/^\/nexo-v140-(?:owner|launch)\.(?:js|css)$/.test(u.pathname)){
+  event.stopImmediatePropagation();event.respondWith(fetch(event.request,{cache:'no-store'}).catch(async()=>{
+   const c=await caches.open('nexo-pro-public-v140');const saved=await c.match(event.request,{ignoreSearch:true});if(saved)return saved;throw Error('NEXO offline');
+  }));
+ }
+});
+
 /* NEXO_V138_OWNER_NETWORK: nunca utilizar CacheStorage para a sessão */
 self.addEventListener('fetch',event=>{
  const u=new URL(event.request.url);
@@ -15,7 +29,7 @@ self.addEventListener('fetch',event=>{
 // NEXO_V130_UI
 /* NEXO PRO V13 PWA: never cache API, tokens, login, admin or live data */
 // NEXO_V137_UI
-const CACHE='nexo-pro-public-v139';const ASSETS=['/nexo-v137.css','/nexo-v137-roulette.svg','/nexo-v136-contrast.css','/nexo-v136-splash.js','/nexo-v130-logo.png','/nexo-v130-icon-192.png','/nexo-v130-icon-512.png','/nexo-v130-icon-maskable.png','/nexo-v135-theme.css','/nexo-v135-logo.png','/nexo-v135-icon-192.png','/nexo-v135-icon-180.png','/nexo-v135-icon-512.png','/nexo-v135-icon-maskable.png','/nexo-v133-splash.css','/nexo-v134-dark.css','/nexo-v134-splash.css','/nexo-v131-splash.css','/nexo-v132-splash.css','/nexo-v132-splash.js','/nexo-v130.css','/historicos.html','/nexo-pro.css','/nexo-pro.js','/nexo-brand-v1-192.png','/nexo-brand-v1-512.png','/nexo-brand-v1-logo.png','/nexo-pro-v14.css','/nexo-pro-white.png','/nexo-pro-v14-2.css'];
+const CACHE='nexo-pro-public-v140';const ASSETS=['/nexo-v140-entry.js','/nexo-v140-owner.js','/nexo-v140-owner.css','/nexo-v140-launch.js','/nexo-v140-launch.css','/nexo-v137.css','/nexo-v137-roulette.svg','/nexo-v136-contrast.css','/nexo-v136-splash.js','/nexo-v130-logo.png','/nexo-v130-icon-192.png','/nexo-v130-icon-512.png','/nexo-v130-icon-maskable.png','/nexo-v135-theme.css','/nexo-v135-logo.png','/nexo-v135-icon-192.png','/nexo-v135-icon-180.png','/nexo-v135-icon-512.png','/nexo-v135-icon-maskable.png','/nexo-v133-splash.css','/nexo-v134-dark.css','/nexo-v134-splash.css','/nexo-v131-splash.css','/nexo-v132-splash.css','/nexo-v132-splash.js','/nexo-v130.css','/historicos.html','/nexo-pro.css','/nexo-pro.js','/nexo-brand-v1-192.png','/nexo-brand-v1-512.png','/nexo-brand-v1-logo.png','/nexo-pro-v14.css','/nexo-pro-white.png','/nexo-pro-v14-2.css'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).catch(()=>{}));self.skipWaiting();});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('nexo-pro-public-')&&k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim();});
 self.addEventListener('fetch',event=>{const req=event.request;if(req.method!=='GET')return;const u=new URL(req.url);if(u.origin!==self.location.origin)return;if(u.pathname.startsWith('/api/')||u.pathname.startsWith('/adm')||u.pathname.startsWith('/branco')||u.pathname.startsWith('/brabet-branco')||u.pathname.startsWith('/controle'))return;

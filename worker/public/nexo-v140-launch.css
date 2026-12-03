@@ -1,0 +1,17 @@
+/* Somente apresentação; não bloqueia os motores nem altera o carregamento do histórico. */
+html:not(.nx140-boot) #nx140-launch{display:none!important}
+#nx140-launch{position:fixed!important;inset:0!important;z-index:2147483647!important;display:flex;align-items:center;justify-content:center;background:#050407;color:#fff;font:600 16px system-ui,sans-serif;isolation:isolate;text-align:center;overflow:hidden}
+#nx140-launch .nx140-icon{width:clamp(78px,20vw,124px);height:auto;display:block;border-radius:24px;object-fit:contain}
+#nx140-launch .nx140-content{display:none;width:min(82vw,440px);padding:20px;box-sizing:border-box}
+#nx140-launch.nx140-stage-two .nx140-icon{display:none}
+#nx140-launch.nx140-stage-two .nx140-content{display:flex;flex-direction:column;align-items:center;gap:20px}
+#nx140-launch .nx140-logo{width:100%;max-width:360px;height:auto;object-fit:contain}
+#nx140-launch .nx140-wheel{width:clamp(110px,30vw,190px);height:auto;object-fit:contain;animation:nx140-spin 6s linear infinite;opacity:.87}
+#nx140-launch .nx140-track{width:100%;height:5px;border-radius:9px;background:#272133;overflow:hidden}
+#nx140-launch .nx140-fill{height:100%;width:100%;transform:scaleX(0);transform-origin:left;background:linear-gradient(90deg,#6d38ce,#c9a5ff);border-radius:9px}
+#nx140-launch.nx140-stage-two .nx140-fill{animation:nx140-progress 7s linear forwards}
+#nx140-launch .nx140-note{font-size:12px;letter-spacing:.11em;color:#c4b6d6}
+@keyframes nx140-progress{to{transform:scaleX(1)}}@keyframes nx140-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#nx140-launch .nx140-wheel{animation:none}}
+/* Evita que a antiga sobreposição n67 reapareça por cima do conteúdo. */
+html body :is(#n67-splash,.n67-splash,#nx6-splash,#nexo-splash,[id^="nx"][id*="splash"],[id^="nexo"][id*="splash"]){display:none!important;pointer-events:none!important}
