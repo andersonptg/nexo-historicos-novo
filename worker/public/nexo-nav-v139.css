@@ -1,0 +1,3 @@
+/* fallback ate a primeira leitura do botao Historico existente */
+html body #nx137-admin,html body #nx138-owner-adm{position:fixed!important;top:auto!important;left:auto!important;right:14px!important;bottom:calc(88px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box!important;min-width:100px!important;min-height:44px!important;padding:11px 17px!important;border:1px solid #49d7bf!important;border-radius:30px!important;background:#12333c!important;color:#d4fff5!important;text-decoration:none!important;font:750 14px system-ui,sans-serif!important;box-shadow:0 4px 18px #0008,0 0 12px #38d2b42e!important;z-index:10000!important}
+html body #nx137-admin[hidden],html body #nx138-owner-adm[hidden]{display:none!important}
