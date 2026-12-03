@@ -35,7 +35,7 @@ const defs=[
 // NEXO_V88_BRANCOS
 // NEXO_V62_BRANCOS
 const defaults=()=>({version:1,privateOnly:false,captureDirection:'right',enabled:false,revision:0,protection:true,offset:4,houses4:4,houses11:4,captureEnabled:false,captureCaption:'',redNotifications:true,entryLinkEnabled:false,entryLinkReply:false,entryLinkName:'Entre aqui',entryLinkUrl:'',replyToEntry:true,debtPriority:true,debtEnterNow:true,debtHouseMessages:true,deleteHouseMessages:true,templates:{attention:{text:'⚠️ ATENÇÃO · BRANCO',type:'text',assetId:''},entry:{text:'BLITZ PRO BRANCO\n     ▫️{hora}:{minuto}▫️{numero}',type:'text',assetId:''},green:{text:'✅ GREEN BRANCO',type:'text',assetId:''},red:{text:'🔴 RED BRANCO',type:'text',assetId:''}},strategies:defs.map((x,i)=>({...x,enabled:i<6})),updatedAt:0});
-const normalizeCfg=x=>({...defaults(),...x,historyPrivateV107:false,captureDirection:'right',captureEnabled:x?.captureEnabled===true,redNotifications:x?.redNotifications!==false,replyToEntry:x?.replyToEntry!==false,debtPriority:x?.debtPriority!==false,debtEnterNow:x?.debtEnterNow!==false,debtHouseMessages:x?.debtHouseMessages!==false,deleteHouseMessages:x?.deleteHouseMessages!==false,protection:true,offset:4,strategies:defs.map((d,i)=>({...d,enabled:x?.strategies?.find(s=>s.id===d.id)?.enabled??(i<6)})),houses4:Number.isInteger(x?.houses4)?x.houses4:4,houses11:Number.isInteger(x?.houses11)?x.houses11:4});
+const normalizeCfg=x=>({...defaults(),...x,...(x?.catalogV152?.archived===true?{enabled:false,smartV126:false}:{}),historyPrivateV107:false,captureDirection:'right',captureEnabled:x?.captureEnabled===true,redNotifications:x?.redNotifications!==false,replyToEntry:x?.replyToEntry!==false,debtPriority:x?.debtPriority!==false,debtEnterNow:x?.debtEnterNow!==false,debtHouseMessages:x?.debtHouseMessages!==false,deleteHouseMessages:x?.deleteHouseMessages!==false,protection:true,offset:4,strategies:defs.map((d,i)=>({...d,enabled:x?.catalogV152?.archived===true?false:(x?.strategies?.find(s=>s.id===d.id)?.enabled??(i<6))})),houses4:Number.isInteger(x?.houses4)?x.houses4:4,houses11:Number.isInteger(x?.houses11)?x.houses11:4});
 const j=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail=(e,status=400)=>j({ok:false,error:e},status);
 const get=async(env,k,d)=>{const r=await env.R2.get(k);if(!r)return structuredClone(d);try{return await r.json()}catch{throw Error('JSON corrompido em '+k)}};
@@ -51,6 +51,7 @@ async function stats(env){return get(env,ROOT+'scores.json',{})}
 export function validCfg(b,prev){ // NEXO_WHITE_V75
  if(!b||typeof b!=='object')throw Error('JSON invalido');
  const cfg={...prev};
+ if(prev.catalogV152?.archived===true&&(b.enabled===true||b.smartV126===true||Array.isArray(b.strategies)&&b.strategies.some(s=>s?.enabled===true)))throw Error("Catalogo antigo arquivado. A nova regra ainda nao esta habilitada no motor.");
  if(b.smartV126!==undefined){if(typeof b.smartV126!=='boolean')throw Error('BOT INTELIGENTE invalido');cfg.smartV126=b.smartV126;} // NEXO_WHITE_HISTORY_V107
  cfg.historyPrivateV107=false; // NEXO_HISTORICO_UNICO_V108
  if(b.historyCountV107!==undefined){if(![50,100].includes(b.historyCountV107))throw Error('Escolha 50 ou 100 pedras');cfg.historyCountV107=b.historyCountV107;}
@@ -100,6 +101,29 @@ export async function brancoVipAdmin(req,env,url){
   const reply=await fetch('https://api.telegram.org/bot'+token+'/getMe');const result=await reply.json().catch(()=>({}));
   if(!reply.ok||!result.ok)return fail('Telegram nao reconheceu o token',400);
   await saveToken(env,token);return j({ok:true,username:result.result.username||'',notice:'Token salvo criptografado; nao e retornado ao navegador.'})
+ }
+ // NEXO_CATALOG_V152 — archive is explicit, reversible and restricted to Branco Blitz.
+ if(p==='/api/adm/branco-vip/catalog-v152'&&req.method==='POST'){
+  if(req.headers.get('Origin')!==url.origin||!/^application\/json(?:;|$)/i.test(req.headers.get('Content-Type')||''))return fail('Origem invalida',403);
+  const b=await req.json().catch(()=>null);
+  if(!b||!['archive','restore'].includes(b.action)||!Number.isSafeInteger(b.revision))return fail('Pedido invalido');
+  if(b.revision!==cfg.revision)return fail('Configuracao mudou. Recarregue a pagina.',409);
+  if(cfg.enabled)return fail('Pause primeiro o Branco completo.',409);
+  const archived=cfg.catalogV152?.archived===true;
+  if(b.action==='archive'){
+   if(archived)return j({ok:true,config:cfg});
+   const hb=await get(env,ROOT+'heartbeat.json',null), now=Math.floor(Date.now()/1000);
+   if(!hb||hb.running!==false||now-Number(hb.at)>120||Number(hb.at)<Number(cfg.updatedAt||0)||Number(hb.at)>now+5)return fail('Aguardando confirmacao recente da pausa pelo motor. Tente novamente apos sincronizar.',409);
+   const previous=cfg.strategies.map(s=>({id:s.id,enabled:s.enabled===true}));
+   const record={archived:true,at:now,previous,smart:cfg.smartV126===true};
+   await put(env,ROOT+'catalog-v152-backup-'+crypto.randomUUID()+'.json',record);
+   const next={...cfg,enabled:false,smartV126:false,strategies:cfg.strategies.map(s=>({...s,enabled:false})),catalogV152:record,revision:cfg.revision+1,updatedAt:now};
+   await put(env,KEY.cfg,next);return j({ok:true,config:next});
+  }
+  if(!archived)return j({ok:true,config:cfg});
+  const previous=cfg.catalogV152.previous||[];
+  const next={...cfg,enabled:false,smartV126:cfg.catalogV152.smart===true,strategies:defs.map(d=>({...d,enabled:previous.some(s=>s.id===d.id&&s.enabled===true)})),catalogV152:{archived:false,restoredAt:Math.floor(Date.now()/1000)},revision:cfg.revision+1,updatedAt:Math.floor(Date.now()/1000)};
+  await put(env,KEY.cfg,next);return j({ok:true,config:next});
  }
  if(p==='/api/adm/branco-vip/config'&&req.method==='POST'){
   const b=await req.json().catch(()=>null);let next;try{next=validCfg(b,cfg)}catch(e){return fail(e.message)}

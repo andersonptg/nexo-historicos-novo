@@ -1,0 +1,12 @@
+#nx152-catalog{--nx152-border:#61477e;margin:14px 0;color:#f6f1ff}
+#nx152-catalog .nx152-card{background:#08080b!important;border:1px solid #a77ce4!important;border-radius:15px;padding:15px;color:#f7f3ff!important;box-shadow:0 0 12px #9c63df22}
+#nx152-catalog h3{margin:0;font-size:17px}#nx152-catalog p,#nx152-catalog small{color:#c9c0d3!important;line-height:1.55}#nx152-catalog .nx152-new{font:700 10px system-ui;letter-spacing:1px;color:#dfc5ff;border:1px solid #8057b5;border-radius:5px;padding:3px 6px}
+#nx152-catalog summary{cursor:pointer;font-weight:750;list-style-position:inside;padding:12px 0}#nx152-catalog .nx152-stones{display:flex;justify-content:center;flex-wrap:wrap;gap:5px;margin:12px 0}
+#nx152-catalog .nx152-cell{width:60px;display:flex;flex-direction:column;gap:3px;align-items:stretch}
+#nx152-catalog .nx152-stone{width:60px;height:60px;background:#f90;border:1px solid #ff9e10;border-radius:9px;display:grid;place-items:center;color:#fff;font:900 20px system-ui;box-shadow:inset 0 1px #fff4}
+#nx152-catalog .nx152-stone span{display:grid;place-items:center;width:76%;aspect-ratio:1;border:2px solid #fff;border-radius:50%}
+#nx152-catalog .nx152-stone.nx152-black{background:linear-gradient(145deg,#333c4d,#151b29);border-color:#334152}#nx152-catalog .nx152-stone.nx152-white{background:#fff url('/nexo-pro-white.png') center/contain no-repeat;border-color:#ddd;color:transparent}#nx152-catalog .nx152-stone.nx152-white span{visibility:hidden}
+#nx152-catalog .nx152-time{background:#1a2d40;color:#dce5f8;text-align:center;border-radius:4px;padding:3px 0;font:600 11px system-ui;font-variant-numeric:tabular-nums}#nx152-catalog .nx152-role{font-size:10px;text-align:center;color:#cbb9e4;min-height:26px}
+#nx152-catalog .nx152-calc{text-align:center;font:800 26px system-ui;padding:10px;border-block:1px solid #41334f;margin:10px 0}
+#nx152-catalog .nx152-window{padding:9px 0;border-bottom:1px solid #362b43}#nx152-catalog .nx152-window b{display:block;font-size:22px}#nx152-catalog .nx152-warning{color:#ffcf8a!important}#nx152-catalog ol{padding-left:21px;line-height:1.55;color:#eee5fa}#nx152-catalog li{margin:6px 0}
+#nx152-catalog button{margin:8px 5px 0 0;min-height:42px}#nx152-old>summary{cursor:pointer;padding:12px 0;font-weight:750}#nx152-catalog [hidden]{display:none!important}
