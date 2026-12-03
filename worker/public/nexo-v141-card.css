@@ -1,0 +1,9 @@
+/* Animated horizontal Double reel from the supplied reference. */
+html body .n67-platform-card.nx141-blitz{position:relative!important;isolation:isolate;overflow:hidden!important;background:#080706!important;border-color:#79592d!important;min-height:120px;text-align:left!important;--nx141-tile:clamp(230px,40vw,440px)}
+html body .n67-platform-card.nx141-blitz>.nx141-reel{position:absolute!important;inset:0 0 0 27%!important;z-index:-1!important;display:block!important;pointer-events:none!important;overflow:hidden!important;background:#110b07!important;mask-image:linear-gradient(to right,transparent 0%,#000 33%,#000 100%)}
+.nx141-reel::before{content:"";position:absolute;inset:0;background-image:url('/nexo-v141-reel.webp');background-repeat:repeat-x;background-position:0 center;background-size:var(--nx141-tile,340px) 100%;animation:nx141-reel-motion 5s linear infinite;opacity:.88}
+.nx141-reel::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#080706 0%,transparent 30%,#0002 80%,#0007 100%)}
+html body .n67-platform-card.nx141-blitz .nx141-old-art{visibility:hidden!important}
+html body .n67-platform-card.nx141-blitz>:not(.nx141-reel){text-shadow:0 2px 8px #000,0 0 12px #000}
+@keyframes nx141-reel-motion{from{background-position:0 center}to{background-position:calc(-1 * var(--nx141-tile,340px)) center}}
+@media(prefers-reduced-motion:reduce){.nx141-reel::before{animation:none}}

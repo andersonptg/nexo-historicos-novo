@@ -1,0 +1,12 @@
+html:not(.nx141-opening) #nx141-launch{display:none!important}
+html.nx141-opening{overflow:hidden!important}
+#nx141-launch{position:fixed!important;inset:0!important;z-index:2147483647!important;background:#000;color:#fff;display:grid;place-items:center;overflow:hidden;isolation:isolate;font:600 14px system-ui,sans-serif}
+#nx141-launch .nx141-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;pointer-events:none}
+#nx141-launch .nx141-progress{position:absolute;bottom:max(8%,calc(env(safe-area-inset-bottom,0px) + 24px));left:50%;transform:translateX(-50%);width:min(72vw,420px);padding:14px 0;box-sizing:border-box;text-shadow:0 2px 10px #000;background:linear-gradient(90deg,transparent,#000b 15%,#000b 85%,transparent)}
+#nx141-launch .nx141-label{display:flex;align-items:center;justify-content:space-between;font-size:12px;letter-spacing:.08em;margin-bottom:10px;color:#eee}
+#nx141-launch [data-nx141-percent]{font-size:15px;letter-spacing:0;font-variant-numeric:tabular-nums;color:white}
+#nx141-launch .nx141-track{height:6px;background:#ffffff26;border-radius:20px;overflow:hidden;box-shadow:inset 0 1px 3px #0008}
+#nx141-launch [data-nx141-fill]{height:100%;width:100%;transform:scaleX(0);transform-origin:left;border-radius:20px;background:linear-gradient(90deg,#7637df,#bd81ff,#f4e4ff);box-shadow:0 0 10px #9b53ff}
+html.nx141-opening body #nx141-owner-adm{display:none!important}
+/* Neutralize the old dedicated launch overlays, not the history interface. */
+html body :is(#n67-splash,.n67-splash,#nx6-splash,#nexo-splash,#nx140-launch,[id^="nx"][id*="splash"],[id^="nexo"][id*="splash"]){display:none!important;pointer-events:none!important}
