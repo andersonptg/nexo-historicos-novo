@@ -9,8 +9,8 @@
 <link rel="stylesheet" href="/nexo-v67.css?v=6.7.0">
 <link rel="stylesheet" href="/nexo-registro-v4.css?v=4.0.0">
 <script defer src="/nexo-registro-v4.js?v=4.0.0&brred71=1"></script>
-<!-- NEXO_DAY_V129 --><link rel="stylesheet" href="/nexo-day-v129.css?v=1291"><script defer src="/nexo-day-v129-core.js?v=129"></script><script defer src="/nexo-day-v129.js?v=1291&nx130=1"></script>
-<script src="/nexo-v67.js?v=6.7.0-nxr3.0.1-brabet-coroa-v1&painelv4=1&brred71=1&nx119=1&nx130=1&nx131=1&nx132=1" defer></script>
+<!-- NEXO_DAY_V129 --><link rel="stylesheet" href="/nexo-day-v129.css?v=1291"><script defer src="/nexo-day-v129-core.js?v=129"></script><script defer src="/nexo-day-v129.js?v=1291&nx130=1&nx137=1"></script>
+<script src="/nexo-v67.js?v=6.7.0-nxr3.0.1-brabet-coroa-v1&painelv4=1&brred71=1&nx119=1&nx130=1&nx131=1&nx132=1&nx137=1" defer></script>
 <link rel="stylesheet" href="/nexo-v12-historico.css?v=12.0.1">
 <link rel="manifest" href="/nexo-pro.webmanifest?v=135"><meta name="application-name" content="NEXO PAINEL HISTÓRICO"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="stylesheet" href="/nexo-pro.css?v=13.0.0">
 <link rel="stylesheet" href="/nexo-pro-v14.css?v=14.0.0">
@@ -31,7 +31,7 @@ html body.n67 .n12-float-nav[href="/adm.html"]{display:none!important}
 @media(max-width:480px){.nexo-brand-full{width:clamp(114px,40vw,190px);max-height:48px}.nexo-brand-symbol{width:36px;height:36px}}
 </style><link rel="stylesheet" href="/nexo-space-v1.css?v=1">
 <link rel="stylesheet" href="/nexo-brabet-branco-v1.css?v=1&brred71=1">
-<script defer src="/nexo-admin-v97.js?v=97"></script><!-- NEXO_V130_UI --><link rel="stylesheet" href="/nexo-v130.css?v=130"><script defer src="/nexo-v130-home.js?v=130"></script><!-- NEXO_V131_SPLASH --><link rel="stylesheet" href="/nexo-v131-splash.css?v=131"><!-- NEXO_V132_SPLASH --><link rel="stylesheet" href="/nexo-v132-splash.css?v=132"><!-- NEXO_V133_SPLASH --><link rel="stylesheet" href="/nexo-v133-splash.css?v=133"><link rel="stylesheet" href="/nexo-v134-splash.css?v=134"><script defer src="/nexo-v136-splash.js?v=136"></script><!-- NEXO_V134_DARK --><link rel="stylesheet" href="/nexo-v134-dark.css?v=134"><!-- NEXO_V135_VIOLET --><link rel="stylesheet" href="/nexo-v135-theme.css?v=135"><!-- NEXO_V136_CONTRAST --><link rel="stylesheet" href="/nexo-v136-contrast.css?v=136"></head>
+<script defer src="/nexo-admin-v97.js?v=97"></script><!-- NEXO_V130_UI --><link rel="stylesheet" href="/nexo-v130.css?v=130"><!-- NEXO_V131_SPLASH --><link rel="stylesheet" href="/nexo-v131-splash.css?v=131"><!-- NEXO_V132_SPLASH --><link rel="stylesheet" href="/nexo-v132-splash.css?v=132"><!-- NEXO_V133_SPLASH --><link rel="stylesheet" href="/nexo-v133-splash.css?v=133"><link rel="stylesheet" href="/nexo-v134-splash.css?v=134"><script defer src="/nexo-v136-splash.js?v=136"></script><!-- NEXO_V134_DARK --><link rel="stylesheet" href="/nexo-v134-dark.css?v=134"><!-- NEXO_V135_VIOLET --><link rel="stylesheet" href="/nexo-v135-theme.css?v=135"><!-- NEXO_V136_CONTRAST --><link rel="stylesheet" href="/nexo-v136-contrast.css?v=136"><!-- NEXO_V137_UI --><link rel="stylesheet" href="/nexo-v137.css?v=137"></head>
 <body class="n67">
 <div id="n67-splash" hidden class="n67-splash nx131-splash" aria-label="Abrindo NEXO Históricos">
  <div class="nx131-splash-top"><time id="nx131-clock" class="nx131-clock" aria-label="Horário de Brasília">--:--:--</time></div>
@@ -46,7 +46,7 @@ html body.n67 .n12-float-nav[href="/adm.html"]{display:none!important}
   </a>
   <div class="n67-header-right">
    <span class="n67-clock" id="nx6-clock" title="Horário de Brasília">--:--:--</span>
-   <a class="n67-adm" href="/adm.html" aria-label="Entrar no painel ADM"><span aria-hidden="true">⚙</span> <span>ADM</span></a>
+   <a hidden class="n67-adm" href="/adm.html" aria-label="Entrar no painel ADM"><span aria-hidden="true">⚙</span> <span>ADM</span></a>
    <button type="button" class="nx6-dots n67-menu-trigger" id="nx6-menu-open" aria-expanded="false" aria-controls="nx6-drawer" aria-label="Abrir plataformas e jogos">⋮</button>
   </div>
  </header>
@@ -57,19 +57,19 @@ html body.n67 .n12-float-nav[href="/adm.html"]{display:none!important}
     <div class="n67-hero-layout">
       <div><h1>Todos os históricos.<br><em>Em um só lugar.</em></h1>
       <p>Escolha uma plataforma, acompanhe resultados observados e consulte o histórico de cada jogo com a mesma organização.</p>
-      <button type="button" id="n67-explore" class="n67-primary">Explorar plataformas <span>↗</span></button> <button type="button" class="n67-primary" data-npro-install hidden>📲 Instalar aplicativo</button></div>
+      <button type="button" id="n67-explore" class="n67-primary">Explorar plataformas <span>↗</span></button> </div>
       <div class="n67-hero-decoration" aria-hidden="true"><span>N</span><i class="n67-orbit a"></i><i class="n67-orbit b"></i><i class="n67-orbit c"></i></div>
     </div>
     <div class="n67-summary"><span><b id="n67-platforms-count">—</b> Plataformas</span><span><b id="n67-games-count">—</b> Jogos catalogados</span><span><b id="n67-ready-count">—</b> Leitores habilitados</span></div>
    </div>
    <div class="n67-section-title"><div><span class="n67-eyebrow">ACESSO RÁPIDO</span><h2>Escolha sua plataforma</h2></div><button type="button" id="n67-all-platforms" class="n67-text-button">Ver todas ⋮</button></div>
    <div id="n67-platform-cards" class="n67-platform-cards"><p class="n67-muted">Organizando plataformas...</p></div>
-   <div class="n67-explainer"><strong>Como funciona</strong><p>Os registros são apresentados conforme confirmação das fontes disponíveis. Cada jogo tem seu próprio histórico e sua própria situação de atualização.</p></div>
+   <button type="button" class="n67-primary" data-npro-install hidden>📲 Instalar aplicativo</button><div class="n67-explainer"><strong>Como funciona</strong><p>Os registros são apresentados conforme confirmação das fontes disponíveis. Cada jogo tem seu próprio histórico e sua própria situação de atualização.</p></div>
   </section>
 
   <section id="n67-history" class="n67-history" hidden>
    <div class="n67-breadcrumb"><button id="n67-back" type="button">⌂ Início</button><span>›</span><strong id="nx6-crumb">PLATAFORMA / JOGO</strong></div>
-   <div class="n67-history-heading"><div><span class="n67-eyebrow">HISTÓRICO DA PLATAFORMA</span><h1 id="nx6-title">Carregando jogo</h1><p id="nx6-description">Acompanhamento de rodadas confirmadas</p></div><a href="/adm.html" class="n67-adm-inline">⚙ Painel ADM</a><a id="nexo-fortune-validate-link" href="/fortune-studio.html#validator" class="n67-adm-inline" hidden>▶ Validador Fortune</a></div>
+   <div class="n67-history-heading"><div><span class="n67-eyebrow">HISTÓRICO DA PLATAFORMA</span><h1 id="nx6-title">Carregando jogo</h1><p id="nx6-description">Acompanhamento de rodadas confirmadas</p></div><a hidden href="/adm.html" class="n67-adm-inline">⚙ Painel ADM</a><a id="nexo-fortune-validate-link" href="/fortune-studio.html#validator" class="n67-adm-inline" hidden>▶ Validador Fortune</a></div>
    <section class="n67-preview" aria-label="Último resultado observado">
     <div class="n67-preview-intro"><span class="n67-eyebrow">ÚLTIMO RESULTADO CONFIRMADO</span><h2 id="n67-latest-label">Aguardando dados</h2><p id="n67-latest-when">As rodadas aparecem aqui quando confirmadas pela fonte.</p><span id="n67-source-state" class="n67-status"><i></i><span>Consultando fonte</span></span></div>
     <div class="n67-preview-stage"><div id="n67-latest-tile" class="n67-latest-tile" aria-label="Prévia do resultado">—</div></div>
@@ -84,6 +84,7 @@ html body.n67 .n12-float-nav[href="/adm.html"]{display:none!important}
        <label><span>DATA</span><input type="date" id="n67-date" aria-label="Selecionar arquivo diário de resultados"></label>
        <button id="nx6-reset" class="n67-clear" type="button">Limpar filtros</button>
      </div>
+     <div id="nx137-mode" role="group" aria-label="Atualização do histórico"><div><button type="button" id="nx137-auto" aria-pressed="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l14 8-14 8z"/></svg>Automático</button><button type="button" id="nx137-pause" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>Pausar</button></div><small id="nx137-mode-status" role="status">Atualização automática</small></div>
      <div class="n67-listhead"><span>RESULTADOS MAIS RECENTES</span><span id="nx6-visible">—</span></div>
      <div id="nx6-grid" class="nx6-grid n67-grid" aria-live="off"></div>
      <div id="n67-feed-foot" class="n67-feed-foot">Horários fornecidos pela fonte, normalmente com precisão de minuto.</div>
@@ -92,7 +93,7 @@ html body.n67 .n12-float-nav[href="/adm.html"]{display:none!important}
      <button type="button" id="nx6-refresh" hidden aria-label="Atualizar dados">Atualizar</button>
    </section>
   </section>
-  <footer class="n67-footer"><span>© NEXO HISTÓRICOS</span><span>Histórico informativo independente. As informações podem apresentar atrasos e não constituem previsões.</span><a href="/adm.html">Painel ADM</a></footer>
+  <footer class="n67-footer"><span>© NEXO HISTÓRICOS</span><span>Histórico informativo independente. As informações podem apresentar atrasos e não constituem previsões.</span><a hidden href="/adm.html">Painel ADM</a></footer>
  </main>
 </div>
 <div class="nx6-backdrop n67-backdrop" id="nx6-backdrop" hidden></div>
@@ -100,14 +101,15 @@ html body.n67 .n12-float-nav[href="/adm.html"]{display:none!important}
  <div class="n67-drawer-heading"><div><small>EXPLORAR NEXO</small><strong>PLATAFORMAS</strong><span id="nx6-drawer-count">Organizando jogos...</span></div><button type="button" id="nx6-menu-close" aria-label="Fechar menu">✕</button></div>
  <label class="n67-search"><span>ENCONTRAR PLATAFORMA OU JOGO</span><input id="nx6-search" type="search" placeholder="Buscar..." autocomplete="off"></label>
  <nav id="nx6-nav" class="n67-nav" aria-label="Plataformas e seus jogos"><p class="n67-muted">Carregando catálogo...</p></nav>
- <div class="n67-drawer-footer"><a href="/historicos.html">⌂ Central de históricos</a><a href="/adm.html">⚙ Entrar no ADM</a></div>
+ <div class="n67-drawer-footer"><a href="/historicos.html">⌂ Central de históricos</a><a hidden href="/adm.html">⚙ Entrar no ADM</a></div>
 </aside>
 <!-- ADM shown by /nexo-pro.js only after authenticated session -->
 <script defer src="/nexo-v12-historico.js?v=12.0.1"></script>
-<script defer src="/nexo-pro.js?v=14.2-brand-v1&nx130=1"></script>
+<script defer src="/nexo-pro.js?v=14.2-brand-v1&nx130=1&nx137=1"></script>
 <script defer src="/nexo-pro-v15.js?v=15.0.0&nx130=1"></script>
-<a id="nexo-nav-restauro-link" href="/adm" aria-label="Abrir painel administrativo">⚙ ADM</a>
+<a hidden id="nexo-nav-restauro-link" href="/adm" aria-label="Abrir painel administrativo">⚙ ADM</a>
 <script defer src="/nexo-space-v1.js?v=1"></script>
 <script defer src="/nexo-nav-v4.js?v=4&nx130=1"></script>
+<a id="nx137-admin" href="/adm.html" hidden aria-label="Painel administrativo">ADM</a>
 </body>
 </html>
