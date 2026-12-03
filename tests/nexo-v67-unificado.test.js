@@ -6,13 +6,25 @@ const css=readFileSync('worker/public/nexo-v67.css','utf8');
 const js=readFileSync('worker/public/nexo-v67.js','utf8');
 const index=readFileSync('worker/public/index.html','utf8');
 const cloud=readFileSync('worker/src/nexo-cloud-v5.js','utf8');
-test('V6.7: entrada inicial abre central unificada, com splash e acesso ADM',()=>{
- assert.match(html,/id="n67-splash"/);assert.match(html,/id="n67-start"/);assert.match(html,/id="n67-history"/);
- assert.match(readFileSync('worker/public/nexo-cloud-legacy-v117.html','utf8'),/location\.replace\('\/historicos\.html'\)/);
- assert.match(index,/href="\/historicos\.html"/);assert.match(index,/href="\/adm\.html"/);
- assert.match(index,/href="\/nexo-local-v117\.html"/);assert.match(index,/href="\/nexo-local-adm-v117\.html"/);
- assert.doesNotMatch(index,/location\.replace\(/);
- assert.match(html,/href="\/adm\.html"/);assert.match(html,/id="nx6-menu-open"/);
+
+test('V141: abertura direta e ADM protegido',()=>{
+ const entry=readFileSync('worker/public/nexo-v141-entry.js','utf8');
+ const owner=readFileSync('worker/public/nexo-v141-owner.js','utf8');
+ const manifest=JSON.parse(readFileSync('worker/public/nexo-pro.webmanifest','utf8'));
+
+ assert.match(entry,/location\.replace\('\/historicos\.html'/);
+ assert.match(index,/nexo-v141-entry\.js/);
+ assert.doesNotMatch(index,/NEXO Local|NEXO Cloud/i);
+ assert.doesNotMatch(index,/href="\/adm\.html"/);
+ assert.equal(manifest.start_url,'/historicos.html');
+ assert.match(html,/id="nx141-launch"/);
+ assert.match(html,/id="n67-start"/);
+ assert.match(html,/id="n67-history"/);
+ assert.match(html,/id="nx6-menu-open"/);
+ assert.match(html,/nexo-v141-owner\.js/);
+ assert.match(owner,/\/api\/adm\/me/);
+ assert.match(owner,/j\?\.ok===true/);
+ assert.match(owner,/cache:'no-store'/);
 });
 test('V6.7: menu lateral rolavel agrupa plataformas e jogos',()=>{
  for(const id of ['nx6-drawer','nx6-menu-close','nx6-nav','nx6-search','nx6-backdrop'])assert.ok(html.includes('id="'+id+'"'));
