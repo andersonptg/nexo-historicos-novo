@@ -1,0 +1,34 @@
+/* V135: black / violet visual layer. Do not change official game tiles or outcome colors. */
+:root{--nx135-violet:#ad71ff;--nx135-bright:#d8b4ff;--nx135-line:#543476;--nx135-panel:#08060d;--nx135-control:#130d1e}
+/* Public history, normal dark theme only. */
+html body.n67:not(.npro-light):not(.nexo-space-on){--nx130-accent:#ad71ff;--nx130-border:#543476;background:#000!important}
+html body.n67:not(.npro-light):not(.nexo-space-on) :is(.n67-top,.n67-board,.n67-hero,.n67-platform-card,.n67-explainer,.nx130-live,.n67-controls,.npro-toolbar,.n67-drawer,.n67-platform-group,.nx129-panel,.nx129-stat,.nx129-cut){background:#08060d!important;border-color:var(--nx135-line)!important;box-shadow:0 0 12px #a35eff12!important}
+html body.n67:not(.npro-light):not(.nexo-space-on) :is(.n67-platform-card[data-npro-platform],.n67-board,.n67-hero){background:linear-gradient(145deg,#0b0712,#000)!important;border-color:#694199!important}
+html body.n67:not(.npro-light):not(.nexo-space-on) :is(.n67-controls select,.n67-controls input,.n67-search input,.nx129-panel select,.n67-summary>span,.n67-clear,.n67-text-button,.n67-menu-trigger,.n67-adm,.n67-adm-inline,.n67-drawer-heading button,.n67-drawer-footer a,.nx129-btn,#nx129-open,.npro-toolbar button,.npro-footer-toolbar button,.n12-float-nav){background:#130d1e!important;border-color:#65448a!important;color:#f1e8ff!important}
+html body.n67:not(.npro-light):not(.nexo-space-on) :is(.n67-primary,.npro-playtop,.npro-playmiddle,.nx129-play,#nx129-open[aria-expanded="true"],.nx129-cuts-toggle[aria-expanded="true"],.npro-toolbar button[aria-pressed="true"],.n67-nav-link[aria-current="page"]){background:linear-gradient(130deg,#301455,#52258a)!important;border:1px solid #ae72ff!important;color:#f6eeff!important;box-shadow:0 0 13px #a35eff38!important}
+html body.n67:not(.npro-light):not(.nexo-space-on) .npro-toolbar button[aria-pressed="true"]::after{background:radial-gradient(circle at 77% 50%,#fff 0 4px,transparent 5px),#9251e6!important;border-color:#c79aff!important}
+html body.n67:not(.npro-light):not(.nexo-space-on) :is(.n67-eyebrow,.n67-breadcrumb button,.n67-result-count,.nx129-head strong,.n67-summary b){color:#d8b4ff!important}
+html body.n67:not(.npro-light):not(.nexo-space-on) .n67-result-count{background:#1a1029!important;border-color:#65448a!important}
+html body.n67:not(.npro-light):not(.nexo-space-on) .n67-eyebrow i{background:#bb7cff!important;box-shadow:0 0 9px #b16bff}
+html body.n67:not(.npro-light):not(.nexo-space-on) .n67-hero-decoration{background:radial-gradient(circle,#291244 0%,transparent 70%)}
+html body.n67:not(.npro-light):not(.nexo-space-on) #nx6-clock{background:#130d1e!important;color:#e3c6ff!important;border-color:#65448a!important;text-shadow:0 0 7px #a75dff55}
+/* Keep the simulator's WIN/RED semantic borders, including on cut cards. */
+html body.n67:not(.npro-light):not(.nexo-space-on) .nx129-cut{border-color:var(--cut-color)!important}
+html body.n67:not(.npro-light):not(.nexo-space-on) .nx129-stat-win{border-color:#2a9d72!important}
+html body.n67:not(.npro-light):not(.nexo-space-on) .nx129-stat-red{border-color:#b45361!important}
+html body.n67:not(.npro-light):not(.nexo-space-on) :is(button,a,select,input):focus-visible{outline:2px solid #c49aff!important;outline-offset:2px}
+/* Portal and the four administrative panels. Preserve light theme and dedicated white cards. */
+html:not([data-nexo-theme="light"]):not([data-theme="light"]) body:is(.nx130-home,.nx130-admin):not(.npro-light):not(.light):not(.theme-light):not([data-theme="light"]){--bg:#000;--panel:#08060d;--pane2:#130d1e;--line:#543476;--nx130-accent:#ad71ff;--nx130-border:#543476;background:#000!important}
+html:not([data-nexo-theme="light"]):not([data-theme="light"]) body:is(.nx130-home,.nx130-admin):not(.npro-light):not(.light):not(.theme-light):not([data-theme="light"]) :is(.hero,.card,.panel,.notice,.metric,.nx130-live,.strategy:not(.v89-card),.v17-card,.v17-section,.v8-card,.v6-saved,.login-card,.npro-adm-control,.v11-options,.wrap>header,.wrap>section,#sidebar,#nexo-cores-menu,.tabs,#v5-dock,.v11-adm-bottom,#nexo-v87-start,#strategy-list>.entry,#v17-cards>.v17-rule){background:#08060d!important;border-color:#543476!important;box-shadow:0 0 10px #a35eff13!important}
+html:not([data-nexo-theme="light"]):not([data-theme="light"]) body:is(.nx130-home,.nx130-admin):not(.npro-light):not(.light):not(.theme-light):not([data-theme="light"]) :is(.headlink,.action:not(.primary),.tabs button:not(.danger),#nav button:not(.danger),nav button:not(.danger),.v11-adm-bottom a,#v5-dock .v5-dock-item,#nexo-nav-restauro-link,button.outline){background:#130d1e!important;border-color:#694199!important;color:#f1e8ff!important;box-shadow:0 0 9px #a35eff17!important}
+html:not([data-nexo-theme="light"]):not([data-theme="light"]) body:is(.nx130-home,.nx130-admin):not(.npro-light):not(.light):not(.theme-light):not([data-theme="light"]) :is(.action.primary,.tabs button.active,#nav button.active,nav button.active,#v5-dock .current,#v5-dock .is-active,.v11-adm-bottom a.current,button.save,button.primary:not(.danger)){background:linear-gradient(130deg,#301455,#52258a)!important;border-color:#ad71ff!important;color:#f6eeff!important;box-shadow:0 0 12px #a35eff32!important}
+html:not([data-nexo-theme="light"]):not([data-theme="light"]) body:is(.nx130-home,.nx130-admin):not(.npro-light):not(.light):not(.theme-light):not([data-theme="light"]) :is(button,a,select,input,textarea):focus-visible{outline:2px solid #c49aff!important;outline-offset:2px}
+/* New splash: artwork itself contains no baked loader. Keep V133 full-bleed geometry, V134 10s timer. */
+#n67-splash.nx131-splash{background:#000!important}
+#n67-splash .nx131-art{object-fit:cover!important;object-position:50% 44%!important}
+#n67-splash .nx134-ring{background:conic-gradient(from 0deg,#dfb5ff 0%,#8a32f1 var(--nx134-p),#ffffff24 var(--nx134-p),#ffffff24 100%);box-shadow:0 0 16px #a34aff66,0 2px 12px #0009}
+#n67-splash .nx134-ring::before{background:#0b0613f0}
+#n67-splash #nx134-percent{color:#eedcff;text-shadow:0 0 7px #b16bff80}
+#n67-splash .nx134-label{color:#eadfff}
+#n67-splash .nx131-clock{background:#100919e0;border-color:#7c45bc;color:#e3c6ff!important;text-shadow:0 0 7px #a75dff55}
+@media (orientation:landscape) and (min-aspect-ratio:1/1){#n67-splash .nx131-art{object-position:50% 55%!important}}
