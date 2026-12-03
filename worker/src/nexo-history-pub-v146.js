@@ -22,17 +22,19 @@ async function seal(env,token){const iv=crypto.getRandomValues(new Uint8Array(12
 async function open(env,s){return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(s.iv)},await key(env),bytes(s.data)));}
 class TGError extends Error{constructor(code){super('Telegram recusou a operação (HTTP '+code+').');this.code=code;}}
 // NEXO_V146_3_TELEGRAM
+// NEXO_V146_4_DIAGNOSTICO
 async function tg(token,method,data={}){
  const readOnly=['getMe','getWebhookInfo','getChat','getChatMember'].includes(method);
  const useGet=['getMe','getWebhookInfo'].includes(method);
  const attempts=readOnly?2:1;
  for(let i=0;i<attempts;i++){
-  let r,j;
+  let stage='preparacao';
+  let status=0;
   try{
    const options={
     method:useGet?'GET':'POST',
-    redirect:'error',
-    signal:AbortSignal.timeout(readOnly?15000:10000)
+    redirect:'manual',
+    signal:AbortSignal.timeout(readOnly?20000:15000)
    };
    if(!useGet){
     if(data instanceof FormData)options.body=data;
@@ -41,21 +43,27 @@ async function tg(token,method,data={}){
      options.body=JSON.stringify(data);
     }
    }
-   r=await fetch('https://api.telegram.org/bot'+token+'/'+method,options);
-   if(r.status>=400&&r.status<500)throw new TGError(r.status);
-   j=await r.json();
-   if(!r.ok||!j?.ok)throw new TGError(Number(j?.error_code)||r.status);
+   stage='conexao';
+   const r=await fetch('https://api.telegram.org/bot'+token+'/'+method,options);
+   status=r.status;
+   if(!r.ok)throw new TGError(status);
+   stage='resposta JSON';
+   const j=await r.json();
+   if(!j?.ok)throw new TGError(Number(j?.error_code)||status);
    return j.result;
   }catch(e){
    if(e instanceof TGError&&e.code<500)throw e;
-   if(i+1<attempts){
-    await new Promise(resolve=>setTimeout(resolve,500));
-    continue;
-   }
+   if(i+1<attempts)continue;
    if(e instanceof TGError)throw e;
-   const reason=['TimeoutError','AbortError'].includes(e?.name)
-    ?'Tempo limite excedido':'Falha de conexao ou resposta';
-   throw Error('Telegram '+method+': '+reason+'.');
+   const m=String(e?.message||'');
+   let reason='Erro interno de transporte';
+   if(/different request|I\/O context/i.test(m))reason='Contexto de execucao';
+   else if(/timeout|timed out|abort/i.test(m))reason='Tempo limite';
+   else if(/TLS|SSL|certificate/i.test(m))reason='Falha TLS';
+   else if(/DNS|resolve hostname/i.test(m))reason='Falha DNS';
+   else if(/network|connection/i.test(m))reason='Falha de rede';
+   else if(stage==='resposta JSON')reason='Resposta nao JSON';
+   throw Error('Telegram '+method+': '+stage+' / '+reason+' / HTTP '+status);
   }
  }
 }
@@ -91,5 +99,21 @@ export class NexoHistoryPubV146{
  async publish(s,token,save,tag){const day=slot().slice(0,10);for(const k of Object.keys(s.slots))if(!k.startsWith(day))delete s.slots[k];for(const id of s.dest){const k=tag+'|'+id;if(s.slots[k]||Date.now()-(s.lastAttempt[id]||0)<60000)continue;s.slots[k]=true;s.lastAttempt[id]=Date.now();await save();try{const c=await verify(s,token,id);if(!c?.admin)throw Error('Sem permissão ADM no destino.');let method='sendMessage',data={chat_id:id,text:s.message,reply_markup:keyboard(s),link_preview_options:{is_disabled:true}};if(s.media){const o=await this.env.R2.get(s.media.key);if(!o)throw Error('Mídia indisponível.');const f=new FormData(),field=s.media.kind==='photo'?'photo':'document';f.set('chat_id',id);f.set('caption',s.message);f.set('reply_markup',JSON.stringify(keyboard(s)));f.set(field,new Blob([await o.arrayBuffer()],{type:s.media.mime}),s.media.name);method=field==='photo'?'sendPhoto':'sendDocument';data=f;}const prev=s.posts[id];log(s,'enviando',c.name);await save();const sent=await tg(token,method,data);if(!Number.isSafeInteger(sent?.message_id)||sent.message_id<=0)throw Error('Publicação sem confirmação de ID; confira o grupo.');s.posts[id]={messageId:sent.message_id,at:Date.now()};log(s,'publicado',c.name);await save();if(s.pin){try{await tg(token,'pinChatMessage',{chat_id:id,message_id:sent.message_id,disable_notification:true});}catch{log(s,'aviso','Não foi possível fixar: '+c.name);}}if(s.removePrevious&&prev?.messageId&&prev.messageId!==sent.message_id){try{await tg(token,'deleteMessage',{chat_id:id,message_id:prev.messageId});}catch{log(s,'aviso','Exclusão anterior não confirmada: '+c.name);}}await save();}catch(e){log(s,'falha',id+' · '+cap(e.message,120)+' · sem reenvio automático');await save();}}}
 }
 function stub(env){if(!env.NEXO_HISTORY_PUB_V146)throw Error('Binding de publicação ausente');return env.NEXO_HISTORY_PUB_V146.get(env.NEXO_HISTORY_PUB_V146.idFromName('singleton'));}
-export async function historyPublicationAdmin(req,env){try{const sub=new URL(req.url).pathname.slice(API.length)||'/state';if(req.method==='POST'&&(req.headers.get('Origin')!==new URL(req.url).origin||!/^application\/json(?:;|$)/i.test(req.headers.get('Content-Type')||'')))return fail('Origem inválida',403);if(sub==='/pause-legacy'&&req.method==='POST'){const b=await req.json();if(b.confirm!==true)return fail('Confirme a pausa dos históricos fixados.');await env.R2.put(ROOT+'legacy-paused.json',JSON.stringify({paused:true}));for(const r of ROBOTS){const k='nexo-history-adm-v1/'+r+'.json';const o=await env.R2.get(k),p=o?await o.json():{};await env.R2.put(k,JSON.stringify({enabled:false,groups:Array.isArray(p.groups)?p.groups:[]}));}return json({ok:true});}if(req.method==='GET'&&sub==='/state')return stub(env).fetch('https://history-pub.internal/state');if(req.method!=='POST'||!['/token','/config','/media','/refresh','/import','/destination','/lookup','/send'].includes(sub))return fail('Rota inválida',404);const reader=req.body?.getReader();if(!reader)return fail('Corpo ausente');let size=0,parts=[];const limit=sub==='/media'?7100000:50000;while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();return fail('Arquivo ou requisição muito grande',413);}parts.push(value);}return stub(env).fetch('https://history-pub.internal'+sub,{method:'POST',headers:{'Content-Type':'application/json'},body:new Blob(parts)});}catch{return fail('Serviço de publicação indisponível.',503);}}
+export async function historyPublicationAdmin(req,env){try{const sub=new URL(req.url).pathname.slice(API.length)||'/state';if(req.method==='POST'&&(req.headers.get('Origin')!==new URL(req.url).origin||!/^application\/json(?:;|$)/i.test(req.headers.get('Content-Type')||'')))return fail('Origem inválida',403);if(sub==='/pause-legacy'&&req.method==='POST'){const b=await req.json();if(b.confirm!==true)return fail('Confirme a pausa dos históricos fixados.');await env.R2.put(ROOT+'legacy-paused.json',JSON.stringify({paused:true}));for(const r of ROBOTS){const k='nexo-history-adm-v1/'+r+'.json';const o=await env.R2.get(k),p=o?await o.json():{};await env.R2.put(k,JSON.stringify({enabled:false,groups:Array.isArray(p.groups)?p.groups:[]}));}return json({ok:true});}if(req.method==='GET'&&sub==='/state')return stub(env).fetch('https://history-pub.internal/state');if(req.method!=='POST'||!['/token','/config','/media','/refresh','/import','/destination','/lookup','/send'].includes(sub))return fail('Rota inválida',404);const reader=req.body?.getReader();if(!reader)return fail('Corpo ausente');let size=0,parts=[];const limit=sub==='/media'?7100000:50000;while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();return fail('Arquivo ou requisição muito grande',413);}parts.push(value);}const payload=new Blob(parts);
+const response=await stub(env).fetch('https://history-pub.internal'+sub,{method:'POST',headers:{'Content-Type':'application/json'},body:payload});
+if(sub==='/token'&&!response.ok){
+ const result=await response.clone().json().catch(()=>null);
+ const b=JSON.parse(await payload.text());
+ if(result?.error?.startsWith('Telegram getMe:')&&/^\d{5,15}:[A-Za-z0-9_-]{20,100}$/.test(b.token||'')){
+  let diagnostic;
+  try{
+   await tg(b.token,'getMe');
+   diagnostic='Worker direto: OK';
+  }catch(e){
+   diagnostic='Worker direto: '+String(e.message).slice(0,160);
+  }
+  return fail(result.error+' | '+diagnostic,502);
+ }
+}
+return response;}catch{return fail('Serviço de publicação indisponível.',503);}}
 export async function scheduledHistoryPublication(env){if(!env.NEXO_HISTORY_PUB_V146)return;return stub(env).fetch('https://history-pub.internal/tick',{method:'POST'});}
