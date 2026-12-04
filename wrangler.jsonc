@@ -19,7 +19,6 @@
       "/plataforma",
       "/plataforma.html",
       "/api/membros-v159/*",
-      "/api/adm/membros-v159",
       "/api/public/plataformas-v158*",
       "/api/adm/*",
       "/adm*",
@@ -36,7 +35,6 @@
       "/nexo-manual*",
       "/nexo-plataformas-adm*",
       "/nexo-membros-adm*",
-      "/nexo-social-cloud*",
       "/nexo-social*"
     ]
   },
