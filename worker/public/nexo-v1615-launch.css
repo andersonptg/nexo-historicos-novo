@@ -15,3 +15,6 @@ html.nx1615-background .nx1615-belt{animation-play-state:paused}
 #nx141-launch .nx1615-stage [data-nx141-percent]{font-size:clamp(10px,3cqw,15px)}
 #nx141-launch .nx1615-stage .nx141-track{height:4px}
 #nx141-launch .nx1615-stage .nx1615-note{display:block;text-align:center;color:#bcbac5;font-size:clamp(8px,2cqw,10px);margin-top:5px;letter-spacing:0}
+
+/* NEXO_V1618_REEL */
+.nx1618-reel .nx1615-belt{animation:none!important}

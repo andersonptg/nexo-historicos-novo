@@ -101,3 +101,17 @@ html body.n67 #n67-platform-cards
  box-shadow:0 0 12px #a020ff44;
  text-align:center;
 }
+
+/* NEXO_V1618_STATIC — arte aprovada, sem roleta animada na pagina inicial. */
+html body.n67 #n67-platform-cards .n67-platform-card.nx144-blitz.nx1618-compact{
+ display:block!important;box-sizing:border-box!important;width:100%!important;max-width:560px!important;
+ min-height:0!important;height:auto!important;padding:0!important;margin:0 auto!important;
+ border:0!important;border-radius:16px!important;background:#08050d!important;
+ box-shadow:0 5px 16px #0008,0 0 10px #903eff22!important;overflow:hidden!important;
+}
+html body.n67 #n67-platform-cards .nx1618-compact > :not(.nx1618-banner){display:none!important}
+html body.n67 #n67-platform-cards .nx1618-compact > .nx1618-banner{
+ display:block!important;width:100%!important;height:auto!important;max-width:none!important;max-height:none!important;
+ aspect-ratio:1335/545;object-fit:contain!important;margin:0!important;padding:0!important;pointer-events:none!important;
+}
+html body.n67 #n67-platform-cards .nx1618-compact:focus-visible{outline:2px solid #e1c1ff!important;outline-offset:3px!important}
