@@ -26,7 +26,10 @@ function mount(card){
  const pointer=document.createElement('span');pointer.className='nx144-pointer';
  const shade=document.createElement('span');shade.className='nx144-shade';
  const label=document.createElement('span');label.className='nx144-status';label.textContent='Simulação · '+Math.ceil(WAIT/1000)+'s';
- layer.append(track,shade,pointer,label);card.prepend(layer);card.classList.add('nx144-blitz');
+ layer.append(track,shade,pointer,label);const cta=document.createElement('span');
+ cta.className='nx1613-cta';
+ cta.textContent='ABRIR HISTÓRICO ›';
+ card.append(layer,cta);card.classList.add('nx144-blitz');
  let pos=3, phase='wait', elapsed=0, previous=null, frame=0, start=pos, round=null, active=false, dead=false, pitch=0, tileWidth=0, center=0;
  function measure(){const tile=track.firstElementChild, next=tile.nextElementSibling;const a=tile.getBoundingClientRect(),b=next.getBoundingClientRect();tileWidth=a.width;pitch=b.left-a.left;center=layer.getBoundingClientRect().width/2;}
  function paint(){if(pitch<=0||center<=0)return;const x=center-tileWidth/2-(N+mod(pos,N))*pitch;track.style.transform='translate3d('+x+'px,-50%,0)';}

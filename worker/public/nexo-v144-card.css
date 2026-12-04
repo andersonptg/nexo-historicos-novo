@@ -16,3 +16,88 @@ html body.n67 #n67-platform-cards .nx144-blitz>.nx144-visual{
 html body.n67 #n67-platform-cards .nx144-blitz .nx137-title,html body.n67 #n67-platform-cards .nx144-blitz .n67-arrow{position:relative!important;z-index:4!important;text-shadow:0 2px 9px #000,0 1px 3px #000}
 html body.n67 #n67-platform-cards .nx144-blitz .nx137-title :is(small,strong),html body.n67 #n67-platform-cards .nx144-blitz .n67-arrow{color:white!important}
 html body.n67 #n67-platform-cards .nx144-blitz .nx137-roulette,html body.n67 #n67-platform-cards .nx144-blitz .npro-platform-illustration{visibility:hidden!important}
+
+/* NEXO V161.3 - Botao principal */
+html body.n67 #n67-platform-cards
+.n67-platform-card.nx144-blitz{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr)!important;
+ gap:14px!important;
+ padding:16px!important;
+ border:2px solid #ac62ff!important;
+ border-radius:22px!important;
+ background:linear-gradient(145deg,#201034,#080810)!important;
+ box-shadow:0 0 18px #a020ff45!important;
+ text-align:center!important;
+ cursor:pointer!important;
+ min-height:0!important;
+ height:auto!important;
+}
+
+html body.n67 #n67-platform-cards
+.nx144-blitz>.nx137-title{
+ display:flex!important;
+ flex-wrap:wrap;
+ justify-content:center;
+ align-items:center;
+ gap:8px;
+}
+
+html body.n67 #n67-platform-cards
+.nx144-blitz .nx137-title small{
+ font-size:clamp(18px,5vw,30px)!important;
+ font-weight:900!important;
+ letter-spacing:0!important;
+ color:white!important;
+}
+
+html body.n67 #n67-platform-cards
+.nx144-blitz .nx137-title strong{
+ font-size:clamp(24px,6vw,38px)!important;
+ color:#ffd346!important;
+ font-weight:900!important;
+}
+
+html body.n67 #n67-platform-cards
+.nx144-blitz>.nx144-visual{
+ position:relative!important;
+ inset:auto!important;
+ width:100%!important;
+ height:clamp(100px,24vw,160px)!important;
+ border-radius:12px!important;
+}
+
+.nx144-blitz .nx144-tile{
+ width:clamp(48px,14cqw,100px);
+}
+
+.nx144-blitz .nx144-track{
+ top:42%;
+}
+
+.nx144-blitz .nx144-shade{
+ background:linear-gradient(
+ 90deg,#111b25aa,transparent 20%,
+ transparent 80%,#111b25aa);
+}
+
+html body.n67 #n67-platform-cards
+.nx144-blitz>.nx137-roulette,
+html body.n67 #n67-platform-cards
+.nx144-blitz>.n67-arrow,
+html body.n67 #n67-platform-cards
+.nx144-blitz>.npro-platform-illustration{
+ display:none!important;
+}
+
+.nx1613-cta{
+ display:block;
+ padding:13px 8px;
+ border:1px solid #bd80ff;
+ border-radius:28px;
+ background:linear-gradient(135deg,#a020ff,#5700aa);
+ color:#fff!important;
+ font:800 clamp(13px,3.5vw,18px) system-ui;
+ box-shadow:0 0 12px #a020ff44;
+ text-align:center;
+}
