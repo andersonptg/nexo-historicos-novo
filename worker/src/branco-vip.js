@@ -51,7 +51,8 @@ const un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function saveToken(env,token){const iv=crypto.getRandomValues(new Uint8Array(12));const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf.encode('NEXO-BRANCO-VIP-1')},await cryptoKey(env),utf.encode(token));await put(env,KEY.token,{v:1,iv:b64(iv),cipher:b64(cipher)})}
 export async function openToken(env){const stored=await get(env,KEY.token,null);if(!stored)return null;const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(stored.iv),additionalData:utf.encode('NEXO-BRANCO-VIP-1')},await cryptoKey(env),un64(stored.cipher));return new TextDecoder().decode(raw)}
 async function stats(env){return get(env,ROOT+'scores.json',{})}
-async function motorReadyV155(env){const h=await get(env,ROOT+'heartbeat.json',null);const age=Math.floor(Date.now()/1000)-Number(h?.at||0);return h?.motorV155===true&&age>=-5&&age<100;}
+// NEXO_V156_WHITE — readiness != delivery/running. Only authenticated motor sync can report readiness.
+async function motorReadyV155(env){const now=Math.floor(Date.now()/1000);const fresh=h=>{const age=now-Number(h?.at||0);return age>=-5&&age<100;};const h=await get(env,ROOT+'heartbeat.json',null);if(h?.motorV155===true&&fresh(h))return true;const r=await get(env,ROOT+'motor-ready-v156.json',null);return r?.version===156&&fresh(r);}
 async function persistConfigV153(env,next){
   const rawBefore=await get(env,KEY.cfg,null);
   if(rawBefore&&rawBefore.catalogV153!==true){await put(env,ROOT+'backup-catalog-v153-'+crypto.randomUUID()+'.json',rawBefore);next.runEpoch=(Number(rawBefore.runEpoch)||0)+1;}
@@ -233,9 +234,13 @@ export async function brancoVipSync(req,env,url,tokenOK){
   const pref=await get(env,'nexo-history-adm-v1/blitz-branco.json',null);
   return j({ok:true,botToken:token,pref,groups:groups.filter(g=>g.admin===true).map(g=>({id:String(g.id),name:g.name,admin:true,selected:g.selected===true}))});
  }
+ if(p==='/api/branco-vip/motor-ready-v156'&&req.method==='POST'){
+  const b=await req.json().catch(()=>null);if(b?.version!==156)return fail('Versao invalida',400);
+  await put(env,ROOT+'motor-ready-v156.json',{version:156,at:Math.floor(Date.now()/1000)});return j({ok:true});
+ }
  if(p==='/api/branco-vip/sync'&&req.method==='GET'){
   let token=null;try{token=await openToken(env)}catch(e){return fail('Chave de criptografia indisponivel',503)}
-  return j({ok:true,reactionsV125:await readReactions(env,'blitz-branco'),config:{...cfg,enabled:cfg.enabled&&await motorReadyV155(env),sendPrivate:cfg.privateOnly===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
+  return j({ok:true,reactionsV125:await readReactions(env,'blitz-branco'),motorVersion:156,motorReadyV155:await motorReadyV155(env),config:{...cfg,enabled:cfg.enabled&&await motorReadyV155(env),sendPrivate:cfg.privateOnly===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
  }
  if(p==='/api/branco-vip/photo-v63'&&req.method==='POST'){if(!cfg.enabled||!cfg.captureEnabled)return fail('Captura pausada',409);return whitePhoto(req,env,'blitz-double','right');}
  if(p==='/api/branco-vip/capture-events'&&req.method==='GET'){
