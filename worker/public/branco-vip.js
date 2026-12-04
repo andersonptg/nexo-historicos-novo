@@ -122,17 +122,41 @@ async function nx154Reply(){
  finally{box.disabled=false;}
 }
 
+
+// NEXO_V155_WHITE — view per option; move real controls (not copies), then restore them.
+let nx155Return=null;
+function nx155Screen(title,content,move){
+ let dlg=document.getElementById('nx155-screen');
+ if(!dlg){dlg=document.createElement('dialog');dlg.id='nx155-screen';dlg.innerHTML='<header class="nx155-top"><button type="button">← Voltar</button><strong></strong></header><main class="nx155-content"></main>';document.body.append(dlg);dlg.querySelector('button').onclick=()=>dlg.close();dlg.addEventListener('close',()=>{if(nx155Return){nx155Return();nx155Return=null;}dlg.querySelector('main').replaceChildren();});}
+ if(dlg.open)return;
+ const host=dlg.querySelector('main');host.replaceChildren();dlg.querySelector('strong').textContent=title;
+ if(move){const parent=content.parentNode,next=content.nextSibling;nx155Return=()=>{if(parent.isConnected)parent.insertBefore(content,next?.parentNode===parent?next:null);};host.append(content);}else host.append(content);
+ dlg.showModal();dlg.scrollTop=0;
+}
+function nx155CardScreens(card,name,score){
+ const host=card.querySelector('.nx154-actions');const explanation=host.querySelector('.nx153-preview');const exact=host.querySelector('.nx154-exact');host.classList.add('nx155-source');
+ const row=document.createElement('div');row.className='nx155-actions';
+ const add=(label,handler)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=handler;row.append(b);};
+ add('Ver estratégia',()=>{const box=document.createElement('div');box.className='nx153-preview';if(explanation){for(const n of explanation.children)if(n.tagName!=='SUMMARY')box.append(n.cloneNode(true));}else box.textContent='Explicação ainda não cadastrada.';nx155Screen(name+' · Estratégia',box,false);});
+ add('Possível branco exato',()=>nx155Screen(name+' · Mensagem',exact.querySelector('.v89-exact'),true));
+ add('Placar',()=>{const box=document.createElement('section');box.innerHTML=v89CardStats(state.scores?.[card.dataset.rule]||score);nx155Screen(name+' · Placar',box,false);});
+ host.after(row);
+}
+
 function v89RenderCards(d){
+ if(document.getElementById('nx155-screen')?.open)return;
  const scores=state.scores||{},opts=d.exactNotices||{};
  $('strategies').innerHTML=d.strategies.map((s,i)=>{const n=opts[s.id]||{};return `<div class="strategy v89-card nx153-card" data-rule="${esc(s.id)}"><div class="nx153-head"><div><span class="nx153-new">NOVA</span><h3>${i+1}. ${esc(s.name)}</h3></div><label class="nx153-toggle"><input aria-label="Ativar ${esc(s.name)}" type="checkbox" class="strategyToggle" data-i="${i}" ${s.enabled?'checked':''}> Ativar</label></div>${v89CardStats(scores[s.id])}<div class="nx154-actions">${s.id==='branco-subtracao-casas'?`<details class="nx153-preview"><summary>Ver como funciona a estratégia</summary><div class="nx153-stones" aria-label="Sequência ilustrativa: 2, 1, 1, 6"><div class="nx153-cell"><div class="nx153-stone"><span>2</span></div><div class="nx153-time">19:21</div><div class="nx153-role">Anterior</div></div><div class="nx153-cell"><div class="nx153-stone"><span>1</span></div><div class="nx153-time">19:22</div><div class="nx153-role">↓ Igual</div></div><div class="nx153-cell"><div class="nx153-stone"><span>1</span></div><div class="nx153-time">19:22</div><div class="nx153-role">↓ Igual</div></div><div class="nx153-cell"><div class="nx153-stone"><span>6</span></div><div class="nx153-time">19:23</div><div class="nx153-role">Posterior</div></div></div><p style="text-align:center">As duas pedras centrais formam a dupla.</p><div class="nx153-calc">6 − 2 = 4</div><ol><li>Observe duas pedras consecutivas com o mesmo número. A dupla pode ser de qualquer número de 0 a 14, inclusive branco.</li><li>Use a pedra imediatamente anterior à dupla e aguarde a pedra posterior.</li><li>Subtraia o número anterior do posterior. Neste exemplo: 6 − 2 = 4.</li><li>A dupla ocorreu no minuto 22. A referência indicada é 19:24, e a proteção é quatro minutos depois.</li><li>As janelas incluem o minuto anterior e o posterior. A última pedra saiu às 19:23, quando a janela principal já começou. Portanto, neste exemplo, só se considera a proteção.</li></ol><div class="nx153-window"><small>Principal</small><b>19:24</b><small>19:23 · 19:24 · 19:25</small><p class="skip">Descartado: sem antecedência suficiente.</p></div><div class="nx153-window"><small>Proteção (+4 minutos)</small><b>19:28</b><small>19:27 · 19:28 · 19:29</small></div><p>Qualquer cor, número da dupla, pedra lateral e horário podem formar o padrão. Subtrações negativas, zero e superiores a 9 ainda precisam de definição para o motor.</p><small>Exemplo ilustrativo. Não comprova previsão de resultados.</small></details>`:``}<details class="nx154-exact"><summary>Possível branco exato</summary><div class="v89-exact"><div class="v89-exact-top"><label><input class="v89-enabled" type="checkbox" ${n.enabled===true?'checked':''}> Possível branco exato</label><button type="button" class="v89-save">Salvar</button></div><textarea class="v89-message" maxlength="900" aria-label="Mensagem personalizada" placeholder="Mensagem opcional · {estrategia} · {referencia}">${esc(n.message||'')}</textarea><output role="status"></output></div></details></div><output class="nx154-status" role="status"></output></div>`}).join('');
  $('scores').innerHTML=d.strategies.map(s=>`<div class="strategy v89-card nx153-card"><h3>${esc(s.name)}</h3>${v89CardStats(scores[s.id])}</div>`).join('');
  for(const card of $('strategies').querySelectorAll('.v89-card')){
   const toggle=card.querySelector('.strategyToggle');toggle.onchange=()=>nx154Toggle(card,toggle);
+  const rule=d.strategies.find(s=>s.id===card.dataset.rule);nx155CardScreens(card,rule.name,scores[rule.id]);
   const btn=card.querySelector('.v89-save'),box=card.querySelector('.v89-enabled'),msg=card.querySelector('.v89-message'),status=card.querySelector('.v89-exact output');
   btn.onclick=async()=>{btn.disabled=true;status.textContent='Salvando…';try{const x={id:card.dataset.rule,enabled:box.checked,message:msg.value.trim()};await nx154Write(()=>({exactNotice:x}),c=>c.exactNotices?.[x.id]?.enabled===x.enabled&&c.exactNotices?.[x.id]?.message===x.message);status.textContent='Salvo ✓';}catch(e){status.textContent=e.message;}finally{btn.disabled=false;}};
  }
 }
 
+$('nx155-general').onclick=()=>{const d=document.querySelector('.nx154-settings');const box=document.createElement('div');const rows=[...d.children].filter(x=>x.tagName!=='SUMMARY');const markers=rows.map(x=>{const m=document.createComment('nx155');x.before(m);box.append(x);return [m,x]});nx155Screen('Ajustes do robô',box,false);nx155Return=()=>{for(const [m,x] of markers)m.replaceWith(x);};};
 // NEXO_V97
 
 // NEXO_V119_WHITE_GROUPS: refresh just the group list while the bot tab is open.
