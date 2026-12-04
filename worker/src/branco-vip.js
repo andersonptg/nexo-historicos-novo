@@ -95,9 +95,41 @@ export function validCfg(b,prev,motorReady=false){ // NEXO_WHITE_V75
  cfg.revision=(Number(prev.revision)||0)+1;cfg.updatedAt=Math.floor(Date.now()/1000);return cfg;
 }
 // Called from routeAdmin AFTER cookie authorization.
+// NEXO_V157_ANALISADOR — separate historical statistics, no Telegram or live configuration writes.
+const nx157ids=['branco-subtracao-casas','branco-cerco','branco-sucessora-4','branco-antecessora-11'];
+const nx157key=ROOT+'analisador-v157-config.json',nx157result=ROOT+'analisador-v157-result.json';
+async function nx157config(env){return get(env,nx157key,{enabled:false,generation:'initial'});}
+function nx157valid(s){
+ const integer=(n,max=100000)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
+ if(!s||s.version!==157||!['start','end','first','last'].every(k=>integer(s[k],4102444800))||s.end-s.start!==86400||Math.abs(Date.now()/1000-s.end)>300||!integer(s.rounds,50000)||!integer(s.gaps,s.rounds)||typeof s.complete!=='boolean'||!Array.isArray(s.results)||s.results.length!==4)return false;
+ if(s.rounds?(s.first<s.start||s.last>s.end||s.first>s.last):(s.first!==0||s.last!==0||s.complete))return false;
+ if(s.complete&&(s.gaps!==0||s.first>s.start+120||s.last<s.end-120))return false;
+ return s.results.every((r,i)=>r.id===nx157ids[i]&&['entries','green','red','pending','incomplete','whiteRounds'].every(k=>integer(r[k],s.rounds))&&r.entries===r.green+r.red+r.pending+r.incomplete);
+}
+async function nx157admin(req,env){
+ let c=await nx157config(env);
+ if(req.method==='POST'){
+  const b=await req.json().catch(()=>null);if(typeof b?.enabled!=='boolean')return fail('Estado inválido');
+  if(c.enabled!==b.enabled){c={enabled:b.enabled,generation:crypto.randomUUID()};await put(env,nx157key,c);}
+ }else if(req.method!=='GET')return fail('Método inválido',405);
+ const r=await get(env,nx157result,null);
+ return j({ok:true,version:157,enabled:c.enabled,generation:c.generation,snapshot:r?.generation===c.generation?r.snapshot:null});
+}
+async function nx157ingest(req,env){
+ const c=await nx157config(env);
+ if(req.method==='GET')return j({ok:true,version:157,...c});
+ if(req.method!=='POST')return fail('Método inválido',405);
+ const text=await req.text();if(text.length>12000)return fail('Resultado excede limite',413);
+ let b;try{b=JSON.parse(text)}catch{return fail('JSON inválido');}
+ if(!c.enabled||b.generation!==c.generation)return fail('Analisador desativado ou configuração alterada',409);
+ if(!nx157valid(b.snapshot))return fail('Resultado inválido');
+ await put(env,nx157result,{generation:c.generation,snapshot:b.snapshot});return j({ok:true,version:157});
+}
+
 export async function brancoVipAdmin(req,env,url){
  const p=url.pathname;if(!p.startsWith('/api/adm/branco-vip'))return null;
  if(!env.R2)return fail('R2 indisponivel',503);
+ if(p==='/api/adm/branco-vip/analisador-v157')return nx157admin(req,env);
  const cfg=normalizeCfg(await get(env,KEY.cfg,defaults())),owner=await get(env,KEY.owner,null);
  const groups=await get(env,KEY.groups,[]),media=await get(env,KEY.media,[]);
  if(p==='/api/adm/branco-vip'&&req.method==='GET')return j({ok:true,config:cfg,ownerIdConfigured:!!owner?.id,tokenConfigured:!!await get(env,KEY.token,null),groups,media,scores:await stats(env),heartbeat:await get(env,ROOT+'heartbeat.json',null),captureHeartbeat:await get(env,ROOT+'capture-heartbeat.json',null),supervisorV148:await get(env,ROOT+'supervisor-v148.json',null),motorReadyV155:await motorReadyV155(env)});
@@ -214,6 +246,7 @@ export async function brancoVipSync(req,env,url,tokenOK){
  const p=url.pathname;if(!p.startsWith('/api/branco-vip/'))return null;
  if(!tokenOK(req,env))return fail('Nao autorizado',401);
  if(!env.R2)return fail('R2 indisponivel',503);
+ if(p==='/api/branco-vip/analisador-v157')return nx157ingest(req,env);
  const cfg=normalizeCfg(await get(env,KEY.cfg,defaults())),groups=await get(env,KEY.groups,[]),owner=await get(env,KEY.owner,null),media=await get(env,KEY.media,[]);
  // NEXO_BRANCO_ADM_V148: authenticated local process report, no secrets.
  if(p==='/api/branco-vip/supervisor-v148'&&req.method==='POST'){
