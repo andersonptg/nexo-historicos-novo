@@ -1,3 +1,5 @@
+// NEXO_V158_PLATAFORMAS
+import {platformsAdmin} from "./plataformas-v158.js";
 import {SESSION_TTL,readSession145,issueSession145,sessionCookie145,shouldRenew145,revokeSession145} from './nexo-session-v145.js';
 import {reactConfirmed,reactionsAdmin} from './nexo-reactions-v125.js'; // NEXO_REACTIONS_V125
 import {historyPanelV123} from './nexo-history-panel-v123.js';
@@ -1256,6 +1258,7 @@ export async function routeAdmin(req,env,url){
  }
  if(path==='/api/adm/local-control-panel'&&req.method==='GET')return Response.redirect(new URL('/controle-termux',req.url),302); // NEXO_TERMO_CONTROL_PUBLIC_SHELL
  if(!await authenticated(req,env))return err('Entre com a senha de administrador.',401);
+ const nx158Reply=await platformsAdmin(req,env,url);if(nx158Reply)return nx158Reply;
  if(path==='/api/adm/reactions-v125')return await reactionsAdmin(req,env,url);
  if(path==='/api/adm/history-cores-v123')return await historyPanelV123(req,env); // NEXO_V123_HISTORY_PANEL
  // NEXO_RECOVERY_ADM_V1: somente depois da autenticação ADM existente.
