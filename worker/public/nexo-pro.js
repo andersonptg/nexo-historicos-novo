@@ -13,14 +13,15 @@ function ensureNode(){
  listHead.before(preview);
  const toolbar=document.createElement('div');toolbar.className='npro-toolbar';toolbar.id='npro-toolbar';
  const direction=button('Reverter direção','Inverter o lado de chegada dos resultados');
- const theme=button('Modo claro','Alternar tema');
+ const theme=button('Modo claro','Alternar tema');theme.id='nx1620-theme';
  const alert=button('Alerta de branco','Ativar notificacao quando uma rodada branca for confirmada');
  const sound=button('Fogos com som','Ativar o som de fogos com toque');
  const link=document.createElement('a');link.className='npro-play-badge npro-platform';link.hidden=true;link.target='_blank';link.rel='noopener noreferrer external';link.textContent='Abrir plataforma ↗';
  direction.dataset.nx130Icon='direction';theme.dataset.nx130Icon='theme';alert.dataset.nx130Icon='alert';sound.dataset.nx130Icon='sound';toolbar.append(direction,theme,alert,sound);
  toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label','Opções do histórico, deslize lateralmente');
  board.insertBefore(toolbar,board.querySelector('.n67-controls')||board.firstChild);
- const grid=$('nx6-grid');const refresh=()=>{const rev=saved('reverse')==='1';grid?.classList.toggle('npro-reverse',rev);direction.textContent='Reverter direção';direction.title=rev?'Direita → esquerda':'Esquerda → direita';direction.setAttribute('aria-pressed',rev?'true':'false');const light=saved('light')==='1';document.body.classList.toggle('npro-light',light);theme.textContent=light?'Modo escuro':'Modo claro';theme.setAttribute('aria-pressed',light?'true':'false');alert.textContent='Alerta de branco';alert.setAttribute('aria-pressed',state.alerts?'true':'false');sound.textContent='Fogos com som';sound.setAttribute('aria-pressed',state.sound?'true':'false');};
+ const menu=$('nx6-menu-open');if(menu?.parentElement)menu.before(theme);
+ const grid=$('nx6-grid');const refresh=()=>{const rev=saved('reverse')==='1';grid?.classList.toggle('npro-reverse',rev);direction.textContent='Reverter direção';direction.title=rev?'Direita → esquerda':'Esquerda → direita';direction.setAttribute('aria-pressed',rev?'true':'false');const light=saved('light')==='1';document.body.classList.toggle('npro-light',light);theme.innerHTML=light?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 15.1A9 9 0 0 1 8.9 3.2 9 9 0 1 0 20.8 15.1Z"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>';theme.title=light?'Ativar modo escuro':'Ativar modo claro';theme.setAttribute('aria-label',theme.title);theme.setAttribute('aria-pressed',light?'true':'false');alert.textContent='Alerta de branco';alert.setAttribute('aria-pressed',state.alerts?'true':'false');sound.textContent='Fogos com som';sound.setAttribute('aria-pressed',state.sound?'true':'false');};
  direction.onclick=()=>{saved('reverse',saved('reverse')==='1'?'0':'1');refresh();};
  theme.onclick=()=>{saved('light',saved('light')==='1'?'0':'1');refresh();};
  alert.onclick=async()=>{state.alerts=!state.alerts;saved('alerts',state.alerts?'1':'0');if(state.alerts){unlock();if('Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission();}catch{}}}refresh();};

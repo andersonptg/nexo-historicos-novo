@@ -33,9 +33,9 @@
   }
   function turnDark(){if(document.body.classList.contains('npro-light')&&theme)theme.click();}
   function attach(){const next=document.getElementById('npro-toolbar');if(!next||next===toolbar)return;toolbar=next;
-   theme=toolbar.querySelector('button:nth-child(2)');
+   theme=document.getElementById('nx1620-theme')||toolbar.querySelector('[data-nx130-icon="theme"]');
    button=document.createElement('button');button.type='button';button.id='nexo-space-toggle';button.textContent='✦ Modo espaço';button.title='Ativar ou desativar estrelas em movimento';
-   if(theme)theme.after(button);else toolbar.append(button);
+   const direction=toolbar.querySelector('[data-nx130-icon="direction"]');if(direction)direction.after(button);else toolbar.append(button);
    theme?.addEventListener('click',()=>{if(wanted){save(false);sync();}},true);
    button.addEventListener('click',()=>{if(wanted){save(false)}else{turnDark();save(true)}sync()});
    if(wanted) {turnDark();save(true);}sync();

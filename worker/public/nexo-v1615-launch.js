@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const root=document.documentElement, KEY='nexo-v1619-seen';
+const root=document.documentElement, KEY='nexo-v1620-seen';
 // Same sprite/order as the V144 card; no changes to its main-page spin logic.
 const ORDER=[3,12,4,0,11,5,10,6,14,1,8,7,9,2,13];
 let show=true;try{show=sessionStorage.getItem(KEY)!=='1';}catch{}

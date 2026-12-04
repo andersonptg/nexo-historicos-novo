@@ -2,7 +2,7 @@
 (()=>{
 'use strict';
 const ORDER=[3,12,4,0,11,5,10,6,14,1,8,7,9,2,13], N=ORDER.length;
-const CYCLE=2600, SPIN=2300;
+const SPIN=2300, HOLD=3000, CYCLE=SPIN+HOLD;
 const mod=x=>((x%N)+N)%N;
 const ease=t=>1-Math.pow(1-Math.max(0,Math.min(1,t)),3);
 function plan(from,random=Math.random){
@@ -10,7 +10,7 @@ function plan(from,random=Math.random){
  return {target,travel:2*N+mod(target-from)};
 }
 function position(from,round,elapsed){return from+round.travel*ease(elapsed/SPIN);}
-if(typeof module==='object'&&module.exports){module.exports={ORDER,CYCLE,SPIN,mod,ease,plan,position};return;}
+if(typeof module==='object'&&module.exports){module.exports={ORDER,CYCLE,SPIN,HOLD,mod,ease,plan,position};return;}
 window.NexoReel1618={start(reel){
  const belt=reel.querySelector('.nx1615-belt'),first=belt.querySelector('.nx1615-stone'),second=first?.nextElementSibling;
  if(!first||!second)return ()=>{};
