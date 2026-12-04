@@ -2,7 +2,7 @@
 (()=>{
 'use strict';
 const ORDER=[3,12,4,0,11,5,10,6,14,1,8,7,9,2,13], N=ORDER.length;
-const CYCLE=2000, SPIN=1560;
+const CYCLE=2600, SPIN=2300;
 const mod=x=>((x%N)+N)%N;
 const ease=t=>1-Math.pow(1-Math.max(0,Math.min(1,t)),3);
 function plan(from,random=Math.random){
