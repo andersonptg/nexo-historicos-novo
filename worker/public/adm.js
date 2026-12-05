@@ -45,7 +45,7 @@ function bind(){
  $('undo-pattern').onclick=()=>{const x=parsePattern();x.pop();$('st-pattern').value=x.join(', ');renderPattern()};
  $('st-pattern').oninput=renderPattern;
  $('login-form').onsubmit=e=>{e.preventDefault();(async()=>{const error=$('login-error');error.textContent='';try{await api('login',payload('POST',{password:$('password').value}));window.NexoSessionV145?.login();$('password').value='';await reload();showMain()}catch(ex){error.textContent=ex?.message||String(ex)}})()};
- $('logout').onclick=()=>call(async()=>{await api('logout',{method:'POST'});window.NexoSessionV145?.logout();model=null;showLogin()});
+ $('logout').onclick=()=>call(async()=>{await api('logout',{method:'POST'});window.NexoSessionV145?.logout();model=null;location.replace("/entrar.html")});
  $('menu').onclick=()=>{$('sidebar').classList.toggle('open')};
  document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>page(b.dataset.page));
  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>page(b.dataset.go));

@@ -11,6 +11,28 @@ test('V144: simulacao decorativa Blitz, ordem, sorteio sem cor repetida, freio e
  }
  assert.equal(m.ease(0),0);assert.equal(m.ease(1),1);assert(m.ease(.25)>1-m.ease(.75));
  assert.doesNotMatch(code,/\bfetch\s*\(|XMLHttpRequest|\/api\//);assert.match(code,/n67-platform-cards \.n67-platform-card/);assert.match(code,/Simulação/);
- const html=read('historicos.html');assert.match(html,/nexo-v144-card\.js\?v=144/);assert.match(html,/nexo-v144-card\.css\?v=144/);assert.match(html,/nexo-v145-session\.js/);assert.match(html,/nexo-v141-launch\.js/);
+ const html=read('historicos.html');
+ const assets=Array.from(
+  html.matchAll(/\b(?:src|href)="([^"]+)"/g),
+  m=>new URL(m[1],'https://nexo.invalid')
+ );
+ for(const file of [
+  'nexo-v144-card.js',
+  'nexo-v144-card.css',
+  'nexo-v145-session.js'
+ ]){
+  assert.equal(assets.filter(u=>
+   u.origin==='https://nexo.invalid' &&
+   u.pathname==='/'+file
+  ).length,1);
+  assert(read(file).length>0);
+ }
+ const launch=assets.filter(u=>
+  u.origin==='https://nexo.invalid' &&
+  /^\/nexo-v\d+-launch\.js$/.test(u.pathname)
+ );
+ assert.equal(launch.length,1);
+ assert(read(launch[0].pathname.slice(1)).length>0);
+
  const sw=read('nexo-pro-sw.js');assert.match(sw,/nexo-pro-public-v145/);assert.match(sw,/nexo-v144-stones\.webp/);
 });

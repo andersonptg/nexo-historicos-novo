@@ -1,3 +1,4 @@
+import {ownerMode,ownerSession} from './nexo-owner-v160.js';
 /* NEXO V145: signed sliding session with individual server-side revocation. */
 export const SESSION_TTL=30*24*60*60;
 export const RENEW_AFTER=24*60*60;
@@ -12,6 +13,7 @@ const revokeKey=id=>'nexo-v145/security/revoked/'+id+'.json';
 const legacyKey=async(value,env)=>'nexo-v145/security/legacy-revoked/'+await sign('nexo-v145-legacy:'+value,env)+'.json';
 export const sessionCookie145=(value,maxage)=>`nexo_adm_v3=${value}; HttpOnly; Secure; SameSite=Strict; Path=/api/adm; Max-Age=${maxage}`;
 export async function readSession145(req,env){
+ if(ownerMode(env))return ownerSession(req,env);
  if(!ready(env)||!env.R2)return null;
  const value=(req.headers.get('Cookie')||'').match(/(?:^|;\s*)nexo_adm_v3=([^;]+)/)?.[1];if(!value)return null;
  const t=now();let m=/^v145\.([a-f0-9]{32})\.(\d{10})\.([a-f0-9]{64})$/.exec(value);
@@ -34,7 +36,7 @@ export async function issueSession145(env,session=null){
  const exp=now()+SESSION_TTL,stamp=String(exp),sig=await sign('nexo-v145:'+id+':'+stamp,env);
  return {value:'v145.'+id+'.'+stamp+'.'+sig,expires_at:exp};
 }
-export const shouldRenew145=session=>!!session&&(session.legacy||session.expires_at<=now()+SESSION_TTL-RENEW_AFTER);
+export const shouldRenew145=session=>!!session&&!session.owner160&&(session.legacy||session.expires_at<=now()+SESSION_TTL-RENEW_AFTER);
 export async function revokeSession145(session,env){
  if(!session)return;
  const id=session.id||(await sign('nexo-v145-migrate:'+session.value,env)).slice(0,32);

@@ -9,7 +9,34 @@
   },
   "assets": {
     "directory": "./worker/public",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/",
+      "/index",
+      "/index.html",
+      "/historicos",
+      "/historicos.html",
+      "/plataforma",
+      "/plataforma.html",
+      "/api/membros-v159/*",
+      "/api/public/plataformas-v158*",
+      "/api/adm/*",
+      "/adm*",
+      "/brabet-branco*",
+      "/brabet-cores*",
+      "/branco-vip*",
+      "/controle-termux*",
+      "/crash-studio*",
+      "/fortune-studio*",
+      "/nexo-cloud-legacy-v117*",
+      "/nexo-free*",
+      "/nexo-history-publication*",
+      "/nexo-local-adm-v117*",
+      "/nexo-manual*",
+      "/nexo-plataformas-adm*",
+      "/nexo-membros-adm*",
+      "/nexo-social*"
+    ]
   },
   "r2_buckets": [
     {
@@ -19,8 +46,14 @@
   ],
   "durable_objects": {
     "bindings": [
-      {"name": "NEXO_FREE_V90", "class_name": "NexoFreeV90"},
-      {"name":"NEXO_HISTORY_PUB_V146","class_name":"NexoHistoryPubV146"},
+      {
+        "name": "NEXO_FREE_V90",
+        "class_name": "NexoFreeV90"
+      },
+      {
+        "name": "NEXO_HISTORY_PUB_V146",
+        "class_name": "NexoHistoryPubV146"
+      },
       {
         "name": "NEXO_COORDINATOR",
         "class_name": "NexoCoordinator"
@@ -44,17 +77,39 @@
         "NexoCloudCollector"
       ]
     },
-    {"tag":"nexo_free_v90_sqlite","new_sqlite_classes":["NexoFreeV90"]},
-    {"tag":"nexo_history_pub_v146_sqlite","new_sqlite_classes":["NexoHistoryPubV146"]}
+    {
+      "tag": "nexo_free_v90_sqlite",
+      "new_sqlite_classes": [
+        "NexoFreeV90"
+      ]
+    },
+    {
+      "tag": "nexo_history_pub_v146_sqlite",
+      "new_sqlite_classes": [
+        "NexoHistoryPubV146"
+      ]
+    }
   ],
   "vars": {
     "NEXO_ACTIVE_GAME": "blitz-double",
     "NEXO_CLOUD_AUTOSTART": "1",
     "NEXO_CORES_LOCAL_RETIRED": "1",
     "NEXO_CLOUD_MAIN_BRIDGE": "1",
-    "NEXO_BLITZ_ONLY_V119": "1"
+    "NEXO_BLITZ_ONLY_V119": "1",
+    "NX159_API_KEY": "AIzaSyCNHiIQgR6Tn47Ti5NWmWzRyGs4uFw-d30",
+    "NX159_AUTH_DOMAIN": "nexo-membros.firebaseapp.com",
+    "NX159_PROJECT_ID": "nexo-membros",
+    "NX159_APP_ID": "1:806861928034:web:c56946e5de052ad57c433b",
+    "NX160_OWNER_MODE": "1"
   },
   "browser": {
     "binding": "NEXO_COLORS_BROWSER"
-  }
+  },
+  "d1_databases": [
+    {
+      "binding": "NEXO_MEMBROS",
+      "database_name": "nexo-membros-v159",
+      "database_id": "d569c3f8-dc78-4636-a60c-31db7283f055"
+    }
+  ]
 }
