@@ -34,6 +34,7 @@ import {crashV3Admin} from './crash-v3.js';
 import {fortuneAdmin} from './nexo-fortune-v71-server.js';
 import {captureAdmin,queueCapture,drainCaptureQueue,confirmedEntryText} from './nexo-colors-capture-v2.js';
 import {historyTextV102,updateHistoryBarV101} from './nexo-history-bar-v101.js';
+import {CASA_IDS,CASA_KEY,CASA_DEFAULT,casaRows,casaAdvance,casaReset,casaMatch,casaEntryText,casaReplay} from './nexo-casas-v163.js';
 const ROOT='nexo-v3/';
 const K={settings:ROOT+'admin/settings.json',strategies:ROOT+'admin/strategies.json',groups:ROOT+'telegram/groups.json',media:ROOT+'media/catalog.json',bot:ROOT+'telegram/bot-encrypted.json',owner:ROOT+'telegram/owner.json',pair:ROOT+'telegram/pair.json'};
 const activeGame=env=>env?.NEXO_ACTIVE_GAME==='blitz-double'?'blitz-double':'brabet-double';
@@ -802,16 +803,17 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
  if(type==='attention'&&!await permitAttentionV121(env,strategy.gameId))return;
  const global=globalCache||await globalDoc(env),key=GLOBAL_MAP[type],template=global?.templates?.[key];
  const globalSaved=template?.saved===true;
- const savedText=globalSaved?template.text:(strategy.messages?.[type]||'');
+ const casaEntry=!!strategy.nxCasa&&['entry_black','entry_red','entry_white'].includes(type);
+ const savedText=casaEntry?casaEntryText(strategy.target,strategy.maxGale):globalSaved?template.text:(strategy.messages?.[type]||'');
  const message=String(savedText||'').trim()?savedText:defaultSignalText(key);
- const media=globalSaved?{type:template.type,assetId:template.assetId}:(strategy.media?.[type]||{type:'text'});
+ const media=casaEntry?{type:'text',assetId:''}:globalSaved?{type:template.type,assetId:template.assetId}:(strategy.media?.[type]||{type:'text'});
  const evt={runSession:settings.runSession||'',id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
   const galeLineV99=galeTextV99(evt.gameId,global.galeFormat,type,galeStones);
   if(galeLineV99!==null){evt.message=galeLineV99;evt.media={type:'text',assetId:''};evt.showStoneBeforeMedia=false;}
   if(evt.gameId==='blitz-double'&&global.galeFormat==='stones'&&entryRoundId&&Array.isArray(galeStones)&&galeStones.length){
    evt.historyBarV101={entryId:strategy.id+'_'+entryRoundId+'_'+(strategy.target==='red'?'entry_red':strategy.target==='white'?'entry_white':'entry_black'),stones:galeStones,replyEntryV103:global.replyEntryV103===true};
   }
-  if(evt.gameId==='blitz-double'&&['entry_black','entry_red'].includes(type)&&global.sendMainEntryV102===false)evt.hideMainEntryV102=true;
+  if(!casaEntry&&evt.gameId==='blitz-double'&&['entry_black','entry_red'].includes(type)&&global.sendMainEntryV102===false)evt.hideMainEntryV102=true;
   if(['entry_black','entry_red','entry_white'].includes(type)){
    if(global.registration?.enabled===true)evt.registration=global.registration;
    const after=global?.afterPattern||{enabled:true,text:V12_2_AFTER_PATTERN_DEFAULT};
@@ -835,6 +837,32 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
  if(settings.botEnabled&&evt.gameId==='blitz-double'&&['win_black','win_red','win_white','red'].includes(evt.type)){try{const captureEvent={...evt,entryRoundId};if(await queueCapture(env,captureEvent)){if(typeof onCaptureQueued==='function')onCaptureQueued(captureEvent);}}catch(e){console.warn('Fila Cores: falha isolada');}}
  console.log('NEXO V26.4 EVENTO',JSON.stringify({type,seq:r.seq,totalMs:Date.now()-v26FireStart,preDespachoMs:v26EventSavedAt-v26FireStart,despachoMs:Date.now()-v26EventSavedAt}));
 }
+// NEXO_V163_CASAS: configuração exclusiva; nunca grava catálogo legado.
+async function nxCasaConfig(env){return activeGame(env)==='blitz-double'?getDoc(env,CASA_KEY,CASA_DEFAULT):CASA_DEFAULT;}
+async function nxCasaAll(env,all,c=null){return [...casaRows(c||await nxCasaConfig(env)),...all];}
+async function nxCasaAdmin(req,env){
+ if(activeGame(env)!=='blitz-double')return err('Identificador exclusivo Blitz.',409);
+ let c=await nxCasaConfig(env);
+ if(req.method==='POST'){
+  const b=await req.json().catch(()=>null);
+  if(typeof b?.enabled!=='boolean'||![0,1,2].includes(b.maxGale))return err('Configuração inválida.');
+  if(c.enabled&&b.enabled&&b.maxGale!==c.maxGale)return err('Pause antes de alterar o limite.',409);
+  if(c.enabled!==b.enabled||c.maxGale!==b.maxGale){
+   const latest=await recentR2(env,'blitz-double'),gs=await getDoc(env,v11GameKey('blitz-double'),null);
+   const anchor=Math.max(Number(gs?.lastSeq||0),0,...(latest.items||[]).map(x=>Number(x.seq)||0));
+   c={enabled:b.enabled,maxGale:b.maxGale,generation:crypto.randomUUID(),anchor,updatedAt:now()};
+   // Pausa impede novos ciclos. Reativação estabelece cursor novo, sem sinais retroativos.
+   if(c.enabled){for(const id of Object.values(CASA_IDS))await putDoc(env,runtimeKey(id),{lastSeq:anchor,recent:[],active:null,attentionEventId:null});}
+   await putDoc(env,CASA_KEY,c);
+   if(!c.enabled){for(const id of Object.values(CASA_IDS))await v11DropStrategyBlocks(env,id);}
+  }
+ }else if(req.method!=='GET')return err('Método inválido',405);
+ const day=dayBR(),data=await getDoc(env,'nexo-v1/games/blitz-double/days/'+day+'.json',{items:[]});
+ const live=Object.fromEntries(await Promise.all(Object.entries(CASA_IDS).map(async ([k,id])=>[k,await scoreRead(env,id,day)])));
+ const state=await getDoc(env,v11GameKey('blitz-double'),null),tracker=state?.nxCasa?.generation===c.generation?state.nxCasa:null;
+ return json({ok:true,version:163,config:c,day,live,history:casaReplay(data.items||[],c.maxGale),house:c.enabled?tracker?.house??0:null,tail:c.enabled?tracker?.tail??[]:[],owner:state?.ownerId||null});
+}
+
 async function simulate(s,rows){const state={recent:[],active:null};const score=scoreDefault(dayBR());const events=[];
  for(const r of [...rows].sort((a,b)=>(a.seq||0)-(b.seq||0)||a.minute_epoch-b.minute_epoch)){
    if(state.active){const a=state.active;let type;
@@ -857,7 +885,7 @@ export async function resetAfterCatchup(env,game,records){
  if(!records.length)return;
  const maxSeq=Math.max(...records.map(r=>Number(r.seq)||0));
  if(maxSeq<=0)return;
- const strategies=(await getDoc(env,strategyStorage(env),[])).filter(s=>!s.archived&&s.gameId===game.id);
+ const strategies=(await nxCasaAll(env,await getDoc(env,strategyStorage(env),[]))).filter(s=>!s.archived&&s.gameId===game.id);
  const prior=await getDoc(env,v11GameKey(game.id),null);
  if(prior&&maxSeq<=Number(prior.lastSeq||0))return;
  // V24: com dezenas de estrategias, uma unica marcacao de cursor basta.
@@ -908,10 +936,12 @@ async function confirmedGreenV119(env,settings,old,r,type){
  const confirmations=await Promise.all(targets.map(chat=>getDoc(env,sentKey(id+'_'+chat.replace('-','m')),null)));
  return confirmations.every(Boolean);
 }
-async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,allStrategies=[],diagnostics=null){
+async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,allStrategies=[],diagnostics=null,casaRaw=CASA_DEFAULT){
  const ordered=[...records].filter(r=>Number.isInteger(r.seq)).sort((a,b)=>a.seq-b.seq);
  if(!ordered.length)return;
  const gameState=await getDoc(env,v11GameKey(game.id),{ownerId:null,lastSeq:0});
+ const casaConfig={...casaRaw,anchor:Math.max(Number(casaRaw.anchor||0),Number(gameState.lastSeq||0))};
+ let casa=gameState.nxCasa||null;
  const fresh=ordered.filter(r=>r.seq>Number(gameState.lastSeq||0));
  if(!fresh.length)return;
  // V26.5: configuracoes independentes lidas simultaneamente.
@@ -951,10 +981,14 @@ async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,
  if(!ownerId){const oldOwner=strategies.find(s=>states.get(s.id)?.active);if(oldOwner)ownerId=oldOwner.id;}
  for(const s of strategies){const st=states.get(s.id);if(st?.active&&s.id!==ownerId){st.active=null;refreshed.add(s.id)}}
  for(const r of fresh){
+  const casaStep=casaAdvance(casa,r,casaConfig);casa=casaStep.state;
+  const casaHit=r.seq===fresh.at(-1).seq?casaStep.hit:null;
+  if(casaStep.gap&&Object.values(CASA_IDS).includes(ownerId)){const prev=states.get(ownerId);if(prev){prev.active=null;refreshed.add(ownerId);}ownerId=null;}
   // V25: mesmo resultado, padrao e historico geram a mesma verificacao.
   // Compartilhar a verificacao evita milhares de repeticoes em regras iguais.
   const patternCache=new Map();
   const matches=(st,s,almost=false)=>{
+   if(s.nxCasa)return casaMatch(s,casaHit,almost);
    const pattern=almost?s.pattern.slice(0,-1):s.pattern;
    const tail=pattern.length>1?(st.recent||[]).slice(-(pattern.length-1)):[];
    const key=pattern.join('\u001f')+'|'+(s.jokerWhite?'1':'0')+'|'+[...tail,r].map(x=>String(x.number)+':'+x.color).join(',');
@@ -965,7 +999,7 @@ async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,
   };
   let closedInThisRound=false;
   const preferred=!ownerId?strategies.find(s=>{const st=states.get(s.id);return st&&r.seq>Number(st.lastSeq||0)&&matches(st,s)}):null;
-  const nextV119=env.NEXO_BLITZ_ONLY_V119==='1'&&game.id==='blitz-double'?handoffCandidate(strategies,states,ownerId,r,matches,fresh.at(-1),deadlineAtMs):null;
+  const nextV119=env.NEXO_BLITZ_ONLY_V119==='1'&&game.id==='blitz-double'?handoffCandidate(strategies.filter(s=>!s.nxCasa),states,ownerId,r,matches,fresh.at(-1),deadlineAtMs):null;
   const events=[],scoreDirty=new Set(),runtimeDirty=new Set();
   if(game.id==='blitz-double'&&preferred){
    for(const id of await cancelBeforeEntryV122(strategies,states,r,preferred,(id,event)=>dismissAttention(env,id,event)))runtimeDirty.add(id);
@@ -986,11 +1020,12 @@ async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,
     const a=st.active;let type;
     if(r.color==='white'){type='win_white';(await scoreFor(s)).white++}
     else if(r.color===s.target){type=s.target==='red'?'win_red':'win_black';(await scoreFor(s)).green++}
+    else if(s.nxCasa==='white'&&a.step<3){a.step++;type=null;}
     else if(a.step<s.maxGale){a.step++;type='gale'+a.step;(await scoreFor(s))[type]++}
     else{type='red';(await scoreFor(s)).red++}
     scoreDirty.add(s.id);runtimeDirty.add(s.id);
-    events.push({s,r,type,step:a.step,entryRoundId:a.roundId,galeStones:galeStoneV99(a,r)});
-    if(['red','win_white','win_red','win_black'].includes(type)){st.active=null;ownerId=null;closedInThisRound=true;}
+    if(type)events.push({s,r,type,step:a.step,entryRoundId:a.roundId,galeStones:galeStoneV99(a,r)});
+    if(['red','win_white','win_red','win_black'].includes(type)){if(s.nxCasa&&type!=='red')casa=casaReset(casa);st.active=null;ownerId=null;closedInThisRound=true;}
    }else if(!ownerId&&!closedInThisRound&&full&&(!preferred||preferred.id===s.id)){
     st.active={step:0,roundId:r.id,galeStones:[]};ownerId=s.id;
     (await scoreFor(s)).entries++;scoreDirty.add(s.id);runtimeDirty.add(s.id);
@@ -1028,7 +1063,7 @@ async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,
    }
   }
   if(diagnostics)diagnostics.deliveryMs=(diagnostics.deliveryMs||0)+Date.now()-deliveryStarted;
-  await putDoc(env,v11GameKey(game.id),{ownerId,lastSeq:r.seq,updatedAt:now()});
+  await putDoc(env,v11GameKey(game.id),{ownerId,lastSeq:r.seq,updatedAt:now(),...(casaConfig.enabled?{nxCasa:casa}:{})});
   analysisStarted=Date.now();
  }
 }
@@ -1036,14 +1071,15 @@ async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,
 export async function processNewRounds(env,game,records,deadlineAtMs=0,diagnostics=null){
  if(!env.R2||!records.length)return;
  const controlV97=await getDoc(env,K.settings,settingsDefault);if(!controlV97.botEnabled)return;
- const allStrategies=await getDoc(env,strategyStorage(env),[]);
+ const casaRaw=game.id==='blitz-double'?await nxCasaConfig(env):CASA_DEFAULT;
+ const allStrategies=await nxCasaAll(env,await getDoc(env,strategyStorage(env),[]),casaRaw);
  const strategies=allStrategies.filter(s=>s.enabled&&!s.archived&&s.gameId===game.id);
  if(!strategies.length)return;
  // V24: snapshot persistente para bases grandes. O modo rapido, uma vez
  // iniciado, continua valido mesmo apos pausar diversas estrategias.
  const fastSnapshot=await getDoc(env,v24SnapshotKey(game.id),null);
  if(allStrategies.length>64||strategies.length>48||fastSnapshot?.version===24)
-  return v24ProcessMany(env,game,records,deadlineAtMs,strategies,fastSnapshot,allStrategies,diagnostics);
+  return v24ProcessMany(env,game,records,deadlineAtMs,strategies,fastSnapshot,allStrategies,diagnostics,casaRaw);
  const settings=await getDoc(env,K.settings,settingsDefault);
  const ordered=[...records].filter(x=>Number.isInteger(x.seq)).sort((a,b)=>a.seq-b.seq);
  if(!ordered.length)return;
@@ -1056,6 +1092,8 @@ export async function processNewRounds(env,game,records,deadlineAtMs=0,diagnosti
   states.set(s.id,state);scoreMap.set(s.id,await scoreRead(env,s.id));
  }
  const gameState=await getDoc(env,v11GameKey(game.id),{ownerId:null,lastSeq:0});
+ const casaConfig={...casaRaw,anchor:Math.max(Number(casaRaw.anchor||0),Number(gameState.lastSeq||0))};
+ let casa=gameState.nxCasa||null;
  let ownerId=states.get(gameState.ownerId)?.active?gameState.ownerId:null;
  let attentionOwnerId=strategies.find(s=>states.get(s.id)?.attentionEventId)?.id||null;
  // Compatibilidade: uma entrada ativa na V10 continua sendo dona do ciclo.
@@ -1065,11 +1103,15 @@ export async function processNewRounds(env,game,records,deadlineAtMs=0,diagnosti
   if(st?.active&&s.id!==ownerId)st.active=null;
  }
  for(const r of ordered){
+  const casaStep=casaAdvance(casa,r,casaConfig);casa=casaStep.state;
+  const casaHit=r.seq===ordered.at(-1).seq?casaStep.hit:null;
+  if(casaStep.gap&&Object.values(CASA_IDS).includes(ownerId)){const prev=states.get(ownerId);if(prev)prev.active=null;ownerId=null;}
+  const casaMatches=(st,s,almost=false)=>s.nxCasa?casaMatch(s,casaHit,almost):matchPat([...(st.recent||[]),r],almost?s.pattern.slice(0,-1):s.pattern,s.jokerWhite);
   let closedInThisRound=false;
-  const nextV119=env.NEXO_BLITZ_ONLY_V119==='1'&&game.id==='blitz-double'?handoffCandidate(strategies,states,ownerId,r,(st,s)=>matchPat([...(st.recent||[]),r],s.pattern,s.jokerWhite),ordered.at(-1),deadlineAtMs):null;
+  const nextV119=env.NEXO_BLITZ_ONLY_V119==='1'&&game.id==='blitz-double'?handoffCandidate(strategies.filter(s=>!s.nxCasa),states,ownerId,r,casaMatches,ordered.at(-1),deadlineAtMs):null;
   let greenV119=null;
   // Se mais de uma estratégia casar na mesma rodada, priorizar a primeira da lista.
-  const preferred=!ownerId?strategies.find(s=>{const st=states.get(s.id);return st&&r.seq>Number(st.lastSeq||0)&&matchPat([...(st.recent||[]),r],s.pattern,s.jokerWhite)}):null;
+  const preferred=!ownerId?strategies.find(s=>{const st=states.get(s.id);return st&&r.seq>Number(st.lastSeq||0)&&casaMatches(st,s)}):null;
   if(game.id==='blitz-double'&&preferred){
    await cancelBeforeEntryV122(strategies,states,r,preferred,(id,event)=>dismissAttention(env,id,event));
    attentionOwnerId=null;
@@ -1078,8 +1120,8 @@ export async function processNewRounds(env,game,records,deadlineAtMs=0,diagnosti
    const state=states.get(s.id);if(!state||r.seq<=Number(state.lastSeq||0))continue;
    const score=scoreMap.get(s.id);const actions=[];
    const history=[...(state.recent||[]),r];
-   const full=matchPat(history,s.pattern,s.jokerWhite);
-   const almost=!attentionPaused(global,game.id)&&global.templates?.attention?.saved===true&&s.pattern.length>=2&&matchPat(history,s.pattern.slice(0,-1),s.jokerWhite);
+   const full=casaMatches(state,s);
+   const almost=!attentionPaused(global,game.id)&&global.templates?.attention?.saved===true&&s.pattern.length>=2&&casaMatches(state,s,true);
    if(state.attentionEventId&&(full||!almost||ownerId||preferred||!settings.botEnabled)){
     try{await dismissAttention(env,s.id,state.attentionEventId)}
     catch(e){console.warn('V11 attention cleanup:',String(e.message||e).slice(0,100))}
@@ -1091,11 +1133,12 @@ export async function processNewRounds(env,game,records,deadlineAtMs=0,diagnosti
     const a=state.active;let type;
     if(r.color==='white'){type='win_white';score.white++}
     else if(r.color===s.target){type=s.target==='red'?'win_red':'win_black';score.green++}
+    else if(s.nxCasa==='white'&&a.step<3){a.step++;type=null;}
     else if(a.step<s.maxGale){a.step++;type='gale'+a.step;score[type]++}
     else{type='red';score.red++}
-    actions.push({type,step:a.step,entryRoundId:a.roundId,galeStones:galeStoneV99(a,r)});
+    if(type)actions.push({type,step:a.step,entryRoundId:a.roundId,galeStones:galeStoneV99(a,r)});
     if(['red','win_white','win_red','win_black'].includes(type)){
-     state.active=null;ownerId=null;closedInThisRound=true;
+     if(s.nxCasa&&type!=='red')casa=casaReset(casa);state.active=null;ownerId=null;closedInThisRound=true;
     }
    }else if(!ownerId&&!closedInThisRound&&full&&(!preferred||preferred.id===s.id)){
     state.active={step:0,roundId:r.id,galeStones:[]};ownerId=s.id;score.entries++;
@@ -1119,7 +1162,7 @@ export async function processNewRounds(env,game,records,deadlineAtMs=0,diagnosti
     else{st.active=null;ownerId=null;score.entries--;await Promise.all([putDoc(env,runtimeKey(nextV119.id),st),putDoc(env,scoreKey(nextV119.id),score)]);}
    }
   }
-  await putDoc(env,v11GameKey(game.id),{ownerId,lastSeq:r.seq,updatedAt:now()});
+  await putDoc(env,v11GameKey(game.id),{ownerId,lastSeq:r.seq,updatedAt:now(),...(casaConfig.enabled?{nxCasa:casa}:{})});
  }
 }
 async function registerWebhook(req,env){
@@ -1258,6 +1301,7 @@ export async function routeAdmin(req,env,url){
  }
  if(path==='/api/adm/local-control-panel'&&req.method==='GET')return Response.redirect(new URL('/controle-termux',req.url),302); // NEXO_TERMO_CONTROL_PUBLIC_SHELL
  if(!await authenticated(req,env))return err('Entre com a senha de administrador.',401);
+ if(path==='/api/adm/casas-v163')return nxCasaAdmin(req,env);
  const nx158Reply=await platformsAdmin(req,env,url);if(nx158Reply)return nx158Reply;
  if(path==='/api/adm/reactions-v125')return await reactionsAdmin(req,env,url);
  if(path==='/api/adm/history-cores-v123')return await historyPanelV123(req,env); // NEXO_V123_HISTORY_PANEL
@@ -1906,7 +1950,7 @@ async function runPurgeQueue(env){
 }
 export async function scheduledAdmin(env){
  if(!env.R2)return;
- const st=await getDoc(env,K.settings,settingsDefault),strategies=await getDoc(env,strategyStorage(env),[]);
+ const st=await getDoc(env,K.settings,settingsDefault),strategies=await nxCasaAll(env,await getDoc(env,strategyStorage(env),[]));
  // V24: sem leitura de centenas de placares a CADA MINUTO.
  // scoreRead() ja devolve placar zerado quando o dia muda; no proximo
  // evento o placar do dia e persistido. Sem apagar placares anteriores.
