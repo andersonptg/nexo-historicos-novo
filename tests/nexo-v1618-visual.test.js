@@ -13,7 +13,20 @@ test('V161.8: decorative splash cycles in 5.3s, decelerates, all 15 targets poss
  }
  const launch=read('nexo-v1615-launch.js');assert.match(launch,/DURATION=12000/);assert.match(launch,/NexoReel1618\.start\(reel\)/);assert.match(launch,/stopReel\(\)/);
  assert.match(read('nexo-v1615-launch.css'),/nx1618-reel.*animation:none/);
- assert.match(read('nexo-v144-card.js'),/nexo-v1618-blitz\.webp/);assert.match(read('nexo-v144-card.css'),/max-width:560px/);assert(existsSync('worker/public/nexo-v1618-blitz.webp'));
+ // NEXO V7.1: a vitrine agora usa o botão nativo com roleta decorativa.
+ const card=read('nexo-v144-card.js'), ui=read('nexo-ui-v7.css');
+ assert.match(card,/NEXO_CARD_V7/);
+ assert.match(card,/nxv7-blitz/);
+ assert.match(card,/nxv7-reel/);
+ assert.match(card,/nxv7-cta/);
+ assert.match(card,/ABRIR HISTÓRICO/);
+ assert.match(card,/setAttribute\('aria-hidden','true'\)/);
+ assert.match(card,/card\.append\(reel,cta\)/);
+ assert.doesNotMatch(card,/card\.onclick\s*=/);
+ assert.match(ui,/\.nxv7-blitz:active/);
+ assert.match(ui,/\.nxv7-blitz:focus-visible/);
+ assert.match(ui,/prefers-reduced-motion/);
+ assert.match(read('historicos.html'),/nexo-ui-v7\.css/);
  const html=read('historicos.html');assert.match(html,/nexo-v1618-reel\.js/);assert.match(html,/nexo-v1615-launch\.js/);
  assert.doesNotMatch(read('nexo-v1618-reel.js'),/\bfetch\s*\(|XMLHttpRequest|\/api\//);
 });

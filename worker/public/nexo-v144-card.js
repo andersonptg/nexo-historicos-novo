@@ -15,11 +15,11 @@ const ease=t=>1-Math.pow(1-Math.min(1,Math.max(0,t)),3);
 // Expose pure math only to the Node test, not to the website.
 if(typeof module==='object'&&module.exports){module.exports={ORDER,WAIT,mod,color,nextRound,ease};return;}
 // NEXO_V1618_STATIC: Simulação removida da vitrine; o botão original continua responsável pela navegação.
+// NEXO_CARD_V7 — preserve the existing click handler and native button.
 function mount(card){
- if(card.classList.contains('nx1618-compact'))return;
- const image=document.createElement('img');image.className='nx1618-banner';image.src='/nexo-v1618-blitz.webp';image.alt='';image.decoding='async';image.draggable=false;
- image.addEventListener('error',()=>{image.remove();card.classList.remove('nx1618-compact','nx144-blitz');card.classList.add('nx1618-fallback');},{once:true});
- card.append(image);card.classList.add('nx144-blitz','nx1618-compact');
+ if(card.classList.contains('nxv7-blitz'))return;
+ card.querySelector('.nx1618-banner')?.remove();card.classList.remove('nx1618-compact','nx144-blitz');card.classList.add('nxv7-blitz');
+ const reel=document.createElement('span');reel.className='nxv7-reel';reel.setAttribute('aria-hidden','true');const belt=document.createElement('span');belt.className='nxv7-belt';for(const n of [...ORDER,...ORDER,...ORDER]){const tile=document.createElement('span');tile.className='nxv7-stone '+(n===0?'white':n<=7?'orange':'black');tile.textContent=String(n);belt.append(tile);}reel.append(belt);const cta=document.createElement('span');cta.className='nxv7-cta';cta.textContent='ABRIR HISTÓRICO  ›';card.append(reel,cta);
 }
 function scan(){for(const card of document.querySelectorAll('#n67-platform-cards .n67-platform-card')){
  const title=card.querySelector('.nx137-title strong');if(title?.textContent.trim().toUpperCase()==='BLITZ'&&!card.classList.contains('nx1618-fallback'))mount(card);

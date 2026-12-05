@@ -42,14 +42,17 @@ body.npro-light #nxai-root{--na-bg:#f5fbff;--na-head:#e2effc;--na-ink:#102d48;--
 @media(max-height:560px){#nxai-root .nxai-hero{min-height:78px;padding:5px}#nxai-root .nxai-core{width:64px;height:64px;font-size:29px}#nxai-root .nxai-voice-options{max-height:76px}}
 @media(prefers-reduced-motion:reduce){#nxai-root :is(.nxai-orb,.nxai-core,.nxai-ring,.nxai-halo),#nxai-root.nxai-speaking :is(.nxai-orb,.nxai-core,.nxai-halo){animation:none!important;transform:none}#nxai-root.nxai-speaking :is(.nxai-orb,.nxai-core){box-shadow:0 0 20px #e0faff,0 0 36px #149cff}}
 
-/* NEXO_AI_V6: orb docks when idle; speaking avatar travels the edges without intercepting touches. */
-#nxai-root .nxai-orb,#nxai-root .nxai-core{animation:none;will-change:auto}
-#nxai-root .nxai-orb{width:clamp(65px,9vw,94px);height:clamp(65px,9vw,94px);font-size:34px;}
-#nxai-root.nxai-rest .nxai-orb{visibility:visible}
-#nxai-root .nxai-fly{position:fixed;z-index:3;left:12px;top:calc(100dvh - 154px);width:clamp(55px,8vw,86px);aspect-ratio:1;display:none;place-items:center;border-radius:50%;border:1px solid #c5faff;background:radial-gradient(circle at 32% 23%,#e3ffff,#63e3ff 15%,#177ee7 43%,#06295f 78%,#020b22);color:#f0ffff;font:italic 900 35px system-ui;text-shadow:0 0 10px white;pointer-events:none;will-change:transform;isolation:isolate}
-#nxai-root.nxai-speaking .nxai-fly{display:grid;animation:nxai-flight-v6 12s linear infinite,nxai-speech-v5 1.35s ease-in-out infinite}
-#nxai-root.nxai-speaking .nxai-core{animation:none;visibility:hidden}
-#nxai-root.nxai-speaking .nxai-orb{animation:none}
-#nxai-root:not(.nxai-speaking) :is(.nxai-orb,.nxai-core) .nxai-ring{animation-play-state:paused}
-@keyframes nxai-flight-v6{0%{transform:translate(0,0) scale(.9);opacity:1}14%{transform:translate(4vw,-18dvh) scale(1);opacity:1}32%{transform:translate(0,calc(-100dvh + 184px)) scale(.9);opacity:1}46%{transform:translate(calc(100vw - 116px),calc(-100dvh + 184px)) scale(.92);opacity:1}56%{transform:translate(calc(100vw + 100px),calc(-100dvh + 184px)) scale(.75);opacity:0}57%{transform:translate(calc(100vw + 100px),0) scale(.75);opacity:0}72%{transform:translate(calc(100vw - 118px),0) scale(.9);opacity:1}90%{transform:translate(16vw,0) scale(.94);opacity:1}100%{transform:translate(0,0) scale(.9);opacity:1}}
-@media(prefers-reduced-motion:reduce){#nxai-root.nxai-speaking .nxai-fly{display:none}#nxai-root.nxai-speaking .nxai-core{visibility:visible;animation:none!important;box-shadow:0 0 24px #e0faff,0 0 38px #149cff}}
+/* V7 keeps V6 visual assets, replaces its speaking-flight behavior. */
+#nxai-root .nxai-fly{position:fixed;z-index:3;left:0;top:0;width:68px;aspect-ratio:1;display:none;place-items:center;border-radius:50%;border:1px solid #c5faff;background:radial-gradient(circle at 32% 23%,#e3ffff,#63e3ff 15%,#177ee7 43%,#06295f 78%,#020b22);color:#f0ffff;font:italic 900 30px system-ui;text-shadow:0 0 10px white;box-shadow:0 0 20px #238eff99;pointer-events:none;will-change:transform;isolation:isolate}
+/* NEXO V7 — stationary in the conversation, gentle idle-only flight. */
+.nxai-v7-dock{position:relative!important;display:grid!important;place-items:center;flex:0 0 40px;width:40px!important;height:40px!important;border-radius:50%!important;border:1px solid #87e7ff!important;color:#efffff!important;font:italic 900 20px system-ui!important;background:radial-gradient(circle at 30% 20%,#d9ffff,#3fc6ff 24%,#0a6bcf 58%,#09234d 100%)!important;box-shadow:0 0 12px #229bff80;cursor:pointer;isolation:isolate;}
+.nxai-v7-dock-ring{position:absolute;inset:-3px;border:1px solid #73dbff;border-radius:50%;transform:rotate(-35deg) scaleY(.62);pointer-events:none}
+.nxai-v7-mic{min-width:34px;min-height:34px;border:1px solid #2c5983;border-radius:12px;background:#10263d;color:#e8f9ff;font:14px system-ui;cursor:pointer}.nxai-v7-mic[aria-pressed=true]{border-color:#68e2ff;box-shadow:0 0 10px #42cfff80}.nxai-v7-mic[hidden]{display:none!important}.nxai-v7-unavailable{opacity:.6}
+#nxai-root.nxai-v7-docked :is(.nxai-orb,.nxai-wake){display:none!important}
+#nxai-root.nxai-v7 .nxai-core{visibility:visible!important;transform:none!important;animation:none!important}
+#nxai-root.nxai-v7.nxai-speaking .nxai-core{animation:nxai-speech-v5 1.35s ease-in-out infinite!important}
+#nxai-root.nxai-v7 .nxai-fly{display:none!important;pointer-events:none!important}
+#nxai-root.nxai-v7:not(.nxai-active):not(.nxai-speaking):not([hidden]) .nxai-fly{display:grid!important;left:0;top:0;opacity:0;animation:nxai-idle-v7 32s linear infinite!important;}
+@keyframes nxai-idle-v7{0%,8%{transform:translate(var(--nxai-dock-x,20px),var(--nxai-dock-y,60px)) scale(.55);opacity:0}10%{opacity:1}24%{transform:translate(calc(100vw + 90px),26vh) scale(.8);opacity:1}25%,32%{transform:translate(calc(100vw + 90px),78vh) scale(.75);opacity:0}34%{opacity:1}43%{transform:translate(calc(100vw - 85px),60vh) scale(.85);opacity:1}53%{transform:translate(calc(100vw - 85px),22vh) scale(.85);opacity:1}55%{opacity:.35}57%{opacity:1}59%{opacity:.35}61%{opacity:1}65%{transform:translate(calc(100vw + 90px),18vh) scale(.7);opacity:0}72%{transform:translate(-90px,15vh) scale(.7);opacity:0}76%{opacity:1}85%{transform:translate(var(--nxai-dock-x,20px),var(--nxai-dock-y,60px)) scale(.55);opacity:1}88%,100%{transform:translate(var(--nxai-dock-x,20px),var(--nxai-dock-y,60px)) scale(.55);opacity:0}}
+#nxai-root.nxai-v7 .nxai-panel{bottom:auto;top:clamp(65px,13vh,120px)}
+@media(prefers-reduced-motion:reduce){#nxai-root.nxai-v7 .nxai-fly{display:none!important;animation:none!important}#nxai-root.nxai-v7.nxai-speaking .nxai-core{animation:none!important;box-shadow:0 0 24px #e0faff,0 0 38px #149cff}}

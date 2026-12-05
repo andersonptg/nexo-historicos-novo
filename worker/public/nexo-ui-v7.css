@@ -1,0 +1,22 @@
+/* V7 — native clickable card; decorative roulette is not a live result. */
+html body.n67 #n67-platform-cards{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important;max-width:680px!important;margin-inline:auto!important;}
+html body.n67 #n67-platform-cards .n67-platform-card.nxv7-blitz{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(92px,1fr)!important;align-items:center!important;gap:12px!important;max-width:none!important;width:100%!important;min-height:132px!important;height:auto!important;padding:15px!important;margin:0!important;position:relative!important;isolation:isolate;overflow:hidden!important;border:2px solid #a56aef!important;border-radius:19px!important;background:linear-gradient(145deg,#23123a,#0c0a13 75%)!important;box-shadow:0 4px 0 #51287d,0 0 18px #9d52eb42!important;text-align:left!important;cursor:pointer;touch-action:manipulation;transition:transform .16s,filter .16s,box-shadow .16s}
+html body.n67 #n67-platform-cards .nxv7-blitz:active{transform:translateY(3px);box-shadow:0 1px 0 #51287d!important;filter:brightness(.9)}
+html body.n67 #n67-platform-cards .nxv7-blitz:focus-visible{outline:3px solid #ead9ff;outline-offset:3px}
+html body.n67 #n67-platform-cards .nxv7-blitz>.nx137-title{display:grid!important;position:relative!important;z-index:2!important;gap:3px!important;min-width:0;color:#fff!important;text-align:left!important}
+html body.n67 #n67-platform-cards .nxv7-blitz .nx137-title small{font:750 clamp(11px,2.4vw,15px) system-ui!important;letter-spacing:.1em!important;color:#ded0f1!important}
+html body.n67 #n67-platform-cards .nxv7-blitz .nx137-title strong{font:900 italic clamp(23px,5vw,39px) system-ui!important;color:#ffc35c!important;letter-spacing:.02em!important}
+html body.n67 #n67-platform-cards .nxv7-blitz>.nx137-roulette,html body.n67 #n67-platform-cards .nxv7-blitz>.n67-arrow,html body.n67 #n67-platform-cards .nxv7-blitz>.npro-platform-illustration{display:none!important}
+.nxv7-reel{position:relative;display:grid;align-items:center;height:76px;overflow:hidden;border:1px solid #754aaf;border-radius:11px;background:#080a12;pointer-events:none;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+.nxv7-belt{display:flex;gap:5px;width:max-content;animation:nxv7-reel 15s linear infinite;}
+.nxv7-stone{flex:none;width:43px;height:43px;display:grid;place-items:center;border:1px solid #fff8;border-radius:8px;color:#fff;background:#232b39;font:800 16px system-ui;box-shadow:inset 0 0 8px #fff1}.nxv7-stone.orange{background:#c27a08}.nxv7-stone.white{background:#fff;color:#172030}
+.nxv7-reel::after{content:'';position:absolute;left:50%;top:8px;bottom:8px;width:2px;background:#e5c5ff;box-shadow:0 0 8px #c57cff}
+.nxv7-cta{grid-column:1/-1;display:flex;align-items:center;justify-content:center;min-height:42px;border:1px solid #c18cff;border-radius:12px;background:linear-gradient(120deg,#713cc3,#3f1f7f);color:white!important;font:800 14px system-ui;letter-spacing:.035em;pointer-events:none}
+@keyframes nxv7-reel{to{transform:translateX(-720px)}}@media(prefers-reduced-motion:reduce){.nxv7-belt{animation:none}}
+html body.n67 #nx158-platforms .nx158-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))!important;width:100%;max-width:680px!important;gap:12px!important;margin-inline:auto!important;}
+html body.n67 #nx158-platforms .nx158-tile{display:grid!important;grid-template-columns:52px minmax(0,1fr) 20px!important;align-items:center;justify-items:start;gap:12px!important;min-height:76px!important;padding:10px 12px!important;text-align:left!important;border-radius:14px!important;transition:filter .15s,transform .15s}
+html body.n67 #nx158-platforms .nx158-tile img{width:52px!important;height:52px!important;max-width:52px!important;object-fit:contain!important;grid-column:1}
+html body.n67 #nx158-platforms .nx158-tile strong{font:750 14px/1.3 system-ui!important;grid-column:2;overflow-wrap:anywhere}
+html body.n67 #nx158-platforms .nx158-arrow{grid-column:3;justify-self:end}
+html body.n67 #nx158-platforms .nx158-tile:active{transform:scale(.98);filter:brightness(.9)}
+@media(max-width:540px){html body.n67 #nx158-platforms .nx158-grid{grid-template-columns:minmax(0,1fr)!important}}
