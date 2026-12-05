@@ -4,6 +4,7 @@ import {issueChatV1} from './nexo-chat-token-v1.js';
 import {profileRouteV6} from './nexo-profile-v6-server.js';
 import {voiceV7} from './nexo-voice-v7.js';
 import {askNexoAtlas,cleanQuestion} from './nexo-ai-atlas-v2.js';
+import {brainV9} from './nexo-brain-v9.js';
 import {ownerMode,ownerConfigured,pinOwner,ownerSession,memberToken,memberDigest} from './nexo-owner-v160.js';
 const API='/api/membros-v159', ADM='/api/adm/membros-v159';
 const now=()=>Math.floor(Date.now()/1000), TTL=3600;
@@ -53,6 +54,15 @@ export async function membersRoute(req,env,url){const p=url.pathname,method=req.
  if(p===API||p.startsWith(API+'/')){if(!configured(env))return err('Cadastro ainda não configurado',503);if(method==='POST'&&req.headers.get('Origin')!==url.origin)return err('Origem inválida',403);
  if(p===API+'/config'&&method==='GET')return json({ok:true,config:config(env)});
  // NEXO_ATLAS_SUPPORT_V2
+ /* NEXO_BRAIN_V9 */ if(p===API+'/ai-brain-v9'){
+  if(method!=='POST')return err('Método inválido',405);
+  if(req.headers.get('Origin')!==url.origin)return err('Origem inválida',403);
+  const s=await session(req,env);if(!s)return err('Entre novamente',401);
+  let b;try{b=await body(req);}catch{return err('Dados inválidos');}
+  let owner=null;try{owner=await ownerSession(req,env);}catch{}
+  const r=await brainV9(env,s,owner,b);
+  return r.status===200?json({ok:true,engine:'ATLAS',answer:r.answer,...(r.action==='adm'?{action:'adm'}:{})}):err(r.error,r.status);
+ }
  if(p===API+'/ai-support'){
   if(method!=='POST')return err('Método inválido',405);
   const s=await session(req,env);if(!s)return err('Entre novamente',401);
