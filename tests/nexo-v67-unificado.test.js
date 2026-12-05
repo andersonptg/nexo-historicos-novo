@@ -17,7 +17,10 @@ test('V141: abertura direta e ADM protegido',()=>{
  assert.doesNotMatch(index,/NEXO Local|NEXO Cloud/i);
  assert.doesNotMatch(index,/href="\/adm\.html"/);
  assert.equal(manifest.start_url,'/historicos.html');
- assert.match(html,/id="nx141-launch"/);
+ // NEXO V8.1: abertura direta, sem reintroduzir o overlay antigo.
+ assert.doesNotMatch(html,/<div\b[^>]*\bid="nx141-launch"/);
+ assert.doesNotMatch(html,/<script\b[^>]*nexo-v1615-launch\.js/);
+ assert.match(html,/NEXO_NO_OLD_SPLASH_V8/);
  assert.match(html,/id="n67-start"/);
  assert.match(html,/id="n67-history"/);
  assert.match(html,/id="nx6-menu-open"/);

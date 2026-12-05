@@ -31,8 +31,13 @@ test('V144: simulacao decorativa Blitz, ordem, sorteio sem cor repetida, freio e
   u.origin==='https://nexo.invalid' &&
   /^\/nexo-v\d+-launch\.js$/.test(u.pathname)
  );
- assert.equal(launch.length,1);
- assert(read(launch[0].pathname.slice(1)).length>0);
+ // NEXO V8.1: a roleta original pertence ao botão; nenhuma abertura antiga.
+ assert.equal(launch.length,0);
+ assert.match(code,/NEXO_CARD_V8/);
+ assert.match(code,/NexoReel1618\.start\(reel\)/);
+ assert.match(code,/nx1615-stone/);
+ assert.match(read('nexo-ui-v7.css'),/nexo-v144-stones\.webp/);
+ assert.equal(assets.filter(u=>u.origin==='https://nexo.invalid'&&u.pathname==='/nexo-v1618-reel.js').length,1);
 
  const sw=read('nexo-pro-sw.js');assert.match(sw,/nexo-pro-public-v145/);assert.match(sw,/nexo-v144-stones\.webp/);
 });
