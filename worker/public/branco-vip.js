@@ -133,7 +133,21 @@ function nx155Screen(title,content,move){
  if(move){const parent=content.parentNode,next=content.nextSibling;nx155Return=()=>{if(parent.isConnected)parent.insertBefore(content,next?.parentNode===parent?next:null);};host.append(content);}else host.append(content);
  dlg.showModal();dlg.scrollTop=0;
 }
+// NEXO_V159_INTELIGENTE — visual individual com as pedras originais.
+function nx159Preview(card,id){
+ const patterns={
+  'branco-cerco':{seq:[4,6,11],name:'Cerco do Branco',roles:['Inicial','Devedora','Confirmação'],text:'Quando o 4 é seguido por qualquer pedra e depois pelo 11, a pedra central é identificada como devedora. O padrão é confirmado pelo 11. A contagem começa após a confirmação.'},
+  'branco-sucessora-4':{seq:[4,9],name:'Sucessora do 4',roles:['Inicial','Devedora'],text:'A pedra imediatamente posterior ao 4 é identificada como devedora. A regra é confirmada no momento em que essa pedra aparece, sem exigir o número 11.'},
+  'branco-antecessora-11':{seq:[8,11],name:'Antecessora do 11',roles:['Devedora','Confirmação'],text:'A pedra imediatamente anterior ao 11 é identificada como devedora. A regra é confirmada quando aparece o 11, sem exigir o número 4.'}
+ };const p=patterns[id];if(!p)return;
+ const source=card.querySelector('.nx154-actions');if(!source||source.querySelector('.nx153-preview'))return;
+ const details=document.createElement('details');details.className='nx153-preview';const n=p.seq[p.roles.indexOf('Devedora')];
+ details.innerHTML='<summary>Ver estratégia</summary><div class="nx153-stones">'+p.seq.map((x,i)=>`<div class="nx153-cell"><div class="nx153-stone ${x===0?'white':x>=8?'black':''}"><span>${x}</span></div><div class="nx153-role">${p.roles[i]}</div></div>`).join('')+'</div><p>'+p.text+'</p><p>Qualquer número de 0 a 14 é aceito, inclusive o branco.</p><div class="nx153-window"><b>Até 4 casas</b><p>Conta as quatro rodadas seguintes à confirmação. Um branco encerra o acompanhamento. Sem branco em quatro rodadas completas: RED no placar. Lacunas não contam como RED.</p></div><p>Pedra '+n+' pode pagar o próximo branco em até 4 casas 🏡⚪</p><p>Pedra 0 puxa o próximo branco em até 4 casas 🏡⚪</p><small>Hipótese histórica; não há garantia de resultado.</small>';
+ source.prepend(details);
+}
+
 function nx155CardScreens(card,name,score){
+ nx159Preview(card,card.dataset.rule);
  const host=card.querySelector('.nx154-actions');const explanation=host.querySelector('.nx153-preview');const exact=host.querySelector('.nx154-exact');host.classList.add('nx155-source');
  const row=document.createElement('div');row.className='nx155-actions';
  const add=(label,handler)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=handler;row.append(b);};

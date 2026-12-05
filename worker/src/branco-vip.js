@@ -32,7 +32,7 @@ const legacyDefs=[
  ,{id:'branco-r17',name:'Duas laranjas entre pretos',description:'Duas laranjas no mesmo minuto, entre pretas: concatenacao de minuto futuro; protecao +4.'}
 ];
 // NEXO_V153_STRATEGIES
-const defs=[{id:'branco-subtracao-casas',name:'Subtração de Casas',description:'Duas pedras consecutivas iguais entre duas pedras externas; diferença e referência de minuto.',isNew:true}];
+const defs=[{id:'branco-subtracao-casas',name:'Subtração de Casas',description:'Duas pedras consecutivas iguais entre duas pedras externas; diferença e referência de minuto.',isNew:true},{"id":"branco-cerco","name":"Cerco do Branco","description":"4 → X → 11; quatro casas após a confirmação.","isNew":true},{"id":"branco-sucessora-4","name":"Sucessora do 4","description":"4 → X; quatro casas após a confirmação.","isNew":true},{"id":"branco-antecessora-11","name":"Antecessora do 11","description":"X → 11; quatro casas após a confirmação.","isNew":true}];
 const scoreDefs=[...legacyDefs,...defs];
 // NEXO_V89_BRANCOS
 // NEXO_V88_BRANCOS
@@ -126,9 +126,37 @@ async function nx157ingest(req,env){
  await put(env,nx157result,{generation:c.generation,snapshot:b.snapshot});return j({ok:true,version:157});
 }
 
+// NEXO_V159_INTELIGENTE
+const nx159Key=ROOT+'inteligente-v159-config.json',nx159Result=ROOT+'inteligente-v159-result.json';
+async function nx159Ready(env){const h=await get(env,ROOT+'heartbeat.json',null),age=Date.now()/1000-Number(h?.at||0);return h?.nx159Motor===true&&age>=-5&&age<100;}
+async function nx159Cfg(env){return get(env,nx159Key,{enabled:false,generation:'initial'});}
+function nx159Valid(s){
+ const integer=(v,max=4102444800)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
+ if(!s||s.version!==159||!['start','end','first','last'].every(k=>integer(s[k]))||Math.abs(Date.now()/1000-s.end)>300||s.end<s.start||s.end-s.start>86400||!integer(s.rounds,50000)||!integer(s.gaps,s.rounds)||typeof s.complete!=='boolean'||!Array.isArray(s.results)||s.results.length!==defs.length)return false;
+ const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});if(day.format(new Date(s.start*1000))!==day.format(new Date(s.end*1000)))return false;
+ const hour=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});if(hour.format(new Date(s.start*1000))!=='00:00:00')return false;
+ if(s.rounds?(s.first<s.start||s.last>s.end||s.first>s.last):(s.first!==0||s.last!==0||s.complete))return false;
+ const count=r=>r&&['entries','green','red','pending','incomplete'].every(k=>integer(r[k],s.rounds))&&r.entries===r.green+r.red+r.pending+r.incomplete;
+ return s.results.every((r,i)=>r.id===defs[i].id&&count(r)&&Array.isArray(r.byNumber)&&r.byNumber.length<=15&&r.byNumber.every(x=>count(x)&&integer(x.number,14))&&new Set(r.byNumber.map(x=>x.number)).size===r.byNumber.length&&(i===0?r.byNumber.length===0:['entries','green','red','pending','incomplete'].every(k=>r.byNumber.reduce((a,x)=>a+x[k],0)===r[k])));
+}
+async function nx159Admin(req,env){
+ let c=await nx159Cfg(env);
+ if(req.method==='POST'){const b=await req.json().catch(()=>null);if(typeof b?.enabled!=='boolean')return fail('Estado inválido');if(c.enabled!==b.enabled){c={enabled:b.enabled,generation:crypto.randomUUID()};await put(env,nx159Key,c);}}
+ else if(req.method!=='GET')return fail('Método inválido',405);
+ const r=await get(env,nx159Result,null);return j({ok:true,version:159,...c,snapshot:c.enabled&&r?.generation===c.generation?r.snapshot:null});
+}
+async function nx159Ingest(req,env){
+ const c=await nx159Cfg(env);if(req.method==='GET')return j({ok:true,version:159,...c});if(req.method!=='POST')return fail('Método inválido',405);
+ const raw=await req.text();if(raw.length>25000)return fail('Resultado excede limite',413);let b;try{b=JSON.parse(raw)}catch{return fail('JSON inválido');}
+ if(!c.enabled||b.generation!==c.generation)return fail('Análise desativada ou configuração alterada',409);if(!nx159Valid(b.snapshot))return fail('Resultado inválido');
+ const last=await get(env,nx159Result,null);if(last?.generation===c.generation&&last.snapshot?.end>b.snapshot.end)return fail('Resultado anterior',409);
+ await put(env,nx159Result,{generation:c.generation,snapshot:b.snapshot});return j({ok:true,version:159});
+}
+
 export async function brancoVipAdmin(req,env,url){
  const p=url.pathname;if(!p.startsWith('/api/adm/branco-vip'))return null;
  if(!env.R2)return fail('R2 indisponivel',503);
+ if(p==='/api/adm/branco-vip/inteligente-v159')return nx159Admin(req,env);
  if(p==='/api/adm/branco-vip/analisador-v157')return nx157admin(req,env);
  const cfg=normalizeCfg(await get(env,KEY.cfg,defaults())),owner=await get(env,KEY.owner,null);
  const groups=await get(env,KEY.groups,[]),media=await get(env,KEY.media,[]);
@@ -246,6 +274,7 @@ export async function brancoVipSync(req,env,url,tokenOK){
  const p=url.pathname;if(!p.startsWith('/api/branco-vip/'))return null;
  if(!tokenOK(req,env))return fail('Nao autorizado',401);
  if(!env.R2)return fail('R2 indisponivel',503);
+ if(p==='/api/branco-vip/inteligente-v159')return nx159Ingest(req,env);
  if(p==='/api/branco-vip/analisador-v157')return nx157ingest(req,env);
  const cfg=normalizeCfg(await get(env,KEY.cfg,defaults())),groups=await get(env,KEY.groups,[]),owner=await get(env,KEY.owner,null),media=await get(env,KEY.media,[]);
  // NEXO_BRANCO_ADM_V148: authenticated local process report, no secrets.
@@ -273,7 +302,7 @@ export async function brancoVipSync(req,env,url,tokenOK){
  }
  if(p==='/api/branco-vip/sync'&&req.method==='GET'){
   let token=null;try{token=await openToken(env)}catch(e){return fail('Chave de criptografia indisponivel',503)}
-  return j({ok:true,reactionsV125:await readReactions(env,'blitz-branco'),motorVersion:156,motorReadyV155:await motorReadyV155(env),config:{...cfg,enabled:cfg.enabled&&await motorReadyV155(env),sendPrivate:cfg.privateOnly===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
+  return j({ok:true,reactionsV125:await readReactions(env,'blitz-branco'),motorVersion:156,nx159Version:159,nx159Smart:await nx159Cfg(env),nx159Ready:await nx159Ready(env),motorReadyV155:await motorReadyV155(env),config:{...cfg,enabled:cfg.enabled&&await motorReadyV155(env)&&(!(await nx159Cfg(env)).enabled||await nx159Ready(env)),sendPrivate:cfg.privateOnly===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
  }
  if(p==='/api/branco-vip/photo-v63'&&req.method==='POST'){if(!cfg.enabled||!cfg.captureEnabled)return fail('Captura pausada',409);return whitePhoto(req,env,'blitz-double','right');}
  if(p==='/api/branco-vip/capture-events'&&req.method==='GET'){
@@ -296,7 +325,7 @@ export async function brancoVipSync(req,env,url,tokenOK){
  }
  if(p==='/api/branco-vip/status'&&req.method==='POST'){
   const b=await req.json().catch(()=>null);if(!b||!Number.isSafeInteger(b.seq)||b.seq<0||typeof b.running!=='boolean')return fail('Status invalido');
-  await put(env,ROOT+'heartbeat.json',{seq:b.seq,running:b.running,motorV155:b.motorV155===true,at:Math.floor(Date.now()/1000)});return j({ok:true})
+  await put(env,ROOT+'heartbeat.json',{seq:b.seq,running:b.running,motorV155:b.motorV155===true,nx159Motor:b.nx159Motor===true,at:Math.floor(Date.now()/1000)});return j({ok:true})
  }
  if(p==='/api/branco-vip/groups'&&req.method==='POST'){
   const b=await req.json().catch(()=>null);if(!b||!/^[-]?\d{5,20}$/.test(String(b.id))||typeof b.name!=='string'||typeof b.admin!=='boolean')return fail('Grupo invalido');
@@ -313,7 +342,7 @@ export async function brancoVipSync(req,env,url,tokenOK){
   await put(env,KEY.media,[...list,{id:m.id,kind:m.kind,fileId:m.fileId,fileUniqueId:typeof m.fileUniqueId==='string'?m.fileUniqueId.slice(0,150):null,mime:m.mime,name:String(m.name||m.kind).slice(0,60),createdAt:Date.now()}].slice(-100));return j({ok:true})
  }
  if(p==='/api/branco-vip/scores'&&req.method==='POST'){
-  const b=await req.json().catch(()=>null);if(!b||!Number.isSafeInteger(b.seq)||b.seq<0||!/^\d{4}-\d{2}-\d{2}$/.test(b.day)||!Array.isArray(b.scores)||![1,6,9,13,14,17,18].includes(b.scores.length))return fail('Placar invalido');
+  const b=await req.json().catch(()=>null);if(!b||!Number.isSafeInteger(b.seq)||b.seq<0||!/^\d{4}-\d{2}-\d{2}$/.test(b.day)||!Array.isArray(b.scores)||![1,4,6,9,13,14,17,18,21].includes(b.scores.length))return fail('Placar invalido');
   const previous=await get(env,ROOT+'scores-checkpoint.json',null);
   if(previous&&previous.day===b.day&&b.seq<previous.seq)return fail('Snapshot anterior',409);
   const out={};for(const x of b.scores){if(!scoreDefs.some(d=>d.id===x.id)||out[x.id]||!['entries','green','red'].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0&&x[k]<=1000000))return fail('Contador invalido');out[x.id]={day:b.day,entries:x.entries,green:x.green,red:x.red,accuracy:(x.green+x.red)?Math.round(x.green*1000/(x.green+x.red))/10:null}}
