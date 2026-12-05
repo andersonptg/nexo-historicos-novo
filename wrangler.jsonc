@@ -1,6 +1,7 @@
 {
   "name": "nexo-historicos-novo",
   "main": "worker/src/index.js",
+  "services": [{"binding":"NEXO_ATLAS_SUPPORT","service":"atlas-multi-4ed19929","entrypoint":"NexoSupportEntrypoint"}],
   "compatibility_date": "2026-11-01",
   "triggers": {
     "crons": [
