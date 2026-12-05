@@ -35,6 +35,7 @@ import {fortuneAdmin} from './nexo-fortune-v71-server.js';
 import {captureAdmin,queueCapture,drainCaptureQueue,confirmedEntryText} from './nexo-colors-capture-v2.js';
 import {historyTextV102,updateHistoryBarV101} from './nexo-history-bar-v101.js';
 import {CASA_IDS,CASA_KEY,CASA_DEFAULT,casaRows,casaAdvance,casaReset,casaMatch,casaEntryText,casaReplay} from './nexo-casas-v163.js';
+import {MSG_KEY,MSG_EVENTS,casaMessage} from './nexo-casas-mensagens-v1631.js';
 const ROOT='nexo-v3/';
 const K={settings:ROOT+'admin/settings.json',strategies:ROOT+'admin/strategies.json',groups:ROOT+'telegram/groups.json',media:ROOT+'media/catalog.json',bot:ROOT+'telegram/bot-encrypted.json',owner:ROOT+'telegram/owner.json',pair:ROOT+'telegram/pair.json'};
 const activeGame=env=>env?.NEXO_ACTIVE_GAME==='blitz-double'?'blitz-double':'brabet-double';
@@ -804,9 +805,10 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
  const global=globalCache||await globalDoc(env),key=GLOBAL_MAP[type],template=global?.templates?.[key];
  const globalSaved=template?.saved===true;
  const casaEntry=!!strategy.nxCasa&&['entry_black','entry_red','entry_white'].includes(type);
- const savedText=casaEntry?casaEntryText(strategy.target,strategy.maxGale):globalSaved?template.text:(strategy.messages?.[type]||'');
+ const casaModel=strategy.nxCasa?casaMessage(key,strategy.casaModels,global,strategy.maxGale,defaultSignalText):null;
+ const savedText=casaModel?casaModel.text:globalSaved?template.text:(strategy.messages?.[type]||'');
  const message=String(savedText||'').trim()?savedText:defaultSignalText(key);
- const media=casaEntry?{type:'text',assetId:''}:globalSaved?{type:template.type,assetId:template.assetId}:(strategy.media?.[type]||{type:'text'});
+ const media=casaModel?{type:casaModel.type,assetId:casaModel.assetId}:globalSaved?{type:template.type,assetId:template.assetId}:(strategy.media?.[type]||{type:'text'});
  const evt={runSession:settings.runSession||'',id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
   const galeLineV99=galeTextV99(evt.gameId,global.galeFormat,type,galeStones);
   if(galeLineV99!==null){evt.message=galeLineV99;evt.media={type:'text',assetId:''};evt.showStoneBeforeMedia=false;}
@@ -817,14 +819,14 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
   if(['entry_black','entry_red','entry_white'].includes(type)){
    if(global.registration?.enabled===true)evt.registration=global.registration;
    const after=global?.afterPattern||{enabled:true,text:V12_2_AFTER_PATTERN_DEFAULT};
-   if(after.enabled!==false&&strategy.showAfterPattern!==false){
+   if(!strategy.nxCasa&&after.enabled!==false&&strategy.showAfterPattern!==false){
     const afterTemplate=String(after.text||V12_2_AFTER_PATTERN_DEFAULT).slice(0,400);
     evt.afterPattern=formatMessage(afterTemplate,r,strategy,step);
    }
   }
   // RED não gera mensagem de pedra sorteada.
   const sc=global?.stone||{enabled:true,text:'🎲 Pedra sorteada: {pedra}'};
-  if(['win_black','win_red','win_white'].includes(type)&&sc.enabled!==false&&strategy.showStoneAfter!==false){
+  if(!strategy.nxCasa&&['win_black','win_red','win_white'].includes(type)&&sc.enabled!==false&&strategy.showStoneAfter!==false){
    const stoneTemplate=String(sc.text||'🎲 Pedra sorteada: {pedra}').slice(0,400).replace(/\{quadrado(?:_espaco)?\}/g,'{pedra}');
    evt.stoneAfter=formatMessage(stoneTemplate,r,strategy,step);
   }
@@ -838,8 +840,26 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
  console.log('NEXO V26.4 EVENTO',JSON.stringify({type,seq:r.seq,totalMs:Date.now()-v26FireStart,preDespachoMs:v26EventSavedAt-v26FireStart,despachoMs:Date.now()-v26EventSavedAt}));
 }
 // NEXO_V163_CASAS: configuração exclusiva; nunca grava catálogo legado.
-async function nxCasaConfig(env){return activeGame(env)==='blitz-double'?getDoc(env,CASA_KEY,CASA_DEFAULT):CASA_DEFAULT;}
-async function nxCasaAll(env,all,c=null){return [...casaRows(c||await nxCasaConfig(env)),...all];}
+async function nxCasaConfig(env){if(activeGame(env)!=='blitz-double')return CASA_DEFAULT;const [c,models]=await Promise.all([getDoc(env,CASA_KEY,CASA_DEFAULT),getDoc(env,MSG_KEY,{})]);return {...c,models};}
+async function nxCasaAll(env,all,c=null){const cfg=c||await nxCasaConfig(env);return [...casaRows(cfg).map(s=>({...s,casaModels:cfg.models||{},showStoneAfter:false,showAfterPattern:false})),...all];}
+// NEXO_V1631_MSG: modelos exclusivos; não altera a configuração global nem o cursor.
+async function nxCasaMessages1631(req,env){
+ if(activeGame(env)!=='blitz-double')return err('Exclusivo Blitz.',409);
+ const [global,assets,cfg,old]=await Promise.all([globalDoc(env),getDoc(env,K.media,[]),getDoc(env,CASA_KEY,CASA_DEFAULT),getDoc(env,MSG_KEY,{})]);
+ let own={...old};
+ if(req.method==='POST'){
+  const b=await req.json().catch(()=>null);
+  if(b?.action==='automatic'){own={};}
+  else if(MSG_EVENTS.includes(b?.event)&&b.action==='inherit'){delete own[b.event];}
+  else if(MSG_EVENTS.includes(b?.event)&&b.action==='save'){
+   try{if(b.model?.type==='text'&&!String(b.model?.text||'').trim())return err('Informe a mensagem.');own[b.event]=normalizeGlobalEvent(b.event,b.model,assets);}catch(e){return err(String(e.message||e));}
+  }else return err('Ação inválida.');
+  await putDoc(env,MSG_KEY,own);
+ }else if(req.method!=='GET')return err('Método inválido',405);
+ const effective=Object.fromEntries(MSG_EVENTS.map(k=>[k,casaMessage(k,own,global,cfg.maxGale,defaultSignalText)]));
+ return json({ok:true,version:1631,own,effective,assets:assets.filter(a=>['sticker','gif'].includes(a.kind)).map(a=>({id:a.id,name:a.name,kind:a.kind}))});
+}
+
 async function nxCasaAdmin(req,env){
  if(activeGame(env)!=='blitz-double')return err('Identificador exclusivo Blitz.',409);
  let c=await nxCasaConfig(env);
@@ -1301,6 +1321,7 @@ export async function routeAdmin(req,env,url){
  }
  if(path==='/api/adm/local-control-panel'&&req.method==='GET')return Response.redirect(new URL('/controle-termux',req.url),302); // NEXO_TERMO_CONTROL_PUBLIC_SHELL
  if(!await authenticated(req,env))return err('Entre com a senha de administrador.',401);
+ if(path==='/api/adm/casas-v163-mensagens')return nxCasaMessages1631(req,env);
  if(path==='/api/adm/casas-v163')return nxCasaAdmin(req,env);
  const nx158Reply=await platformsAdmin(req,env,url);if(nx158Reply)return nx158Reply;
  if(path==='/api/adm/reactions-v125')return await reactionsAdmin(req,env,url);
