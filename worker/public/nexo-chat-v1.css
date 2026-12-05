@@ -12,3 +12,34 @@ body.npro-light #nxc1-root{--nx-bg:#faf7ff;--nx-top:#efe7fa;--nx-border:#d8c8ef;
 @media(max-width:480px){#nxc1-root .nxc1-panel{height:min(510px,68dvh);width:calc(100vw - 20px);right:10px;}.nxc1-head{padding:10px;}.nxc1-controls button{min-width:29px;padding:5px;}.nxc1-message{gap:5px;}.nxc1-msg-body{max-width:88%;}}
 
 #nxc1-root[hidden]{display:none!important;}
+
+/* NEXO_CHAT_LAYOUT_V2: only the existing owner ADM button and chat UI. */
+html body #nx145-owner-adm{
+ position:fixed!important;top:auto!important;left:auto!important;right:12px!important;
+ bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;
+ min-width:76px!important;min-height:42px!important;padding:8px 15px!important;
+}
+#nxc1-root .nxc1-panel{
+ width:min(380px,calc(100vw - 40px));
+ height:min(530px,64dvh);
+ max-width:var(--nxc1-fit-width,calc(100vw - 8px));
+ max-height:var(--nxc1-fit-height,calc(100dvh - 76px));
+ bottom:calc(76px + env(safe-area-inset-bottom,0px));
+}
+#nxc1-root .nxc1-fab{bottom:calc(76px + env(safe-area-inset-bottom,0px));}
+#nxc1-root .nxc1-head,#nxc1-root .nxc1-head .nxc1-grow,#nxc1-root .nxc1-head .nxc1-grow *{
+ touch-action:none!important;user-select:none;-webkit-user-select:none;cursor:grab;
+}
+#nxc1-root .nxc1-head:active{cursor:grabbing;}
+#nxc1-root .nxc1-head .nxc1-controls button{cursor:pointer;touch-action:manipulation;}
+#nxc1-root .nxc1-fab{touch-action:none!important;user-select:none;-webkit-user-select:none;}
+#nxc1-root .nxc1-compose{flex-shrink:0;}
+#nxc1-root .nxc1-compose textarea{font-size:16px;}
+#nxc1-root .nxc1-send{flex:0 0 45px;}
+@media(max-width:480px){
+ #nxc1-root .nxc1-panel{width:min(380px,calc(100vw - 40px));height:min(480px,60dvh);}
+ #nxc1-root .nxc1-head{gap:3px;padding:8px;}
+ #nxc1-root .nxc1-controls{gap:1px;}
+ #nxc1-root .nxc1-controls button{min-width:27px;padding:4px;}
+ #nxc1-root .nxc1-head strong{font-size:14px;}
+}
