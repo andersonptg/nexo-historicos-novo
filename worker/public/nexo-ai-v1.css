@@ -69,3 +69,8 @@ body.npro-light #nxai-root{--na-bg:#f5fbff;--na-head:#e2effc;--na-ink:#102d48;--
 
 #nxai-root .nxv8-voice-status{position:fixed;top:max(64px,env(safe-area-inset-top));right:10px;max-width:min(310px,88vw);padding:10px 13px;border:1px solid #4c9cf4;border-radius:12px;background:#122540;color:#e7f7ff;box-shadow:0 6px 20px #0006;font:13px/1.4 system-ui;pointer-events:none}
 .n67-header-right .nxai-v7-dock{flex-basis:34px!important;width:34px!important;height:34px!important}.n67-header-right .nxai-v7-mic{min-width:32px!important;min-height:32px!important}@media(max-width:460px){.n67-header-right .nxai-v7-mic{display:none!important}.n67-header-right .nxai-v7-dock{flex-basis:30px!important;width:30px!important;height:30px!important}}
+
+/* NEXO_V95_VOICE_OPTIONS */
+#nxai-root .nxai-voice-options{max-height:min(180px,27dvh);overflow:auto}
+#nxai-root .nxai-voice-options select{display:block;width:100%;max-width:100%;margin:5px 0;box-sizing:border-box}
+#nxai-root .nxai-voice-options button{margin:4px 4px 2px 0}
