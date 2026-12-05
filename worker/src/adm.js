@@ -860,17 +860,20 @@ async function nxCasaMessages1631(req,env){
  return json({ok:true,version:1631,own,effective,assets:assets.filter(a=>['sticker','gif'].includes(a.kind)).map(a=>({id:a.id,name:a.name,kind:a.kind}))});
 }
 
+// NEXO_V1632_REPEAT:
 async function nxCasaAdmin(req,env){
  if(activeGame(env)!=='blitz-double')return err('Identificador exclusivo Blitz.',409);
  let c=await nxCasaConfig(env);
  if(req.method==='POST'){
   const b=await req.json().catch(()=>null);
   if(typeof b?.enabled!=='boolean'||![0,1,2].includes(b.maxGale))return err('Configuração inválida.');
-  if(c.enabled&&b.enabled&&b.maxGale!==c.maxGale)return err('Pause antes de alterar o limite.',409);
-  if(c.enabled!==b.enabled||c.maxGale!==b.maxGale){
+  const repeatEnabled=b.repeatEnabled===undefined?c.repeatEnabled===true:b.repeatEnabled;
+  if(typeof repeatEnabled!=='boolean')return err('Repetição inválida.');
+  if(c.enabled&&b.enabled&&(b.maxGale!==c.maxGale||repeatEnabled!==(c.repeatEnabled===true)))return err('Pause antes de alterar a regra.',409);
+  if(c.enabled!==b.enabled||c.maxGale!==b.maxGale||repeatEnabled!==(c.repeatEnabled===true)){
    const latest=await recentR2(env,'blitz-double'),gs=await getDoc(env,v11GameKey('blitz-double'),null);
    const anchor=Math.max(Number(gs?.lastSeq||0),0,...(latest.items||[]).map(x=>Number(x.seq)||0));
-   c={enabled:b.enabled,maxGale:b.maxGale,generation:crypto.randomUUID(),anchor,updatedAt:now()};
+   c={enabled:b.enabled,maxGale:b.maxGale,repeatEnabled,generation:crypto.randomUUID(),anchor,updatedAt:now()};
    // Pausa impede novos ciclos. Reativação estabelece cursor novo, sem sinais retroativos.
    if(c.enabled){for(const id of Object.values(CASA_IDS))await putDoc(env,runtimeKey(id),{lastSeq:anchor,recent:[],active:null,attentionEventId:null});}
    await putDoc(env,CASA_KEY,c);
@@ -880,7 +883,7 @@ async function nxCasaAdmin(req,env){
  const day=dayBR(),data=await getDoc(env,'nexo-v1/games/blitz-double/days/'+day+'.json',{items:[]});
  const live=Object.fromEntries(await Promise.all(Object.entries(CASA_IDS).map(async ([k,id])=>[k,await scoreRead(env,id,day)])));
  const state=await getDoc(env,v11GameKey('blitz-double'),null),tracker=state?.nxCasa?.generation===c.generation?state.nxCasa:null;
- return json({ok:true,version:163,config:c,day,live,history:casaReplay(data.items||[],c.maxGale),house:c.enabled?tracker?.house??0:null,tail:c.enabled?tracker?.tail??[]:[],owner:state?.ownerId||null});
+ return json({ok:true,version:163,config:c,day,live,history:casaReplay(data.items||[],c.maxGale,c.repeatEnabled===true?'combined':'original'),repeatHistory:casaReplay(data.items||[],c.maxGale,'repeat'),house:c.enabled?tracker?.house??0:null,tail:c.enabled?tracker?.tail??[]:[],owner:state?.ownerId||null});
 }
 
 async function simulate(s,rows){const state={recent:[],active:null};const score=scoreDefault(dayBR());const events=[];
