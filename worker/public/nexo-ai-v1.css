@@ -41,3 +41,15 @@ body.npro-light #nxai-root{--na-bg:#f5fbff;--na-head:#e2effc;--na-ink:#102d48;--
 @keyframes nxai-halo-v5{0%,100%{opacity:.18;transform:scale(1)}50%{opacity:.8;transform:scale(1.08)}}
 @media(max-height:560px){#nxai-root .nxai-hero{min-height:78px;padding:5px}#nxai-root .nxai-core{width:64px;height:64px;font-size:29px}#nxai-root .nxai-voice-options{max-height:76px}}
 @media(prefers-reduced-motion:reduce){#nxai-root :is(.nxai-orb,.nxai-core,.nxai-ring,.nxai-halo),#nxai-root.nxai-speaking :is(.nxai-orb,.nxai-core,.nxai-halo){animation:none!important;transform:none}#nxai-root.nxai-speaking :is(.nxai-orb,.nxai-core){box-shadow:0 0 20px #e0faff,0 0 36px #149cff}}
+
+/* NEXO_AI_V6: orb docks when idle; speaking avatar travels the edges without intercepting touches. */
+#nxai-root .nxai-orb,#nxai-root .nxai-core{animation:none;will-change:auto}
+#nxai-root .nxai-orb{width:clamp(65px,9vw,94px);height:clamp(65px,9vw,94px);font-size:34px;}
+#nxai-root.nxai-rest .nxai-orb{visibility:visible}
+#nxai-root .nxai-fly{position:fixed;z-index:3;left:12px;top:calc(100dvh - 154px);width:clamp(55px,8vw,86px);aspect-ratio:1;display:none;place-items:center;border-radius:50%;border:1px solid #c5faff;background:radial-gradient(circle at 32% 23%,#e3ffff,#63e3ff 15%,#177ee7 43%,#06295f 78%,#020b22);color:#f0ffff;font:italic 900 35px system-ui;text-shadow:0 0 10px white;pointer-events:none;will-change:transform;isolation:isolate}
+#nxai-root.nxai-speaking .nxai-fly{display:grid;animation:nxai-flight-v6 12s linear infinite,nxai-speech-v5 1.35s ease-in-out infinite}
+#nxai-root.nxai-speaking .nxai-core{animation:none;visibility:hidden}
+#nxai-root.nxai-speaking .nxai-orb{animation:none}
+#nxai-root:not(.nxai-speaking) :is(.nxai-orb,.nxai-core) .nxai-ring{animation-play-state:paused}
+@keyframes nxai-flight-v6{0%{transform:translate(0,0) scale(.9);opacity:1}14%{transform:translate(4vw,-18dvh) scale(1);opacity:1}32%{transform:translate(0,calc(-100dvh + 184px)) scale(.9);opacity:1}46%{transform:translate(calc(100vw - 116px),calc(-100dvh + 184px)) scale(.92);opacity:1}56%{transform:translate(calc(100vw + 100px),calc(-100dvh + 184px)) scale(.75);opacity:0}57%{transform:translate(calc(100vw + 100px),0) scale(.75);opacity:0}72%{transform:translate(calc(100vw - 118px),0) scale(.9);opacity:1}90%{transform:translate(16vw,0) scale(.94);opacity:1}100%{transform:translate(0,0) scale(.9);opacity:1}}
+@media(prefers-reduced-motion:reduce){#nxai-root.nxai-speaking .nxai-fly{display:none}#nxai-root.nxai-speaking .nxai-core{visibility:visible;animation:none!important;box-shadow:0 0 24px #e0faff,0 0 38px #149cff}}
