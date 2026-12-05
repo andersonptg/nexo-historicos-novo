@@ -3,7 +3,7 @@
    Text stays in this worker; network is used only for static model/runtime assets. */
 const MODEL='onnx-community/Kokoro-82M-v1.0-ONNX';
 const REV='73d73390d733dc015140aae0ccd665e54088a30d';
-const STYLE_URL=`https://huggingface.co/${MODEL}/resolve/${REV}/voices/pf_dora.bin`;
+const STYLE_URL=new URL("/voices/pf_dora.bin",typeof self!=="undefined"&&self.location?self.location.href:"https://nexo.invalid/").href; // NEXO_DORA_LOCAL_V94
 const STYLE_SHA='3da7b5b2d91847ebf5646f57631af6ececae3c29a89cd300f06edf9aa6cfe9ee';
 const RATE=24000, MAX_SAMPLES=RATE*180;
 export function chunks(text){
@@ -24,10 +24,11 @@ export async function brazilianPhonemizer(createEspeak){
  if(typeof probe!=='string'||!probe.trim())throw Error('PT-BR não inicializado');
  return async(text,lang)=>{if(lang!=='pt-br')throw Error('Idioma inválido');const ipa=engine.phonemes(text,{ipa:true});if(typeof ipa!=='string'||!ipa.trim())throw Error('Pronúncia vazia');return [ipa.replace(/\s+/g,' ').trim()];};
 }
-export async function stage(code,work){try{return await work();}catch(e){throw Object.assign(new Error(code),{code});}}
+export async function stage(code,work){try{return await work();}catch(e){throw Object.assign(new Error(code),{code,detail:/^DORA_(?:SIZE|HASH|NETWORK|HTTP_[0-9]{3})$/.test(e?.message||'')?e.message:''});}}
 const PHONE_MODULE="https://cdn.jsdelivr.net/npm/@spelling-creator/spellophone@0.2.1/dist/browser.js";
 let initialized=null;
-async function loadStyle(){let cache=null,bytes=null;try{cache=await caches.open('nexo-voice-model-v91');const r=await cache.match(STYLE_URL);if(r)bytes=await r.arrayBuffer();}catch{}async function valid(b){if(!b||b.byteLength!==510*256*4)return false;const digest=await crypto.subtle.digest('SHA-256',b);return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')===STYLE_SHA;}if(!await valid(bytes)){const r=await fetch(STYLE_URL,{credentials:'omit'});if(!r.ok)throw Error('Download da voz indisponível');bytes=await r.arrayBuffer();if(!await valid(bytes))throw Error('Integridade da voz inválida');if(cache)try{await cache.put(STYLE_URL,new Response(bytes.slice(0)));}catch{}}return new Float32Array(bytes);}
+export async function validateStyle(bytes,digest=crypto.subtle.digest.bind(crypto.subtle)){if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==510*256*4)throw Error('DORA_SIZE');const hash=Array.from(new Uint8Array(await digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');if(hash!==STYLE_SHA)throw Error('DORA_HASH');return new Float32Array(bytes);}
+async function loadStyle(){let r;try{r=await fetch(STYLE_URL,{credentials:'same-origin',cache:'no-store'});}catch{throw Error('DORA_NETWORK');}if(!r.ok)throw Error('DORA_HTTP_'+r.status);return validateStyle(await r.arrayBuffer());}
 async function load(notify){if(initialized)return initialized;initialized=(async()=>{
  notify('Preparando pronúncia brasileira…');
  const phone=await stage('V92-P1',()=>import(PHONE_MODULE));
@@ -42,4 +43,4 @@ async function load(notify){if(initialized)return initialized;initialized=(async
  notify('Carregando modelo neural Dora…');const model=await stage('V92-M2',()=>lib.StyleTextToSpeech2Model.from_pretrained(MODEL,{...options,dtype:'q8',device:'wasm'}));
  return {model,tokenizer,style,Tensor:lib.Tensor,phonemize};})();try{return await initialized;}catch(e){initialized=null;throw e;}}
 export async function synthesize(text,engine,notify=()=>{}){const parts=chunks(text),out=[];let total=0;for(let i=0;i<parts.length;i++){notify('Preparando voz local · '+(i+1)+'/'+parts.length);const ipa=await phonemesFor(parts[i],engine.phonemize);const {input_ids}=engine.tokenizer(ipa,{add_special_tokens:true,truncation:false});const n=input_ids.dims.at(-1);const style=styleFor(engine.style,n);const result=await engine.model({input_ids,style:new engine.Tensor('float32',style,[1,256]),speed:new engine.Tensor('float32',[1],[1])});const samples=result.waveform?.data;if(!samples?.length)throw Error('Motor local não gerou áudio');total+=samples.length+3600;if(total>MAX_SAMPLES)throw Error('Áudio local excedeu o limite de tamanho');out.push(Float32Array.from(samples));}return pcmWav(out);}
-if(typeof self!=='undefined'&&typeof self.postMessage==='function'&&typeof document==='undefined'){let busy=false;self.onmessage=async({data})=>{const id=data?.id;if(!Number.isSafeInteger(id)||busy||typeof data.text!=='string')return;busy=true;const notify=message=>self.postMessage({id,type:'progress',message});try{const engine=await load(notify);const bytes=await stage('V92-S1',()=>synthesize(data.text,engine,notify));self.postMessage({id,type:'audio',bytes},[bytes]);}catch(e){self.postMessage({id,type:'error',message:'Falha na voz Dora · '+( /^V92-[A-Z][0-9]$/.test(e?.code||'')?e.code:'V92-X0')+'. Toque em Ouvir novamente para tentar.'});}finally{busy=false;}};}
+if(typeof self!=='undefined'&&typeof self.postMessage==='function'&&typeof document==='undefined'){let busy=false;self.onmessage=async({data})=>{const id=data?.id;if(!Number.isSafeInteger(id)||busy||typeof data.text!=='string')return;busy=true;const notify=message=>self.postMessage({id,type:'progress',message});try{const engine=await load(notify);const bytes=await stage('V92-S1',()=>synthesize(data.text,engine,notify));self.postMessage({id,type:'audio',bytes},[bytes]);}catch(e){self.postMessage({id,type:'error',message:'Falha na voz Dora · '+( /^V92-[A-Z][0-9]$/.test(e?.code||'')?e.code:'V92-X0')+(e?.detail?' · '+e.detail:'')+'. Toque em Ouvir novamente para tentar.'});}finally{busy=false;}};}
