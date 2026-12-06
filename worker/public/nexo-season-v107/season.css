@@ -4,10 +4,7 @@ html[data-nx107]:not([data-nx107=none]) body {--nx107-panel-shadow:color-mix(in 
 .nx107-kicker{font:700 clamp(8px,1.2vw,11px)/1.2 system-ui,sans-serif;letter-spacing:.17em;color:var(--nx107-accent);text-shadow:0 1px 4px #000}
 .nx107-title{font:700 clamp(20px,3.7vw,49px)/1.08 Georgia,serif;letter-spacing:-.025em;text-wrap:balance;color:#fff4df;text-shadow:0 2px 2px #000,0 0 22px var(--nx107-accent)}
 body.npro-light .nx107-banner{box-shadow:0 8px 25px #2c1b4028;border-color:var(--nx107-accent)}
-.nx107-ambient{position:fixed;inset:0;pointer-events:none!important;z-index:18;overflow:hidden;isolation:isolate;user-select:none;background:radial-gradient(ellipse at 98% 15%,var(--nx107-panel-shadow),transparent 38%),radial-gradient(ellipse at 2% 80%,var(--nx107-panel-shadow),transparent 38%)}
-.nx107-particle{position:absolute;left:var(--x);bottom:-60px;width:var(--size);height:var(--size);opacity:0;filter:drop-shadow(0 0 3px var(--nx107-accent));animation:nx107-float var(--duration) var(--delay) linear infinite;pointer-events:none!important}
-@keyframes nx107-float{0%{transform:translate(0,0) rotate(0);opacity:0}10%{opacity:.65}85%{opacity:.48}100%{transform:translate(var(--drift),calc(-100dvh - 90px)) rotate(130deg);opacity:0}}
-.nx107-mascot{position:absolute;width:clamp(48px,9vw,115px);left:8px;bottom:max(18px,env(safe-area-inset-bottom));opacity:.85;filter:drop-shadow(0 3px 9px #0005);pointer-events:none!important}
+.nx107-mascot{position:fixed;width:clamp(48px,9vw,115px);left:8px;bottom:max(18px,env(safe-area-inset-bottom));opacity:.85;filter:drop-shadow(0 3px 9px #0005);pointer-events:none!important}
 html[data-nx107=natal] .nx107-banner,html[data-nx107=inverno] .nx107-banner{box-shadow:inset 0 0 22px #e1faff65,0 4px 25px #9ddcff35;border-color:#c3ecff}
 html[data-nx107=natal] :is(#npro-toolbar,#n67-platform-cards,#n67-history),html[data-nx107=inverno] :is(#npro-toolbar,#n67-platform-cards,#n67-history){background-color:#bce7ff0b;box-shadow:inset 0 0 12px #d8f7ff20;border-radius:14px}
 html[data-nx107=natal] .nx107-banner::after,html[data-nx107=inverno] .nx107-banner::after{content:"";position:absolute;top:0;left:0;right:0;height:20px;background:url('/nexo-snowcap-v105.svg') center/100% 100%;pointer-events:none}
@@ -17,13 +14,51 @@ html[data-nx107=natal] .nx107-banner::after,html[data-nx107=inverno] .nx107-bann
 .nx107-launch-logo{width:min(75vw,440px);max-height:24vh;object-fit:contain;filter:drop-shadow(0 0 14px #8656ec88)}
 .nx107-launch-sub{font:800 clamp(13px,3vw,23px)/1.2 system-ui;letter-spacing:.25em;text-align:center}.nx107-launch-greeting{font:700 clamp(15px,3vw,25px)/1.2 Georgia,serif;text-align:center;color:var(--nx107-accent,#d3b4ff)}
 .nx107-launch-progress{width:min(72vw,340px);height:9px;accent-color:var(--nx107-accent,#9c6dff);border:0;border-radius:10px;overflow:hidden}.nx107-launch-status{font:500 12px system-ui;color:#c8bce2}.nx107-launch-done{opacity:0}
-@media(prefers-reduced-motion:reduce){.nx107-particle{animation:none;display:none}.nx107-launch{transition:none}}@media(max-width:480px){.nx107-banner{padding-inline:44px;min-height:92px}.nx107-title{font-size:clamp(18px,5vw,24px)}.nx107-mascot{width:50px;opacity:.6}}
-
-/* Snow remains at the edge of selected historical tiles, without masking values. */
-html[data-nx107=natal] :is(.n67-tile,.n67-stone,.n67-result-tile,.result-tile,.stone-tile):nth-child(4n+1),html[data-nx107=inverno] :is(.n67-tile,.n67-stone,.n67-result-tile,.result-tile,.stone-tile):nth-child(4n+1){position:relative;box-shadow:inset 0 5px 4px #e4f7ffbb!important}
-html[data-nx107=natal] :is(.n67-tile,.n67-stone,.n67-result-tile,.result-tile,.stone-tile):nth-child(4n+1)::before,html[data-nx107=inverno] :is(.n67-tile,.n67-stone,.n67-result-tile,.result-tile,.stone-tile):nth-child(4n+1)::before{content:"";position:absolute;top:0;left:3%;width:94%;height:10px;background:url("/nexo-snowcap-v105.svg") center top/100% 100%;pointer-events:none;z-index:2}
-@media(prefers-reduced-motion:reduce){.nx107-particle{display:none!important}}
+@media(prefers-reduced-motion:reduce){.nx107-launch{transition:none}}@media(max-width:480px){.nx107-banner{padding-inline:44px;min-height:92px}.nx107-title{font-size:clamp(18px,5vw,24px)}.nx107-mascot{width:50px;opacity:.6}}
 
 .nx107-launch-reel{width:min(65vw,310px);height:clamp(35px,7vh,68px);object-fit:contain;opacity:.78;filter:drop-shadow(0 0 10px #9676fd55);pointer-events:none}
 html[data-nx107]:not([data-nx107=none]) #nxc1-root .nxc1-panel{outline:1px solid var(--nx107-accent);outline-offset:-1px}
 html[data-nx107]:not([data-nx107=none]) #nxc1-root .nxc1-head{border-bottom-color:var(--nx107-accent)!important}
+
+/* V108: every seasonal theme uses a full viewport background; normal mode is untouched. */
+html[data-nx107]:not([data-nx107=none]){background:#0a0a18 var(--nx108-scene) center/cover fixed no-repeat!important}
+html[data-nx107]:not([data-nx107=none]) body{background:transparent!important;isolation:isolate;min-height:100vh}
+html[data-nx107]:not([data-nx107=none]) body::before,html[data-nx107]:not([data-nx107=none]) body::after{background-image:none!important}
+.nx108-scene{position:fixed;inset:0;z-index:-1;isolation:isolate;overflow:hidden;pointer-events:none!important;user-select:none;background:#080a17}
+.nx108-landscape{position:absolute;inset:-2%;background:var(--nx108-scene) center/cover no-repeat;transform:translate3d(0,0,0);opacity:1}
+.nx108-scene::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#05071436,#07091969 52%,#08091b36);pointer-events:none!important}
+body.npro-light .nx108-scene::after{background:linear-gradient(180deg,#f7f3ff50,#f7f3ff70 52%,#f7f3ff40)}
+body.npro-light .nx108-landscape{filter:brightness(1.22) saturate(.86)}
+.nx108-moving{animation:nx108-pan 55s ease-in-out infinite alternate}
+@keyframes nx108-pan{from{transform:translate3d(-.8%,0,0) scale(1.035)}to{transform:translate3d(.8%,-.35%,0) scale(1.07)}}
+.nx108-haze{position:absolute;inset:12% -20% 0;background:radial-gradient(ellipse at 20% 78%,#bcd5f323,transparent 42%),radial-gradient(ellipse at 75% 58%,#a1a6d323,transparent 48%);animation:nx108-haze 36s ease-in-out infinite alternate}
+@keyframes nx108-haze{from{transform:translateX(-6%);opacity:.32}to{transform:translateX(6%);opacity:.64}}
+.nx108-bat{position:absolute;top:var(--bat-top);left:-12%;width:clamp(28px,4vw,80px);opacity:.5;animation:nx108-cross 21s var(--bat-delay) linear infinite}
+@keyframes nx108-cross{0%{transform:translateX(0) translateY(0) rotate(-4deg)}50%{transform:translateX(65vw) translateY(18px) rotate(4deg)}100%{transform:translateX(130vw) translateY(-8px) rotate(-4deg)}}
+.nx108-ghost{position:absolute;top:46%;right:12%;width:clamp(60px,8vw,140px);opacity:.13;animation:nx108-ghost 22s ease-in-out infinite alternate}
+@keyframes nx108-ghost{0%{transform:translateX(0);opacity:0}45%{opacity:.16}100%{transform:translateX(-22vw);opacity:0}}
+.nx108-mascot{z-index:12;pointer-events:none!important;max-width:16vw}
+/* Transparent surfaces only on known outer wrappers. Preserve color of actual result tiles, buttons and inputs. */
+html[data-nx107]:not([data-nx107=none]) :is(#n67-start,#n67-history,main.auth){background-color:transparent!important;background-image:none!important}
+html[data-nx107]:not([data-nx107=none]) :is(#n67-platform-cards,#npro-toolbar){background-color:rgba(9,13,29,.60)!important;backdrop-filter:none}
+html[data-nx107]:not([data-nx107=none]) body.npro-light :is(#n67-platform-cards,#npro-toolbar){background-color:rgba(248,247,255,.83)!important}
+/* No snow caps/clouds on results, no floating ornaments on top of UI. */
+.nx107-ambient,.nx107-particle,#nx104-snow{display:none!important}
+/* Fireworks are a silent visual illustration confined to the New Year banner. */
+.nx108-firework{position:absolute;width:clamp(32px,10vw,110px);aspect-ratio:1;top:50%;background:url('/nexo-season-v107/backgrounds/firework.svg') center/contain no-repeat;transform:translateY(-50%) scale(.2);opacity:0;animation:nx108-burst 5s ease-out infinite;pointer-events:none!important}
+.nx108-firework-left{left:4%}.nx108-firework-right{right:4%;animation-delay:2.4s}
+@keyframes nx108-burst{0%,15%{transform:translateY(-40%) scale(.12);opacity:0}27%{opacity:1}60%{opacity:.6}90%,100%{transform:translateY(-50%) scale(1.18);opacity:0}}
+/* Splash: real DOM television and animated demonstration reel, independent of original asset availability. */
+.nx107-launch{background:linear-gradient(#0808175c,#080817a8),var(--nx108-scene,none) center/cover no-repeat,#080711;gap:clamp(5px,1.8vh,15px)}
+.nx107-launch::before{opacity:.16}
+.nx108-tv{width:min(78vw,440px,52vh);padding:clamp(5px,1.3vw,12px);border:1px solid #a49eb5;border-radius:12px;background:linear-gradient(145deg,#555060,#161421 27%,#08080d 77%,#675d75);box-shadow:0 12px 35px #0009;position:relative;box-sizing:border-box;margin-bottom:9px}
+.nx108-tv::after{content:"";position:absolute;left:34%;right:34%;bottom:-8px;height:7px;background:#6c6576;border-radius:0 0 5px 5px}
+.nx108-tv-screen{background:radial-gradient(ellipse at center,#2b185c,#080612 75%);border:1px solid #9874da88;border-radius:5px;padding:8px 0;overflow:hidden;text-align:center}
+.nx108-reel-viewport{position:relative;overflow:hidden;margin:auto;width:100%;height:clamp(29px,6vh,52px);--stone-size:clamp(30px,7vw,48px);--stone-gap:5px}
+.nx108-reel-track{display:flex;align-items:center;gap:var(--stone-gap);width:max-content;animation:nx108-roll 8s linear infinite}
+.nx108-demo-stone{flex:none;width:var(--stone-size);height:clamp(28px,5.8vh,50px);display:grid;place-items:center;border-radius:8px;font:800 clamp(12px,2.5vw,20px) system-ui;color:#fff;border:1px solid #ffffff36;box-sizing:border-box}
+.nx108-demo-black{background:#202634}.nx108-demo-orange{background:#d97708}.nx108-demo-white{background:#f3f4f7;color:#b76c00}
+.nx108-reel-marker{position:absolute;left:50%;top:0;bottom:0;width:2px;background:#f3c7ff;box-shadow:0 0 10px #b569ff}
+.nx108-tv-label{font:600 7px system-ui;letter-spacing:.14em;color:#c7bbde}
+@keyframes nx108-roll{0%,28%{transform:translateX(0)}42%,70%{transform:translateX(calc(-6 * (var(--stone-size) + var(--stone-gap))))}100%{transform:translateX(calc(-12 * (var(--stone-size) + var(--stone-gap))))}}
+@media(prefers-reduced-motion:reduce){.nx108-moving,.nx108-haze,.nx108-bat,.nx108-ghost,.nx108-firework,.nx108-reel-track{animation:none!important}.nx108-bat,.nx108-ghost{display:none}.nx108-firework{opacity:.65;transform:translateY(-50%) scale(.75)}}
