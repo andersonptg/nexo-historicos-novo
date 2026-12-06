@@ -20,7 +20,7 @@ let privateDirtyV76=false,privateBusyV76=false;
 function syncPrivateV75(d){const box=$('privateOnlyV75'),btn=$('savePrivateV75');if(!box||!btn)return;if(!privateDirtyV76)box.checked=d.privateOnly===true;box.disabled=privateBusyV76;btn.disabled=privateBusyV76;$('privateStatusV75').textContent=privateDirtyV76?'Alteração ainda não salva.':(box.checked?'Salvo no servidor: somente privado.':'Salvo no servidor: somente grupos selecionados.');}
 function privateFieldsV75(d,enabled){const desired=$('privateOnlyV75').checked,changed=desired!==(d.privateOnly===true);if(desired&&!state.ownerIdConfigured)throw Error('Vincule primeiro o privado do bot.');if(changed){if((d.enabled||enabled)&&!confirm('A mudança será salva com o motor pausado. Continuar?'))throw Error('Alteração cancelada.');enabled=false;}return {privateOnly:desired,enabled};}
 function render(){const d=state.config;syncPrivateV75(d);/* NEXO_WHITE_V75 */$('enabled').checked=d.enabled;$('protection').checked=d.protection;$('offset').value=d.offset;$('houses4').value=d.houses4??4;$('houses11').value=d.houses11??4;$('status').textContent=d.enabled?'⚪ Branco habilitado':'⚪ Branco pausado';$('captureEnabled').checked=d.captureEnabled===true;$('captureCaption').value=d.captureCaption||'';/* NEXO_PHOTO_V63 */$('redNotifications').checked=d.redNotifications!==false;$('captureReplyV851').checked=d.replyToEntry!==false;for(const k of ['replyToEntry','debtPriority','debtEnterNow','debtHouseMessages','deleteHouseMessages'])if($(k))$(k).checked=d[k]!==false;const hb=state.captureHeartbeat;const age=hb?Math.floor(Date.now()/1000)-Number(hb.at||0):Infinity;$('captureState').textContent=(d.captureEnabled?'✅ Captura autorizada':'⏸ Captura desligada')+' · Observador '+(hb&&hb.running&&age<120?'online':'não confirmado')+(hb?.last?' · Última: '+hb.last:'');
- v89RenderCards(d);
+ v89RenderCards(d);nx166SetReady(state); 
  $('tokenStatus').textContent='Token: '+(state.tokenConfigured?'✅ Configurado':'⚠️ Não cadastrado')+' | ID privado: '+(state.ownerIdConfigured?'✅ Reutilizado':'⚠️ Não vinculado');
  $('groups').innerHTML=(state.groups||[]).map(g=>`<div class="row strategy"><span>${esc(g.name)} <small>${g.admin?'ADM confirmado':'Sem permissão ADM'}</small></span><input type="checkbox" class="groupToggle" data-id="${esc(g.id)}" ${g.selected?'checked':''} ${!g.admin?'disabled':''}></div>`).join('')||'<p>Nenhum grupo detectado pelo bot Branco.</p>';
  $('mediaList').innerHTML=(state.media||[]).map(mediaHTML).join('')||'<p class="muted">Nenhuma mídia capturada ainda.</p>';loadEvent();
@@ -54,7 +54,8 @@ $('previewCaptureV851').onclick=async()=>{const btn=$('previewCaptureV851'),stat
  img.src='data:image/png;base64,'+d.photo;img.hidden=false;status.textContent='Prévia da rodada #'+d.seq+' do histórico · nenhuma mensagem enviada.';
  }catch(e){status.textContent='Falha na prévia: '+e.message;say(e.message,true)}finally{btn.disabled=false}};
 $('reloadCapture').onclick=async()=>{try{await reload();say('Situação da captura atualizada')}catch(e){say(e.message,true)}};
-$('saveStrategies').onclick=()=>{}; // controle legado oculto, não comanda o motor
+$('saveStrategies').onclick=()=>{}; // compatibilidade oculta
+$('nx166-save').onclick=nx166Save;
 $('replyToEntry').addEventListener('change',nx154Reply);
 $('saveToken').onclick=async()=>{try{if(!$('token').value.trim())throw Error('Informe o token');const j=await api('/token','POST',{token:$('token').value.trim()});$('token').value='';await reload();say('Novo bot validado: @'+j.username)}catch(e){say(e.message,true)}};
 $('saveGroups').onclick=async()=>{try{const selected=Array.from(document.querySelectorAll('.groupToggle:checked')).map(e=>e.dataset.id),privateOnly=$('privateOnlyV75').checked;const changed=privateOnly!==(state.config.privateOnly===true);if(changed&&state.config.enabled&&!confirm('Alterar destino pausa o Branco. Continuar?'))return;const saved=await api('/groups','POST',{selected,privateOnly});if(saved.config?.privateOnly!==privateOnly)throw Error('Modo não confirmado');const checked=await api('');if(checked.config.privateOnly!==privateOnly)throw Error('Modo não persistiu');if(typeof privateDirtyV76!=='undefined')privateDirtyV76=false;state=checked;render();say((privateOnly?'Somente no robô':'Somente grupos selecionados')+(changed?' · confira e religue o Branco':' · salvo'))}catch(e){say(e.message,true)}};
@@ -98,21 +99,37 @@ function nx154Write(make,verify){
   if(!verify(saved.config,payload))throw Error('Servidor não confirmou a gravação.');
   const fresh=await api('');
   if(!verify(fresh.config,payload))throw Error('Gravação não confirmada.');
-  if(state)state.config=fresh.config;
+  if(state){state.config=fresh.config;state.sumReady165=fresh.sumReady165;nx166SetReady(fresh);}
   return fresh.config;
  });
  nx154Pending=task.catch(()=>{});return task;
 }
-async function nx154Toggle(card,box){
- const desired=box.checked,id=card.dataset.rule,feedback=card.querySelector('.nx154-status');
- const before=!!state.config.strategies.find(s=>s.id===id)?.enabled;
- box.disabled=true;feedback.dataset.error='false';feedback.textContent='Salvando…';
+// NEXO_V166_SELECTION: draft survives refresh; only Save sends a configuration change.
+const nx166Draft=new Map();let nx166Busy=false,nx166Ready=null,nx166Info='';
+function nx166Selection(c,draft){return c.strategies.map(s=>({...s,enabled:draft.has(s.id)?draft.get(s.id):s.enabled===true}));}
+function nx166Paint(){
+ const btn=$('nx166-save'),out=$('nx166-status');if(!btn||!out)return;
+ btn.disabled=nx166Busy||!state?.config||nx166Draft.size===0;
+ btn.textContent=nx166Busy?'Salvando…':nx166Draft.size?'Salvar estratégias ('+nx166Draft.size+')':'Salvar estratégias';
+ out.textContent=nx166Busy?'Gravando seleção…':nx166Info.startsWith('Falha ao salvar:')?nx166Info:nx166Draft.size?'Alterações aguardando salvar.':nx166Info||'Marque as estratégias que deseja utilizar e salve.';
+ const notice=$('nx166-ready');if(notice){notice.textContent=nx166Ready===false?'Somas: seleção permitida. Envios aguardam confirmação do motor V165 no Termux.':nx166Ready===true?'Motor V165 confirmado.':'Consultando versão do motor…';notice.dataset.ready=String(nx166Ready===true);}
+}
+function nx166SetReady(j){nx166Ready=j?.sumReady165===true;nx166Paint();}
+function nx154Toggle(card,box){
+ const id=card.dataset.rule,previous=state?.config?.strategies?.find(s=>s.id===id)?.enabled===true;
+ if(box.checked===previous)nx166Draft.delete(id);else nx166Draft.set(id,box.checked);
+ const feedback=card.querySelector('.nx154-status');feedback.textContent=nx166Draft.has(id)?'Aguardando salvar':'';feedback.dataset.error='false';nx166Info='';nx166Paint();
+}
+async function nx166Save(){
+ if(nx166Busy||!nx166Draft.size||!state?.config)return;nx166Busy=true;const changed=new Map(nx166Draft);nx166Paint();
+ document.querySelectorAll('#strategies .strategyToggle').forEach(x=>x.disabled=true);
  try{
-  await nx154Write(c=>({strategies:c.strategies.map(s=>({...s,enabled:s.id===id?desired:s.enabled}))}),
-   c=>c.strategies.some(s=>s.id===id&&s.enabled===desired));
-  box.checked=desired;feedback.textContent='Salvo ✓';
- }catch(e){box.checked=before;feedback.dataset.error='true';feedback.textContent=e.message;}
- finally{box.disabled=false;}
+  const saved=await nx154Write(c=>({strategies:nx166Selection(c,changed)}),c=>[...changed].every(([id,v])=>c.strategies.some(s=>s.id===id&&s.enabled===v)));
+  for(const [id,v] of changed)if(nx166Draft.get(id)===v)nx166Draft.delete(id);
+  nx166Info=saved.enabled?'Seleção salva. O motor utiliza a nova configuração na próxima sincronização.':'Seleção salva. Ligue o motor quando desejar.';
+  v89RenderCards(saved);
+ }catch(e){nx166Info='Falha ao salvar: '+e.message;say(nx166Info,true);}
+ finally{nx166Busy=false;document.querySelectorAll('#strategies .strategyToggle').forEach(x=>x.disabled=false);nx166Paint();}
 }
 async function nx154Reply(){
  const box=$('replyToEntry'),feedback=$('nx154-reply-status'),wanted=box.checked,previous=state?.config?.replyToEntry!==false;
@@ -165,10 +182,10 @@ function nx155CardScreens(card,name,score){
 function v89RenderCards(d){
  if(document.getElementById('nx155-screen')?.open)return;
  const scores=state.scores||{},opts=d.exactNotices||{};
- $('strategies').innerHTML=d.strategies.map((s,i)=>{const n=opts[s.id]||{};return `<div class="strategy v89-card nx153-card" data-rule="${esc(s.id)}"><div class="nx153-head"><div><span class="nx153-new">NOVA</span><h3>${i+1}. ${esc(s.name)}</h3></div><label class="nx153-toggle"><input aria-label="Ativar ${esc(s.name)}" type="checkbox" class="strategyToggle" data-i="${i}" ${s.enabled?'checked':''}> Ativar</label></div>${v89CardStats(scores[s.id])}<div class="nx154-actions">${s.id==='branco-subtracao-casas'?`<details class="nx153-preview"><summary>Ver como funciona a estratégia</summary><div class="nx153-stones" aria-label="Sequência ilustrativa: 2, 1, 1, 6"><div class="nx153-cell"><div class="nx153-stone"><span>2</span></div><div class="nx153-time">19:21</div><div class="nx153-role">Anterior</div></div><div class="nx153-cell"><div class="nx153-stone"><span>1</span></div><div class="nx153-time">19:22</div><div class="nx153-role">↓ Igual</div></div><div class="nx153-cell"><div class="nx153-stone"><span>1</span></div><div class="nx153-time">19:22</div><div class="nx153-role">↓ Igual</div></div><div class="nx153-cell"><div class="nx153-stone"><span>6</span></div><div class="nx153-time">19:23</div><div class="nx153-role">Posterior</div></div></div><p style="text-align:center">As duas pedras centrais formam a dupla.</p><div class="nx153-calc">6 − 2 = 4</div><ol><li>Observe duas pedras consecutivas com o mesmo número. A dupla pode ser de qualquer número de 0 a 14, inclusive branco.</li><li>Use a pedra imediatamente anterior à dupla e aguarde a pedra posterior.</li><li>Subtraia o número anterior do posterior. Neste exemplo: 6 − 2 = 4.</li><li>A dupla ocorreu no minuto 22. A referência indicada é 19:24, e a proteção é quatro minutos depois.</li><li>As janelas incluem o minuto anterior e o posterior. A última pedra saiu às 19:23, quando a janela principal já começou. Portanto, neste exemplo, só se considera a proteção.</li></ol><div class="nx153-window"><small>Principal</small><b>19:24</b><small>19:23 · 19:24 · 19:25</small><p class="skip">Descartado: sem antecedência suficiente.</p></div><div class="nx153-window"><small>Proteção (+4 minutos)</small><b>19:28</b><small>19:27 · 19:28 · 19:29</small></div><p>Qualquer cor, número da dupla, pedra lateral e horário podem formar o padrão. Subtrações negativas, zero e superiores a 9 ainda precisam de definição para o motor.</p><small>Exemplo ilustrativo. Não comprova previsão de resultados.</small></details>`:``}<details class="nx154-exact"><summary>Possível branco exato</summary><div class="v89-exact"><div class="v89-exact-top"><label><input class="v89-enabled" type="checkbox" ${n.enabled===true?'checked':''}> Possível branco exato</label><button type="button" class="v89-save">Salvar</button></div><textarea class="v89-message" maxlength="900" aria-label="Mensagem personalizada" placeholder="Mensagem opcional · {estrategia} · {referencia}">${esc(n.message||'')}</textarea><output role="status"></output></div></details></div><output class="nx154-status" role="status"></output></div>`}).join('');
+ $('strategies').innerHTML=d.strategies.map((s,i)=>{const n=opts[s.id]||{};return `<div class="strategy v89-card nx153-card" data-rule="${esc(s.id)}"><div class="nx153-head"><div><span class="nx153-new">NOVA</span><h3>${i+1}. ${esc(s.name)}</h3></div><label class="nx153-toggle"><input aria-label="Selecionar ${esc(s.name)}" type="checkbox" class="strategyToggle" data-i="${i}" ${(nx166Draft.has(s.id)?nx166Draft.get(s.id):s.enabled)?'checked':''}> Selecionar</label></div>${v89CardStats(scores[s.id])}<div class="nx154-actions">${s.id==='branco-subtracao-casas'?`<details class="nx153-preview"><summary>Ver como funciona a estratégia</summary><div class="nx153-stones" aria-label="Sequência ilustrativa: 2, 1, 1, 6"><div class="nx153-cell"><div class="nx153-stone"><span>2</span></div><div class="nx153-time">19:21</div><div class="nx153-role">Anterior</div></div><div class="nx153-cell"><div class="nx153-stone"><span>1</span></div><div class="nx153-time">19:22</div><div class="nx153-role">↓ Igual</div></div><div class="nx153-cell"><div class="nx153-stone"><span>1</span></div><div class="nx153-time">19:22</div><div class="nx153-role">↓ Igual</div></div><div class="nx153-cell"><div class="nx153-stone"><span>6</span></div><div class="nx153-time">19:23</div><div class="nx153-role">Posterior</div></div></div><p style="text-align:center">As duas pedras centrais formam a dupla.</p><div class="nx153-calc">6 − 2 = 4</div><ol><li>Observe duas pedras consecutivas com o mesmo número. A dupla pode ser de qualquer número de 0 a 14, inclusive branco.</li><li>Use a pedra imediatamente anterior à dupla e aguarde a pedra posterior.</li><li>Subtraia o número anterior do posterior. Neste exemplo: 6 − 2 = 4.</li><li>A dupla ocorreu no minuto 22. A referência indicada é 19:24, e a proteção é quatro minutos depois.</li><li>As janelas incluem o minuto anterior e o posterior. A última pedra saiu às 19:23, quando a janela principal já começou. Portanto, neste exemplo, só se considera a proteção.</li></ol><div class="nx153-window"><small>Principal</small><b>19:24</b><small>19:23 · 19:24 · 19:25</small><p class="skip">Descartado: sem antecedência suficiente.</p></div><div class="nx153-window"><small>Proteção (+4 minutos)</small><b>19:28</b><small>19:27 · 19:28 · 19:29</small></div><p>Qualquer cor, número da dupla, pedra lateral e horário podem formar o padrão. Subtrações negativas, zero e superiores a 9 ainda precisam de definição para o motor.</p><small>Exemplo ilustrativo. Não comprova previsão de resultados.</small></details>`:``}<details class="nx154-exact"><summary>Possível branco exato</summary><div class="v89-exact"><div class="v89-exact-top"><label><input class="v89-enabled" type="checkbox" ${n.enabled===true?'checked':''}> Possível branco exato</label><button type="button" class="v89-save">Salvar</button></div><textarea class="v89-message" maxlength="900" aria-label="Mensagem personalizada" placeholder="Mensagem opcional · {estrategia} · {referencia}">${esc(n.message||'')}</textarea><output role="status"></output></div></details></div><output class="nx154-status" role="status"></output></div>`}).join('');
  $('scores').innerHTML=d.strategies.map(s=>`<div class="strategy v89-card nx153-card"><h3>${esc(s.name)}</h3>${v89CardStats(scores[s.id])}</div>`).join('');
  for(const card of $('strategies').querySelectorAll('.v89-card')){
-  const toggle=card.querySelector('.strategyToggle');toggle.onchange=()=>nx154Toggle(card,toggle);
+  const toggle=card.querySelector('.strategyToggle');toggle.disabled=nx166Busy;toggle.onchange=()=>nx154Toggle(card,toggle);if(nx166Draft.has(card.dataset.rule))card.querySelector('.nx154-status').textContent='Aguardando salvar';
   const rule=d.strategies.find(s=>s.id===card.dataset.rule);nx155CardScreens(card,rule.name,scores[rule.id]);
   const btn=card.querySelector('.v89-save'),box=card.querySelector('.v89-enabled'),msg=card.querySelector('.v89-message'),status=card.querySelector('.v89-exact output');
   btn.onclick=async()=>{btn.disabled=true;status.textContent='Salvando…';try{const x={id:card.dataset.rule,enabled:box.checked,message:msg.value.trim()};await nx154Write(()=>({exactNotice:x}),c=>c.exactNotices?.[x.id]?.enabled===x.enabled&&c.exactNotices?.[x.id]?.message===x.message);status.textContent='Salvo ✓';}catch(e){status.textContent=e.message;}finally{btn.disabled=false;}};

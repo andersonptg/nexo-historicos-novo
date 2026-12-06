@@ -39,6 +39,9 @@ const catalogDefs165=[...defs,...sumDefs165];
 const sumsEnabled165=cfg=>sumDefs165.some(d=>cfg.strategies?.some(s=>s.id===d.id&&s.enabled===true));
 async function sumReady165(env){const h=await get(env,ROOT+'heartbeat.json',null),age=Date.now()/1000-Number(h?.at||0);return h?.nx165Motor===true&&age>=-5&&age<100;}
 const scoreDefs=[...legacyDefs,...catalogDefs165];
+// NEXO_V166_SELECTION — retain requested selection; readiness only affects dispatch.
+export function dispatchStrategies166(strategies,sumReady){return strategies.map(s=>({...s,enabled:s.enabled===true&&(!['branco-soma-mesmo-minuto','branco-soma-tres-pedras'].includes(s.id)||sumReady===true)}));}
+
 // NEXO_V89_BRANCOS
 // NEXO_V88_BRANCOS
 // NEXO_V62_BRANCOS
@@ -176,7 +179,7 @@ export async function brancoVipAdmin(req,env,url){
  if(p==='/api/adm/branco-vip/analisador-v157')return nx157admin(req,env);
  const cfg=normalizeCfg(await get(env,KEY.cfg,defaults())),owner=await get(env,KEY.owner,null);
  const groups=await get(env,KEY.groups,[]),media=await get(env,KEY.media,[]);
- if(p==='/api/adm/branco-vip'&&req.method==='GET')return j({ok:true,config:cfg,ownerIdConfigured:!!owner?.id,tokenConfigured:!!await get(env,KEY.token,null),groups,media,scores:await stats(env),heartbeat:await get(env,ROOT+'heartbeat.json',null),captureHeartbeat:await get(env,ROOT+'capture-heartbeat.json',null),supervisorV148:await get(env,ROOT+'supervisor-v148.json',null),motorReadyV155:await motorReadyV155(env),sumReady165:await sumReady165(env)});
+ if(p==='/api/adm/branco-vip'&&req.method==='GET')return j({ok:true,config:cfg,ownerIdConfigured:!!owner?.id,tokenConfigured:!!await get(env,KEY.token,null),groups,media,scores:await stats(env),heartbeat:await get(env,ROOT+'heartbeat.json',null),captureHeartbeat:await get(env,ROOT+'capture-heartbeat.json',null),supervisorV148:await get(env,ROOT+'supervisor-v148.json',null),motorReadyV155:await motorReadyV155(env),sumReady165:await sumReady165(env),nx159Ready:await nx159Ready(env)});
  // NEXO_BRANCOS_V851: route inside authenticated admin handler.
  if(p==='/api/adm/branco-vip/capture-preview'&&req.method==='GET')return whitePhotoPreview(env,'blitz-double');
  if(p.startsWith('/api/adm/branco-vip/preview/')&&req.method==='GET'){
@@ -193,12 +196,12 @@ export async function brancoVipAdmin(req,env,url){
  }
  if(p==='/api/adm/branco-vip/config'&&req.method==='POST'){
   const b=await req.json().catch(()=>null);const ready=await motorReadyV155(env);if(b?.enabled===true&&!ready)return fail('Motor V155 ainda não confirmou a inicialização no Android.',409);let next;try{next=validCfg(b,cfg,ready)}catch(e){return fail(e.message)}
-  if((next.enabled||b?.strategies!==undefined)&&sumsEnabled165(next)&&!await sumReady165(env))return fail('Atualize e reinicie o motor Branco V165 antes de ativar as somas.',409);
+  // NEXO_V166: persist selection even offline. Sync gates unsupported rules, not the whole motor.
   if(Object.values(next.templates).some(x=>x.type!=='text'&&!media.some(m=>m.id===x.assetId&&m.kind===x.type)))return fail('Selecione uma midia existente para o evento');
   if(next.privateOnly===true&&!owner?.id)return fail('Vincule primeiro o privado do bot',409);
   if(next.enabled&&!await get(env,KEY.token,null))return fail('Cadastre um token antes de ligar o branco',409);
   if(next.enabled&&!(next.privateOnly===true?owner?.id:groups.some(x=>x.selected&&x.admin)))return fail('Vincule o privado ou selecione grupo autorizado conforme o modo',409);
-  await persistConfigV153(env,next);return j({ok:true,config:next})
+  await persistConfigV153(env,next);return j({ok:true,config:next,sumReady165:await sumReady165(env),nx159Ready:await nx159Ready(env)})
  }
  // NEXO_BRANCO_MEDIA_V5: isolated under nexo-branco-vip/v1/, never touches Crash or Cores.
  if(p==='/api/adm/branco-vip/media/dedup'&&req.method==='POST'){
@@ -319,7 +322,8 @@ export async function brancoVipSync(req,env,url,tokenOK){
  }
  if(p==='/api/branco-vip/sync'&&req.method==='GET'){
   let token=null;try{token=await openToken(env)}catch(e){return fail('Chave de criptografia indisponivel',503)}
-  return j({ok:true,reactionsV125:await readReactions(env,'blitz-branco'),motorVersion:156,nx165Version:165,nx159Version:159,nx159Smart:await nx159Cfg(env),nx159Ready:await nx159Ready(env),motorReadyV155:await motorReadyV155(env),config:{...cfg,enabled:cfg.enabled&&await motorReadyV155(env)&&await nx159Ready(env)&&(!sumsEnabled165(cfg)||await sumReady165(env)),sendPrivate:cfg.privateOnly===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
+  const sumReady=await sumReady165(env);const heartbeat=await get(env,ROOT+'heartbeat.json',null);
+  return j({ok:true,reactionsV125:await readReactions(env,'blitz-branco'),motorVersion:156,nx165Version:165,nx166Version:166,requestedEnabled166:cfg.enabled===true,sumReady165:sumReady,motorReport166:heartbeat?{at:heartbeat.at,running:heartbeat.running===true,nx165Motor:heartbeat.nx165Motor===true,nx159Motor:heartbeat.nx159Motor===true,nx164Motor:heartbeat.nx164Motor===true}:null,nx159Version:159,nx159Smart:await nx159Cfg(env),nx159Ready:await nx159Ready(env),motorReadyV155:await motorReadyV155(env),config:{...cfg,enabled:cfg.enabled&&await motorReadyV155(env)&&await nx159Ready(env),strategies:dispatchStrategies166(cfg.strategies,sumReady),sendPrivate:cfg.privateOnly===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
  }
  if(p==='/api/branco-vip/photo-v63'&&req.method==='POST'){if(!cfg.enabled||!cfg.captureEnabled)return fail('Captura pausada',409);return whitePhoto(req,env,'blitz-double','right');}
  if(p==='/api/branco-vip/capture-events'&&req.method==='GET'){
