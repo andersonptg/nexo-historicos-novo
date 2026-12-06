@@ -1,0 +1,7 @@
+/* Explicit read-only projections of the existing saved settings. */
+import {SOCIAL_KEY,validateSocial169,defaultSocial,publicSocial169} from './nexo-social-v169.js';
+const KEY='nexo-pro/v13/public-link.json';
+const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff','Vary':'Cookie'}});
+async function read(env,key,fallback){if(!env.R2)throw Error('R2');const obj=await env.R2.get(key);return obj?await obj.json():fallback;}
+export async function readPlatform1692(env,edit=false){try{const c=await read(env,KEY,{});let url='';try{const u=new URL(c?.url);if(u.protocol==='https:'&&!u.username&&!u.password&&u.hostname&&u.hostname!=='localhost'&&u.href.length<=600)url=u.href;}catch{}const name=typeof c?.name==='string'?c.name.trim().slice(0,55):'';const enabled=c?.enabled===true&&!!url&&!!name;return response({ok:true,enabled,name:edit||enabled?name:'',url:edit||enabled?url:''});}catch{return response({ok:false,error:'Configuração indisponível'},503);}}
+export async function readProfile1692(env){try{const c=await read(env,SOCIAL_KEY,defaultSocial());let safe;try{safe=validateSocial169({...defaultSocial(),...c});}catch{safe={...defaultSocial(),voiceEnabled:c?.voiceEnabled===true};}return response({ok:true,...publicSocial169(safe)});}catch{return response({ok:false,error:'Configuração indisponível'},503);}}

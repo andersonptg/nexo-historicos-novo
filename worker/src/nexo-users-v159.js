@@ -1,3 +1,4 @@
+import {readProfile1692,readPlatform1692} from './nexo-links-read-v1692.js'; // NEXO_V1692_LINK_READ
 import {readSession145} from './nexo-session-v145.js';
 // NEXO_CHAT_V1
 import {issueChatV1} from './nexo-chat-token-v1.js';
@@ -28,6 +29,10 @@ export function profile(b){const name=typeof b.name==='string'?b.name.trim():'',
 async function session(req,env){const t=token(req);if(!t||!db(env))return null;return db(env).prepare('SELECT s.token_hash,s.uid,s.expires,u.name,u.username,u.email,u.created,u.verified,s.last_seen FROM nx159_sessions s JOIN nx159_users u ON u.uid=s.uid WHERE s.token_hash=? AND s.expires>? AND u.verified=1 AND u.blocked=0').bind(await digest(t),now()).first();}
 async function createProfile(b,u,env){const existing=await db(env).prepare('SELECT uid,blocked FROM nx159_users WHERE uid=?').bind(u.id).first();if(existing?.blocked)return err('Acesso indisponível',403);if(existing){await db(env).prepare('UPDATE nx159_users SET email=?,verified=? WHERE uid=?').bind(u.email,+u.verified,u.id).run();return null;}const p=profile(b);if(!p)return err('Complete nome, usuário e aceite de privacidade',422);try{await db(env).prepare('INSERT INTO nx159_users(uid,name,username,email,verified,created,blocked) VALUES(?,?,?,?,?,?,0)').bind(u.id,p.name,p.username,u.email,+u.verified,now()).run();}catch(e){if(String(e).includes('UNIQUE'))return err('Nome de usuário indisponível',409);throw e;}return null;}
 export async function membersRoute(req,env,url){const p=url.pathname,method=req.method;
+ // Only these explicit GET readers are exposed. All ADM routes retain their owner gate.
+ if(p==='/api/public/nexo-social-v1692'){if(method!=='GET')return err('Método inválido',405);return readProfile1692(env);}
+ if(p===API+'/platform-link-v1692'){if(method!=='GET')return err('Método inválido',405);if(!await session(req,env))return err('Entre novamente',401);return readPlatform1692(env,false);}
+
  if(ownerMode(env)){
   const adminApi=p==='/api/adm'||p.startsWith('/api/adm/');
   const adminPage=/^\/(?:adm|brabet-branco|brabet-cores|branco-vip|controle-termux|crash-studio|fortune-studio|nexo-cloud-legacy-v117|nexo-free|nexo-history-publication|nexo-local-adm-v117|nexo-plataformas-adm|nexo-membros-adm|nexo-social-cloud|nexo-social)(?:\.html)?\/?$/.test(p);
