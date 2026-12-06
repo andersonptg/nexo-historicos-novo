@@ -71,6 +71,15 @@ export async function membersRoute(req,env,url){const p=url.pathname,method=req.
   const answer=await askNexoAtlas(env,s.uid,q);
   return answer?json({ok:true,answer,engine:'ATLAS'}):json({ok:false,local:true},503);
  }
+ /* NEXO V103: approximate authenticated community presence; max 60 IDs. */
+ if(p===API+'/chat-presence-v103'){
+  if(method!=='POST')return err('Método inválido',405);const s=await session(req,env);if(!s)return err('Entre novamente',401);
+  let b;try{b=await body(req);}catch{return err('Dados inválidos');}
+  if(!Array.isArray(b?.uids)||b.uids.length>60||b.uids.some(x=>typeof x!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(x)))return err('Lista inválida');
+  const ids=[...new Set(b.uids)];if(!ids.length)return json({ok:true,online:[]});
+  const t=now();const q=await db(env).prepare('SELECT DISTINCT s.uid FROM nx159_sessions s JOIN nx159_users u ON u.uid=s.uid WHERE s.last_seen>=? AND s.expires>? AND u.verified=1 AND u.blocked=0 AND s.uid IN ('+ids.map(()=>'?').join(',')+')').bind(t-120,t,...ids).all();
+  return json({ok:true,online:(q.results||[]).map(x=>x.uid)});
+ }
  /* NEXO_SITE_PROFILE_V6 */ if(p===API+'/profile-v6'||p===API+'/avatar-v6'){const s=await session(req,env);return profileRouteV6(req,env,url,s);}
  /* NEXO_VOICE_V98_DISABLED_AZURE */ if(p===API+'/ai-voice-v97')return err('Voz Azure desativada. Use a voz local.',410);
  /* NEXO_VOICE_V10284_LOCAL_ONLY */ if(p===API+'/ai-voice-v1028'){if(method!=='POST')return err('Método inválido',405);const s=await session(req,env);if(!s)return err('Entre novamente',401);return err('Voz agora é local. Atualize a página para usar a Dora.',410);}
