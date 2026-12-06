@@ -386,8 +386,7 @@ export async function loadVoiceStyle(voiceStylePaths, verbose = false) {
     
     // Fill in the data
     for (let i = 0; i < bsz; i++) {
-        const response = await modelFetchV1025(voiceStylePaths[i]);
-        const voiceStyle = await response.json();
+        const voiceStyle = i === 0 ? firstStyle : await (await modelFetchV1025(voiceStylePaths[i])).json();
         
         // Flatten TTL data
         const ttlData = voiceStyle.style_ttl.data.flat(Infinity);
@@ -434,9 +433,35 @@ export async function loadTextProcessor(onnxDir) {
 /**
  * Load ONNX model
  */
-export async function loadOnnx(onnxPath, options) {
-    const session = await ort.InferenceSession.create(onnxPath, options);
-    return session;
+export async function loadOnnx(onnxPath, options, notify = () => {}) {
+    const res = await modelFetchV1025(onnxPath);
+    const total = Number(res.headers.get('content-length') || 0);
+    const max = 120 * 1024 * 1024;
+    if (total > max) throw Error('Modelo excede o limite da voz leve');
+    let data;
+    if (total > 0 && res.body?.getReader) {
+        data = new Uint8Array(total);
+        const reader = res.body.getReader();
+        let offset = 0, last = -1;
+        try {
+            for (;;) {
+                const {done,value} = await reader.read();
+                if (done) break;
+                if (offset + value.byteLength > total) throw Error('Tamanho do modelo inválido');
+                data.set(value, offset); offset += value.byteLength;
+                const pct = Math.floor(offset * 100 / total);
+                if (pct !== last) { last = pct; notify('download ' + pct + '%'); }
+            }
+            if (offset !== total) throw Error('Download incompleto: ' + offset + '/' + total);
+        } finally { try { await reader.cancel(); } catch {} reader.releaseLock(); }
+    } else {
+        const buffer = await res.arrayBuffer();
+        if (buffer.byteLength > max) throw Error('Modelo excede o limite da voz leve');
+        data = new Uint8Array(buffer);
+    }
+    if (data.byteLength < 100) throw Error('Arquivo ONNX vazio ou inválido');
+    notify('inicializando motor');
+    return await ort.InferenceSession.create(data, options);
 }
 
 /**
@@ -465,7 +490,7 @@ export async function loadTextToSpeech(onnxDir, sessionOptions = {}, progressCal
             progressCallback(modelPaths[i].name, i + 1, modelPaths.length);
         }
         try {
-            const session = await loadOnnx(modelPaths[i].path, sessionOptions);
+            const session = await loadOnnx(modelPaths[i].path, sessionOptions, stage => { if (progressCallback) progressCallback(modelPaths[i].name + ' · ' + stage, i+1, modelPaths.length); });
             sessions.push(session);
             if (progressCallback) progressCallback(modelPaths[i].name, i+1, modelPaths.length, true);
         } catch (e) {
