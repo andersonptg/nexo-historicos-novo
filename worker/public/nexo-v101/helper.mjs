@@ -1,4 +1,10 @@
 import * as ort from './ort.wasm.min.mjs';
+async function modelFetchV1025(url){
+ const name=String(url).split('/').pop();
+ let res;try{res=await fetch(url);}catch(e){throw Error(name+': falha de rede ('+String(e?.message||e)+')');}
+ if(!res.ok)throw Error(name+': HTTP '+res.status);
+ return res;
+}
 
 // Available languages for multilingual TTS
 export const AVAILABLE_LANGS = ['en', 'ko', 'ja', 'ar', 'bg', 'cs', 'da', 'de', 'el', 'es', 'et', 'fi', 'fr', 'hi', 'hr', 'hu', 'id', 'it', 'lt', 'lv', 'nl', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sv', 'tr', 'uk', 'vi', 'na'];
@@ -361,7 +367,7 @@ export async function loadVoiceStyle(voiceStylePaths, verbose = false) {
     const bsz = voiceStylePaths.length;
     
     // Read first file to get dimensions
-    const firstResponse = await fetch(voiceStylePaths[0]);
+    const firstResponse = await modelFetchV1025(voiceStylePaths[0]);
     const firstStyle = await firstResponse.json();
     
     const ttlDims = firstStyle.style_ttl.dims;
@@ -380,7 +386,7 @@ export async function loadVoiceStyle(voiceStylePaths, verbose = false) {
     
     // Fill in the data
     for (let i = 0; i < bsz; i++) {
-        const response = await fetch(voiceStylePaths[i]);
+        const response = await modelFetchV1025(voiceStylePaths[i]);
         const voiceStyle = await response.json();
         
         // Flatten TTL data
@@ -411,7 +417,7 @@ export async function loadVoiceStyle(voiceStylePaths, verbose = false) {
  * Load configuration from JSON
  */
 export async function loadCfgs(onnxDir) {
-    const response = await fetch(`${onnxDir}/tts.json`);
+    const response = await modelFetchV1025(`${onnxDir}/tts.json`);
     const cfgs = await response.json();
     return cfgs;
 }
@@ -420,7 +426,7 @@ export async function loadCfgs(onnxDir) {
  * Load text processor
  */
 export async function loadTextProcessor(onnxDir) {
-    const response = await fetch(`${onnxDir}/unicode_indexer.json`);
+    const response = await modelFetchV1025(`${onnxDir}/unicode_indexer.json`);
     const indexer = await response.json();
     return new UnicodeProcessor(indexer);
 }

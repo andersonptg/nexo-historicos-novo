@@ -1,3 +1,3 @@
-import {synthesize} from './voice.mjs?v=1024';
+import {synthesize} from './voice.mjs?v=1025';
 let busy=false;
-self.onmessage=async({data})=>{const {id,text}=data;if(busy){self.postMessage({id,type:'error',message:'Voz ocupada'});return;}busy=true;try{const bytes=await synthesize(text,message=>self.postMessage({id,type:'progress',message}));self.postMessage({id,type:'audio',bytes},[bytes]);}catch(e){self.postMessage({id,type:'error',message:'NEXO101: '+String(e?.message||e).slice(0,180)});}finally{busy=false;}};
+self.onmessage=async({data})=>{const {id,text}=data;if(busy){self.postMessage({id,type:'error',message:'Voz ocupada'});return;}busy=true;try{const bytes=await synthesize(text,message=>self.postMessage({id,type:'progress',message}));self.postMessage({id,type:'audio',bytes},[bytes]);}catch(e){self.postMessage({id,type:'error',message:'NEXO1025: '+String(e?.message||e).slice(0,180)});}finally{busy=false;}};

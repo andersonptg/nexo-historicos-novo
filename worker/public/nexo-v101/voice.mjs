@@ -1,6 +1,6 @@
 import * as ort from './ort.wasm.min.mjs';
-import {loadTextToSpeech,loadVoiceStyle,writeWavFile} from './helper.mjs?v=1024';
-const MODEL='https://huggingface.co/supertone-oss-archive/supertonic-3/resolve/aafc6e32416a594460b32413efc49d7fe4ce6d46';
+import {loadTextToSpeech,loadVoiceStyle,writeWavFile} from './helper.mjs?v=1025';
+const MODEL=new URL('/api/nexo-voice-model-v1025',import.meta.url).href;
 ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=new URL('./',import.meta.url).href;
 let ready;
 export async function synthesize(text,progress=()=>{}){

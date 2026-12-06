@@ -97,7 +97,7 @@ const log=el('div','nxai-log');log.setAttribute('role','log');log.setAttribute('
  let nx101Worker=null,nx101Serial=0;
  function professionalVoiceBytes(text,signal,onProgress){return new Promise((resolve,reject)=>{
   if(signal.aborted){reject(new DOMException('Cancelado','AbortError'));return;}
-  try{if(!nx101Worker)nx101Worker=new Worker('/nexo-v101/worker.mjs?v=1024',{type:'module',name:'nexo-neural-v101'});}catch(e){reject(e);return;}
+  try{if(!nx101Worker)nx101Worker=new Worker('/nexo-v101/worker.mjs?v=1025',{type:'module',name:'nexo-neural-v101'});}catch(e){reject(e);return;}
   const w=nx101Worker,id=++nx101Serial;let timer;let stage='inicialização';const watchdog=()=>{clearTimeout(timer);timer=setTimeout(()=>fail(Error('Voz sem progresso: '+stage+'. Verifique memória e rede.')),180000);};
   const detach=()=>{clearTimeout(timer);w.removeEventListener('message',message);w.removeEventListener('error',error);signal.removeEventListener('abort',abort);};
   const fail=e=>{detach();w.terminate();if(nx101Worker===w)nx101Worker=null;reject(e);};

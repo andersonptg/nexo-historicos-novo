@@ -1,4 +1,5 @@
 // NEXO_V158_PLATAFORMAS
+import {voiceModelV1025} from "./nexo-voice-model-v1025.js";
 import {platformsPublic} from "./plataformas-v158.js";
 import {membersRoute} from "./nexo-users-v159.js";
 import {localPublic117} from './nexo-local-public-v117.js'; // NEXO_PORTAL_V117
@@ -309,6 +310,7 @@ export default {
  async fetch(request,env){
   const url=new URL(request.url);const path=url.pathname;
   try{
+   if(path.startsWith("/api/nexo-voice-model-v1025/"))return await voiceModelV1025(request,url);
    const nx159Reply=await membersRoute(request,env,url);if(nx159Reply)return nx159Reply;
    const nx158Reply=await platformsPublic(request,env,url);if(nx158Reply)return nx158Reply;
    if(path==='/api/local-public-v117')return await localPublic117(request,env);
