@@ -1,0 +1,45 @@
+/* NEXO V110: append last; no overlay on history tiles. */
+html body.n67 .n67-top:has(.nx110-actions:not(:empty)){height:auto!important;min-height:58px!important;flex-wrap:wrap!important;row-gap:4px!important;padding-block:6px!important;}
+html body.n67 .n67-top .nx110-actions{display:flex!important;align-items:center;justify-content:flex-end;gap:8px;flex:1 0 100%;min-width:0;padding:0 0 2px;}
+.nx110-actions:empty{display:none!important;}
+html body .nx110-actions :is(.nxc1-fab,#nx145-owner-adm){position:relative!important;inset:auto!important;left:auto!important;top:auto!important;right:auto!important;bottom:auto!important;transform:none!important;float:none!important;z-index:auto!important;display:inline-flex!important;align-items:center;justify-content:center;gap:7px;width:auto!important;min-width:82px!important;max-width:none!important;height:36px!important;min-height:36px!important;max-height:none!important;padding:5px 12px!important;border-radius:11px!important;background:linear-gradient(140deg,#24153b,#100d1b)!important;border:1px solid #9e68e5!important;box-shadow:0 0 10px #9b5cff36,inset 0 1px #ffffff15!important;color:#f5edff!important;font:750 12px/1.2 system-ui,sans-serif!important;cursor:pointer;touch-action:manipulation!important;pointer-events:auto!important;}
+html body .nx110-actions :is(.nxc1-fab,#nx145-owner-adm)[hidden]{display:none!important;visibility:hidden!important;}
+html body .nx110-actions .nxc1-fab svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+html body .nx110-actions .nxc1-count{position:static!important;min-width:21px;padding:2px 5px;border:0;background:#ea386b;color:#fff;font:750 11px system-ui;box-shadow:0 0 8px #e8447666;}
+html body .nx110-actions .nxc1-count[hidden]{display:none!important;}
+html body.npro-light .nx110-actions :is(.nxc1-fab,#nx145-owner-adm){background:#f1e8ff!important;color:#482477!important;}
+@media(min-width:900px){html body.n67 .n67-top .nx110-actions{flex:0 0 auto;}}
+/* Specificity deliberately beats the old grid and V109 flex rules. */
+@media(max-width:1100px){html body #shell #v5-dock,html body #shell #v5-dock.nx105-dock{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;justify-content:flex-start!important;align-items:stretch!important;grid-template-columns:none!important;grid-auto-flow:unset!important;gap:9px!important;overflow-x:auto!important;overflow-y:hidden!important;max-width:100vw!important;width:100%!important;box-sizing:border-box!important;padding:8px 9px calc(8px + env(safe-area-inset-bottom,0px))!important;scroll-snap-type:x proximity;overscroll-behavior-x:contain;touch-action:pan-x!important;scrollbar-width:thin;}
+html body #shell #v5-dock.nx105-dock>* ,html body #shell #v5-dock>*{position:relative!important;inset:auto!important;transform:none!important;flex:0 0 106px!important;width:106px!important;min-width:106px!important;max-width:106px!important;min-height:70px!important;box-sizing:border-box!important;scroll-snap-align:start;border-radius:13px!important;margin:0!important;padding:7px 5px!important;white-space:normal!important;font:650 11px/1.2 system-ui!important;}
+html body #shell #v5-dock.nx105-dock>:is(.nx110-selected,.is-active,.current,.active,[aria-current=page],[aria-pressed=true]),html body #shell #v5-dock>:is(.nx110-selected,.is-active,.current,.active,[aria-current=page],[aria-pressed=true]){border:1px solid #d5a7ff!important;box-shadow:0 0 10px #b16affb0,inset 0 0 14px #9b50e844!important;background:linear-gradient(145deg,#4e287d,#201331)!important;color:#fff!important;}
+html body #shell{padding-bottom:calc(106px + env(safe-area-inset-bottom,0px))!important;}}
+/* Chat premium, including fullscreen. Keep the existing roulette art. */
+html body #nxc1-root,html body.npro-light #nxc1-root{--nx-bg:#0b0b17;--nx-top:#141225;--nx-border:#393052;--nx-text:#f5f0ff;--nx-muted:#b3aac8;--nx-accent:#af77ff;--nx-bubble:#161b2a;--nx-own:#211330;color:var(--nx-text);}
+html body #nxc1-root .nxc1-panel{background:var(--nx-bg)!important;border:1px solid #6d479d!important;border-radius:18px;box-shadow:0 15px 65px #000b,0 0 18px #a85dff26!important;}
+html body #nxc1-root .nxc1-head{background:linear-gradient(145deg,#1d1630,#11121f)!important;gap:8px;padding:10px 12px!important;}
+html body #nxc1-root .nxc1-controls{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;gap:6px!important;min-width:0;scrollbar-width:thin;}
+html body #nxc1-root .nxc1-controls button{flex:0 0 33px!important;min-width:33px!important;height:33px!important;min-height:33px!important;border:1px solid #5a456e!important;background:#181323!important;border-radius:9px!important;color:#ded1ff!important;}
+html body #nxc1-root .nxc1-msg-body{border:1px solid #495d83!important;background:linear-gradient(145deg,#1a2336,#111620)!important;border-radius:5px 15px 15px 15px!important;box-shadow:0 3px 10px #0005,0 0 8px #5686e224!important;padding:9px 11px!important;touch-action:pan-y;transform:translateX(var(--nx110-shift,0px));}
+html body #nxc1-root .nxc1-message.own .nxc1-msg-body{border-color:#a267e8!important;background:linear-gradient(145deg,#2d1c46,#181124)!important;border-radius:15px 5px 15px 15px!important;box-shadow:0 3px 10px #0005,0 0 10px #a864ff32!important;}
+html body #nxc1-root .nxc1-name{color:#ebd8ff!important;font-weight:800;font-size:12px;}
+html body #nxc1-root .nxc1-body{color:#f5f2fb!important;font-size:14px;line-height:1.48;}
+html body #nxc1-root .nx110-time{color:#b6afc5;font-size:10px;margin-left:auto;}
+html body #nxc1-root .nx110-msg-menu{min-width:28px;min-height:26px;padding:0 5px!important;border:0;background:transparent;color:#c5b3ed;font-size:18px;line-height:1;}
+html body #nxc1-root .nxc1-quote{background:#0004;border-color:#ac80ef!important;padding:5px 8px;border-radius:5px;color:#d3c5ef;}
+html body #nxc1-root .nxc1-compose{background:#151225!important;}
+html body #nxc1-root .nxc1-compose textarea{background:#0e1020!important;border:1px solid #6c508e!important;color:#fff!important;border-radius:16px!important;}
+html body #nxc1-root .nxc1-compose :is(.nxc1-send,.nxc1-mic){background:linear-gradient(145deg,#9455e4,#53329a)!important;border:1px solid #c296ff!important;box-shadow:0 0 10px #a465fa36;border-radius:13px!important;flex-shrink:0;}
+html body #nxc1-root .nxc1-tools{gap:6px;overflow-x:auto;scrollbar-width:thin;}
+html body #nxc1-root .nxc1-tools button{flex:0 0 34px;min-height:34px;border:1px solid #463454;border-radius:9px;}
+html body #nxc1-root .nxc1-tools span{flex:none;}
+html body #nxc1-root .nx110-sheet-back{position:absolute;inset:0;background:#05040db8;z-index:12;display:flex;align-items:flex-end;justify-content:center;pointer-events:auto;}
+html body #nxc1-root .nx110-sheet{width:100%;max-width:460px;max-height:90%;overflow:auto;background:#171325;border:1px solid #9260d0;border-radius:17px 17px 0 0;display:grid;gap:5px;padding:15px;color:#f5edff;box-shadow:0 -6px 24px #0006;}
+html body #nxc1-root .nx110-sheet-preview{margin:0 0 8px;color:#b7a9ce;overflow-wrap:anywhere;}
+html body #nxc1-root .nx110-sheet button{display:block;text-align:left;border:1px solid #453656;background:#21192f;color:#f4edff;padding:10px 12px;min-height:42px;border-radius:10px;}
+html body #nxc1-root .nx110-sheet button.nx110-danger{color:#ff9db5;border-color:#8e4563;}
+html body #nxc1-root button:focus-visible,html body .nx110-actions button:focus-visible{outline:2px solid #dbb6ff!important;outline-offset:2px;}
+.nx110-reports{border:1px solid #8057ab;border-radius:14px;padding:12px;margin:14px 0;}.nx110-reports article{border-top:1px solid #755b884d;padding:10px 0;overflow-wrap:anywhere;}.nx110-reports button{padding:8px 12px;margin:4px;border:1px solid #9b74c9;border-radius:9px;background:#271c3d;color:#fff;}
+@media(prefers-reduced-motion:reduce){html body #nxc1-root *,html body .nx110-actions *{transition:none!important;}}
+@media(max-width:1100px){html body #shell #v5-dock.nx105-dock:has(.nx110-selected)>:not(.nx110-selected){border-color:#71518e!important;background:linear-gradient(145deg,#241a34,#13121e)!important;box-shadow:inset 0 1px #ffffff12!important;}}
+html body .nx110-actions .nxc1-fab::after{display:none!important;content:none!important;}
