@@ -61,7 +61,7 @@ const log=el('div','nxai-log');log.setAttribute('role','log');log.setAttribute('
  let localVoiceWorker=null,localVoiceSerial=0;
  function localVoiceBytes(text,signal,onProgress){return new Promise((resolve,reject)=>{
   if(signal.aborted){reject(new DOMException('Cancelado','AbortError'));return;}
-  if(!localVoiceWorker){try{localVoiceWorker=new Worker('/nexo-voice-dora-v98.js?v=98',{type:'module',name:'nexo-dora-v98'});}catch{reject(Error('Voz local indisponível neste navegador'));return;}}
+  if(!localVoiceWorker){try{localVoiceWorker=new Worker('/nexo-voice-dora-v98.js?v=99',{type:'module',name:'nexo-dora-v98'});}catch{reject(Error('Voz local indisponível neste navegador'));return;}}
   const worker=localVoiceWorker,id=++localVoiceSerial;
   const detach=()=>{worker.removeEventListener('message',message);worker.removeEventListener('error',error);signal.removeEventListener('abort',abort);};
   const terminate=()=>{detach();worker.terminate();if(localVoiceWorker===worker)localVoiceWorker=null;};
