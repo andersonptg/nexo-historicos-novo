@@ -62,3 +62,41 @@ html[data-nx107]:not([data-nx107=none]) body.npro-light :is(#n67-platform-cards,
 .nx108-tv-label{font:600 7px system-ui;letter-spacing:.14em;color:#c7bbde}
 @keyframes nx108-roll{0%,28%{transform:translateX(0)}42%,70%{transform:translateX(calc(-6 * (var(--stone-size) + var(--stone-gap))))}100%{transform:translateX(calc(-12 * (var(--stone-size) + var(--stone-gap))))}}
 @media(prefers-reduced-motion:reduce){.nx108-moving,.nx108-haze,.nx108-bat,.nx108-ghost,.nx108-firework,.nx108-reel-track{animation:none!important}.nx108-bat,.nx108-ghost{display:none}.nx108-firework{opacity:.65;transform:translateY(-50%) scale(.75)}}
+/* V109: higher specificity than public V1620 and space mode; never recolor a result tile. */
+html[data-nx107][data-nx109-page]:not([data-nx107=none]){--nx109-pos:50% 48%;--nx109-shade:rgba(7,8,19,.35);--nx109-panel:rgba(12,14,28,.69);background:var(--nx108-scene) var(--nx109-pos)/cover fixed no-repeat #090a13!important}
+html[data-nx107][data-nx109-page]:not([data-nx107=none]) body:is(.n67,.nx130-admin,.nx158-page),html[data-nx107][data-nx109-page]:not([data-nx107=none]) body{background:transparent!important;background-image:none!important;isolation:isolate;min-height:100vh}
+html[data-nx107][data-nx109-page]:not([data-nx107=none]) body.n67 :is(.n67-shell,.nx6-shell,.n67-main,#n67-start,#n67-history,#nx6-grid),html[data-nx107][data-nx109-page]:not([data-nx107=none]) body.nx130-admin :is(#shell,.content,main,.page){background:transparent!important;background-image:none!important}
+html[data-nx107][data-nx109-page]:not([data-nx107=none]) body.n67 #nexo-space-sky{visibility:hidden!important}
+html[data-nx107][data-nx109-page]:not([data-nx107=none]) body.n67 :is(.n67-board,.n67-controls,.npro-toolbar,.nx129-panel){background:var(--nx109-panel)!important;border-color:color-mix(in srgb,var(--nx107-accent) 42%,transparent)!important;backdrop-filter:none!important}
+html[data-nx107][data-nx109-page]:not([data-nx107=none]) body.n67 :is(.n67-top,.nx161-userbar){background:rgba(11,10,26,.83)!important;border-bottom-color:var(--nx107-accent)!important}
+html[data-nx107][data-nx109-page]:not([data-nx107=none]) body.n67 #n67-platform-cards .n67-platform-card.nxv7-blitz,html[data-nx107][data-nx109-page]:not([data-nx107=none]) body.n67 #n67-platform-cards .n67-platform-card.nx144-blitz.nx1618-compact{background:linear-gradient(120deg,rgba(20,12,38,.92),rgba(21,15,35,.60)),var(--nx108-scene) center/cover!important;border-color:var(--nx107-accent)!important}
+html[data-nx107][data-nx109-page]:not([data-nx107=none]) body.n67 #nx158-platforms .nx158-tile{background:rgba(21,14,40,.78)!important;border-color:var(--nx107-accent)!important}
+html[data-nx107][data-nx109-page]:not([data-nx107=none]) body.npro-light:not(.nexo-space-on){--nx109-panel:rgba(253,249,255,.86);--nx109-shade:rgba(246,239,255,.60)}
+html[data-nx107][data-nx109-page]:not([data-nx107=none]) body.n67.npro-light:not(.nexo-space-on) :is(.n67-top,.nx161-userbar,#nx158-platforms .nx158-tile){background:rgba(252,247,255,.90)!important}
+html[data-nx107][data-nx109-page]:not([data-nx107=none]) .nx108-landscape{background-position:var(--nx109-pos);opacity:1}
+html[data-nx107][data-nx109-page]:not([data-nx107=none]) .nx108-scene{z-index:-1!important;opacity:1!important;background:var(--nx108-scene) var(--nx109-pos)/cover no-repeat}
+html[data-nx107][data-nx109-page]:not([data-nx107=none]) .nx108-scene::after{background:linear-gradient(180deg,var(--nx109-shade),transparent 32%,var(--nx109-shade))!important}
+html[data-nx109-page=history]{--nx109-pos:38% 66%!important}html[data-nx109-page=home]{--nx109-pos:62% 28%!important}html[data-nx109-page=adm]{--nx109-pos:85% 30%!important}html[data-nx109-page=members]{--nx109-pos:18% 62%!important}html[data-nx109-page=platform]{--nx109-pos:70% 78%!important}
+html[data-nx107=halloween] .nx108-landscape{filter:brightness(.71) saturate(.8)}html[data-nx107=halloween] body.npro-light:not(.nexo-space-on) .nx108-landscape{filter:brightness(.94) saturate(.9)}
+html[data-nx107=halloween] .nx108-ghost{width:clamp(70px,12vw,150px);opacity:.28;animation:nx109-haunt 26s ease-in-out infinite}
+@keyframes nx109-haunt{0%,100%{transform:translateX(28vw);opacity:0}25%{opacity:.28}65%{opacity:.20}85%{transform:translateX(-65vw);opacity:0}}
+.nx109-mascot{display:block;position:fixed;width:clamp(54px,10vw,118px);bottom:max(17px,env(safe-area-inset-bottom));left:8px;z-index:12;pointer-events:none!important}.nx109-character{display:block;width:100%;height:auto;max-height:17vh;object-fit:contain}.nx109-emblem{position:absolute;bottom:10%;left:42%;font:italic 900 14px/1 system-ui;color:#e8deff;text-shadow:0 0 5px #5b26ae}
+html[data-nx107] .nx107-banner{background:linear-gradient(90deg,#0e0b1d24,#090818bc 32%,#090818bc 68%,#0e0b1d24),var(--nx107-art) center 60%/cover no-repeat!important;border-radius:17px!important;min-height:clamp(94px,13vw,158px)}
+html[data-nx107=aniversario] .nx107-title{font:italic 900 clamp(27px,5vw,58px)/1.1 system-ui;color:#ffe0a0;text-shadow:0 3px 0 #78420a,0 0 24px #b35dff}
+html[data-nx107=ano2027] .nx107-banner{background:radial-gradient(ellipse at 50% 100%,#a0672f6a,transparent 62%),linear-gradient(120deg,#080914,#2a1937,#080914)!important}html[data-nx107=ano2027] .nx107-title{color:#ffdf91;text-shadow:0 2px 0 #8a581c,0 0 18px #ffbb5266;font-size:clamp(23px,4.8vw,54px)}
+.nx109-silent-firework{position:absolute;top:50%;width:1px;height:1px;pointer-events:none!important;opacity:.9}.nx109-silent-left{left:10%}.nx109-silent-right{right:10%;--offset:2.9s}.nx109-silent-firework i{display:block;position:absolute;width:2px;height:9px;border-radius:50%;background:linear-gradient(#fff,#ffc66c,#f0732b00);transform-origin:center bottom;box-shadow:0 0 4px #ffc75d;animation:nx109-bloom 6s calc(var(--offset,0s) + var(--delay)) infinite;opacity:0}
+@keyframes nx109-bloom{0%,11%{opacity:0;transform:rotate(var(--a)) translateY(0) scale(.2)}17%{opacity:.95}42%{opacity:.65;transform:rotate(var(--a)) translateY(calc(-.72 * var(--r))) scale(1)}66%,100%{opacity:0;transform:rotate(var(--a)) translateY(calc(-1 * var(--r))) scale(.2)}}
+html[data-nx107]:not([data-nx107=none]) .nx107-launch{background:linear-gradient(#09081b33,#09081b85),var(--nx108-scene) center/cover no-repeat,#080711!important}
+/* Decorative scene is never a pointer target; no upward particles. */
+html[data-nx107]:not([data-nx107=none]) :is(.nx107-ambient,.nx107-particle,#nx104-snow){display:none!important}
+@media(prefers-reduced-motion:reduce){.nx109-silent-firework i,.nx108-ghost{animation:none!important;opacity:0!important}}
+html[data-nx107][data-nx109-page]:not([data-nx107=none]) body :is(main.dashboard,.nx158-page main){background:transparent!important}
+html[data-nx107][data-nx109-page]:not([data-nx107=none]) body :is(main.dashboard .panel,.nx158-page .nx158-panel,#nx158-detail){background:var(--nx109-panel)!important;border-color:color-mix(in srgb,var(--nx107-accent) 50%,transparent)!important}
+/* Rendered year artwork, with accessible DOM text retained; moving sparks stay inside the banner. */
+html[data-nx107=ano2027] .nx107-banner{background:linear-gradient(90deg,#100b1d20,#100b1d00,#100b1d20),url('/nexo-season-v107/premium/ano2027-banner.webp?v=109') center/contain no-repeat,#100b1d!important;min-height:clamp(110px,23vw,230px)}
+html[data-nx107=ano2027] .nx107-banner :is(.nx107-kicker,.nx107-title){opacity:0}
+html[data-nx109-page=home] .nx108-landscape{inset:-2%}
+html[data-nx109-page=history] .nx108-landscape{inset:-8%}
+html[data-nx109-page=adm] .nx108-landscape{inset:-4%}
+html[data-nx109-page=members] .nx108-landscape{inset:-12%}
+html[data-nx109-page=platform] .nx108-landscape{inset:-6%}
