@@ -1,9 +1,25 @@
 import * as ort from './ort.wasm.min.mjs';
-import {loadTextToSpeech,loadVoiceStyle,writeWavFile} from './helper.mjs?v=1026';
-const MODEL=new URL('/api/nexo-voice-model-v1026',import.meta.url).href;
+import {loadOnnx} from './helper.mjs?v=1026';
+import {brazilianPhonemizer,doraSpeech} from './dora-core-v1027.mjs';
+const MODEL=new URL('/api/nexo-voice-model-v1026/onnx/kokoro_dora.onnx',import.meta.url).href;
+const PHONE='https://cdn.jsdelivr.net/npm/@spelling-creator/spellophone@0.2.1/dist/browser.js';
+const STYLE=new URL('/voices/pf_dora.bin',import.meta.url).href;
+const SHA='3da7b5b2d91847ebf5646f57631af6ececae3c29a89cd300f06edf9aa6cfe9ee';
 ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=new URL('./',import.meta.url).href;
 let ready;
+async function load(progress){
+ progress('Carregando pronúncia brasileira…');
+ let phonemize;try{const phone=await import(PHONE);phonemize=await brazilianPhonemizer(phone.createEspeak);}catch(e){throw Error('Pronúncia PT-BR: '+String(e?.message||e));}
+ progress('Carregando perfil feminino Dora…');
+ const res=await fetch(STYLE,{cache:'force-cache',credentials:'same-origin'});
+ if(!res.ok)throw Error('Perfil Dora: HTTP '+res.status);
+ const b=await res.arrayBuffer();if(b.byteLength!==510*256*4)throw Error('Perfil Dora: tamanho inválido');
+ const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');if(sha!==SHA)throw Error('Perfil Dora: integridade inválida');
+ progress('Carregando modelo Dora…');
+ const session=await loadOnnx(MODEL,{executionProviders:['wasm'],graphOptimizationLevel:'disabled',enableCpuMemArena:false,enableMemPattern:false},s=>progress('Carregando Dora · '+s));
+ try{for(const n of ['input_ids','style','speed'])if(!session.inputNames.includes(n))throw Error('Modelo Dora: entrada ausente '+n);return {session,phonemize,style:new Float32Array(b),Tensor:ort.Tensor};}catch(e){await session.release();throw e;}
+}
 export async function synthesize(text,progress=()=>{}){
- if(!ready)ready=(async()=>{const {textToSpeech}=await loadTextToSpeech(MODEL+'/onnx',{executionProviders:['wasm'],graphOptimizationLevel:'disabled',enableCpuMemArena:false,enableMemPattern:false},(name,i,n,done=false)=>progress(`${done?'Modelo pronto':'Carregando voz'} ${i}/${n}: ${name}`));progress('Carregando perfil feminino F1…');const style=await loadVoiceStyle([MODEL+'/voice_styles/F1.json']);return {textToSpeech,style};})().catch(e=>{ready=null;throw e;});
- const {textToSpeech,style}=await ready;progress('Carregando síntese neural…');const {wav,duration}=await textToSpeech.call(String(text).slice(0,1200),'pt',style,5,0.98,0.25);const count=Math.min(wav.length,Math.round(duration[0]*textToSpeech.sampleRate));const pcm=wav.slice(0,count);let peak=0;for(const x of pcm){if(!Number.isFinite(x))throw Error('NEXO1026: amostras inválidas');peak=Math.max(peak,Math.abs(x));}if(pcm.length<2000||peak<.001)throw Error('NEXO1026: áudio vazio');return writeWavFile(pcm,textToSpeech.sampleRate);
+ if(!ready)ready=load(progress).catch(e=>{ready=null;throw e;});
+ return doraSpeech(String(text).slice(0,1500),await ready,progress);
 }

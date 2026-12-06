@@ -84,20 +84,20 @@ const log=el('div','nxai-log');log.setAttribute('role','log');log.setAttribute('
  /* NEXO_DORA_LOCAL_V98 — no system voice */
  let neuralOn=true,neuralEpoch=0,neuralAudio=null,neuralURL='',neuralAbort=null,lastSpeech='',audioCtx=null,source=null,replay=null,voiceConsent=false,wakeUntil=0;const audioCache=new Map();
  try{voiceConsent=localStorage.getItem('nxai-dora-consent-v98')==='yes';read=localStorage.getItem('nxai-speech-v8')!=='off';}catch{}speaker.setAttribute('aria-pressed',String(read));
- function consent(){if(voiceConsent)return true;if(!confirm('A voz neural feminina é gerada no seu aparelho. O primeiro uso baixa cerca de 96 MB de modelos; use Wi-Fi. Ativar?'))return false;voiceConsent=true;try{localStorage.setItem('nxai-dora-consent-v98','yes');}catch{}return true;}
+ function consent(){if(voiceConsent)return true;if(!confirm('A voz neural feminina é gerada no seu aparelho. O primeiro uso baixa cerca de 93 MB de modelos; use Wi-Fi. Ativar?'))return false;voiceConsent=true;try{localStorage.setItem('nxai-dora-consent-v98','yes');}catch{}return true;}
  function unlock(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;if(!audioCtx)audioCtx=new C();if(audioCtx.state!=='running')void audioCtx.resume().catch(()=>{});}catch{}}
  root.addEventListener('pointerdown',unlock,{passive:true});
 
  const neuralToggle=btn('Ouvir novamente','Reproduzir última resposta',()=>{unlock();if(consent()){read=true;try{localStorage.setItem('nxai-speech-v8','on');}catch{}speaker.setAttribute('aria-pressed','true');speak(lastSpeech||greeting(username));}});
  testVoice.onclick=()=>{unlock();if(!consent())return;read=true;speaker.setAttribute('aria-pressed','true');try{localStorage.setItem('nxai-speech-v8','on');}catch{}speak(greeting(username));};
- voiceBox.replaceChildren(summary,voiceHint,testVoice,neuralToggle,voiceDiagnostic);summary.textContent='Voz NEXO e privacidade';voiceHint.textContent='NEXO Neural Leve V102.6 · voz feminina em português · primeiro uso baixa cerca de 96 MB.';
+ voiceBox.replaceChildren(summary,voiceHint,testVoice,neuralToggle,voiceDiagnostic);summary.textContent='Voz NEXO e privacidade';voiceHint.textContent='NEXO Dora V102.7 · português brasileiro (PT-BR) · primeiro uso baixa cerca de 93 MB.';
  function stopNeural(){nxAvatar.stop();nxHologram.speaking(false);neuralEpoch++;if(source){try{source.onended=null;source.stop();}catch{}source=null;}replay?.remove();replay=null;if(neuralAbort)neuralAbort.abort();neuralAbort=null;if(neuralAudio){neuralAudio.onplaying=neuralAudio.onended=neuralAudio.onerror=null;neuralAudio.pause();neuralAudio.removeAttribute('src');neuralAudio=null;}if(neuralURL){URL.revokeObjectURL(neuralURL);neuralURL='';}speaking=false;root.classList.remove('nxai-speaking','nxai-v8-busy');}
  function stopSpeech(){stopNeural();if(player)player.stop();else{speaking=false;root.classList.remove('nxai-speaking');}}
  /* NEXO_TTS_V100 — superseded by NEXO_NEURAL_V101. */
  let nx101Worker=null,nx101Serial=0;
  function professionalVoiceBytes(text,signal,onProgress){return new Promise((resolve,reject)=>{
   if(signal.aborted){reject(new DOMException('Cancelado','AbortError'));return;}
-  try{if(!nx101Worker)nx101Worker=new Worker('/nexo-v101/worker.mjs?v=1026',{type:'module',name:'nexo-neural-v101'});}catch(e){reject(e);return;}
+  try{if(!nx101Worker)nx101Worker=new Worker('/nexo-v101/worker.mjs?v=1027',{type:'module',name:'nexo-neural-v101'});}catch(e){reject(e);return;}
   const w=nx101Worker,id=++nx101Serial;let timer;let stage='inicialização';const watchdog=()=>{clearTimeout(timer);timer=setTimeout(()=>fail(Error('Voz sem progresso: '+stage+'. Verifique memória e rede.')),180000);};
   const detach=()=>{clearTimeout(timer);w.removeEventListener('message',message);w.removeEventListener('error',error);signal.removeEventListener('abort',abort);};
   const fail=e=>{detach();w.terminate();if(nx101Worker===w)nx101Worker=null;reject(e);};
