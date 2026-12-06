@@ -79,6 +79,7 @@ function watchWhite(){
    const white=visible&&tile.classList.contains('n67-stone-white')&&/branco/i.test(label?.textContent||'');
    const stamp=(when.textContent||'').trim();
    const game=tile.dataset.nx103Game||'',key=tile.dataset.nx103Key||'';
+   if(tile.dataset.nx104Scope==='archive'){fireworks(card,false);if(activeWhite)nx103StopSound();activeWhite=null;previous=null;previousGame=null;return;}
    if(!visible||!key||!stamp||/aguardando/i.test(stamp)){fireworks(card,false);if(activeWhite)nx103StopSound();activeWhite=null;previous=null;previousGame=null;return;}
    if(game!==previousGame){previousGame=game;previous=null;activeWhite=null;}
    if(key===previous){fireworks(card,white&&activeWhite===key);return;}
@@ -92,7 +93,7 @@ function watchWhite(){
    }
   });
  }
- new MutationObserver(sync).observe(tile,{attributes:true,attributeFilter:['class','data-nx103-key','data-nx103-game'],childList:true,subtree:true});
+ new MutationObserver(sync).observe(tile,{attributes:true,attributeFilter:['class','data-nx103-key','data-nx103-game','data-nx104-scope'],childList:true,subtree:true});
  new MutationObserver(sync).observe(when,{childList:true,characterData:true,subtree:true});
  new MutationObserver(sync).observe(label,{childList:true,characterData:true,subtree:true});
  new MutationObserver(sync).observe($('n67-history'),{attributes:true,attributeFilter:['hidden']});

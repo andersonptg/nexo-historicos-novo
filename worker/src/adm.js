@@ -1,5 +1,6 @@
 // NEXO_V158_PLATAFORMAS
 import {platformsAdmin} from "./plataformas-v158.js";
+import {exportRule104} from "./nexo-simulator-export-v104.js";
 import {SESSION_TTL,readSession145,issueSession145,sessionCookie145,shouldRenew145,revokeSession145} from './nexo-session-v145.js';
 import {reactConfirmed,reactionsAdmin} from './nexo-reactions-v125.js'; // NEXO_REACTIONS_V125
 import {historyPanelV123} from './nexo-history-panel-v123.js';
@@ -1324,6 +1325,17 @@ export async function routeAdmin(req,env,url){
  }
  if(path==='/api/adm/local-control-panel'&&req.method==='GET')return Response.redirect(new URL('/controle-termux',req.url),302); // NEXO_TERMO_CONTROL_PUBLIC_SHELL
  if(!await authenticated(req,env))return err('Entre com a senha de administrador.',401);
+ /* NEXO_V104_SIMULATOR_EXPORT: explicit owner-only paused creation via existing route. */
+ if(path==='/api/adm/simulator-export-v104'){
+  if(req.method!=='POST')return err('Método inválido',405);
+  if(req.headers.get('Origin')!==url.origin)return err('Origem inválida',403);
+  const own=await readSession145(req,env);if(!own?.owner160)return err('Somente o proprietário',403);
+  if(activeGame(env)!=='blitz-double')return err('Este painel não é Blitz Cores',409);
+  let rule;try{const raw=await req.text();if(raw.length>12000)return err('Dados excessivos',413);rule=exportRule104(JSON.parse(raw));}catch(e){return err(String(e.message||'Dados inválidos').slice(0,140));}
+  const dest=new URL('/api/adm/strategies',url.origin),headers=new Headers(req.headers);headers.delete('Content-Length');headers.set('Content-Type','application/json');
+  return routeAdmin(new Request(dest,{method:'POST',headers,body:JSON.stringify(rule)}),env,dest);
+ }
+ 
  if(path==='/api/adm/casas-v163-mensagens')return nxCasaMessages1631(req,env);
  if(path==='/api/adm/casas-v163')return nxCasaAdmin(req,env);
  const nx158Reply=await platformsAdmin(req,env,url);if(nx158Reply)return nx158Reply;

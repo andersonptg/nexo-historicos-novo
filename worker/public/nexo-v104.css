@@ -1,0 +1,33 @@
+/* NEXO V104 — scoped additions; retains original three palettes. */
+#nxc1-root .nxc1-panel{isolation:isolate}
+#nxc1-root .nxc1-messages{position:relative;background:transparent}
+#nxc1-root .nxc1-panel > *{position:relative;z-index:1}
+#nxc1-root .nxc1-panel::before,#nxc1-root .nxc1-panel::after{content:'';position:absolute;pointer-events:none;z-index:0;inset:0;opacity:.12;background:url('/nexo-quantum-v102/orb.webp') center/70% auto no-repeat;filter:blur(12px);animation:nx104-chat-drift 24s ease-in-out infinite alternate}
+#nxc1-root .nxc1-panel::after{inset:20% 8%;background:repeating-conic-gradient(from 0deg,#7766a0 0deg 12deg,#1d2438 12deg 24deg);border-radius:50%;opacity:.045;filter:blur(8px);animation:nx104-chat-wheel 70s linear infinite}
+#nxc1-root .nxc1-msg-body{position:relative}
+@keyframes nx104-chat-drift{from{transform:translate(-5%,-2%) scale(.92)}to{transform:translate(5%,3%) scale(1.07)}}
+@keyframes nx104-chat-wheel{to{transform:rotate(360deg)}}
+#nxc1-root .nxc1-head [data-connection=online]::before,#nxc1-root .nxc1-fab[data-connection=online]::after,#nxc1-root .nx103-person-dot[data-presence=online]{background:#00f78a!important;box-shadow:0 0 5px #00ff88,0 0 10px #00b65a!important;animation:nx104-neon 1.9s ease-in-out infinite}
+#nxc1-root .nxc1-head [data-connection=offline]::before,#nxc1-root .nxc1-fab[data-connection=offline]::after,#nxc1-root .nx103-person-dot[data-presence=offline]{background:#ff314d!important;box-shadow:0 0 5px #ff304d,0 0 10px #ed0025!important;animation:nx104-neon 1.9s ease-in-out infinite}
+@keyframes nx104-neon{0%,100%{opacity:1}50%{opacity:.52}}
+html body #nxc1-root.nx104-full{z-index:2147483005!important;position:fixed!important;inset:0!important;background:var(--nx-bg);pointer-events:auto!important}
+html body #nxc1-root.nx104-full .nxc1-panel.nx103-expanded{position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:var(--nx-bg)!important}
+#nxc1-root.nx104-full .nxc1-head{padding-top:max(11px,env(safe-area-inset-top));padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+#nxc1-root.nx104-full .nxc1-compose{padding-bottom:max(10px,env(safe-area-inset-bottom));padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+body.nx104-chat-lock{overflow:hidden!important;overscroll-behavior:none}
+#nxc1-root .nxc1-messages{scrollbar-width:thin;overflow-x:hidden}
+#nx104-export{margin:8px 0;min-height:44px;white-space:normal}#nx104-export-status{display:block;margin:4px 0;line-height:1.4}
+#nexo-natal-toggle[aria-pressed=true]{box-shadow:inset 0 0 0 1px #46b98c,0 0 8px #46b98c40!important}
+/* Christmas: small decorations outside interaction layer, no theme override. */
+.nx104-natal-trim{display:none;pointer-events:none;position:relative;height:14px;margin:3px 0 7px;overflow:hidden;isolation:isolate}
+.nx104-natal-trim::before{content:'';position:absolute;top:1px;left:2%;right:2%;height:1px;background:linear-gradient(90deg,transparent,#5b997c88,#d5b16888,#5b997c88,transparent)}
+body.nx104-natal .nx104-natal-trim{display:flex;align-items:center;justify-content:space-around}
+.nx104-natal-trim i{width:5px;height:5px;border-radius:50%;background:#d79747;box-shadow:0 0 5px #d7974777;position:relative}
+.nx104-natal-trim i:nth-child(3n){background:#b65c6d;box-shadow:0 0 5px #b65c6d77}.nx104-natal-trim i::before{content:'';position:absolute;height:4px;width:1px;background:#a58b67;bottom:100%;left:2px}
+.nx104-natal-trim b{font-size:11px;line-height:1;opacity:.72;font-weight:400}
+#nx104-snow{position:fixed;inset:0;overflow:hidden;pointer-events:none!important;z-index:4;display:none;opacity:.64}
+body.nx104-natal #nx104-snow{display:block}#nx104-snow i{position:absolute;top:-12px;width:var(--s);height:var(--s);left:var(--x);border-radius:50%;background:#f4fbff;box-shadow:0 0 2px #879eae99;animation:nx104-snow var(--d) linear infinite;animation-delay:var(--delay)}
+#nx104-snow.nx104-paused i{animation-play-state:paused}
+body.npro-light #nx104-snow i{background:#b5c8d9;opacity:.76}
+@keyframes nx104-snow{to{transform:translate(17px,calc(100dvh + 22px))}}
+@media(prefers-reduced-motion:reduce){#nxc1-root .nxc1-panel::before,#nxc1-root .nxc1-panel::after,#nxc1-root [data-presence],#nxc1-root [data-connection]::before,#nxc1-root .nxc1-fab::after{animation:none!important}#nx104-snow{display:none!important}}
