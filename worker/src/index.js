@@ -1,6 +1,7 @@
 // NEXO_V158_PLATAFORMAS
 import {voiceModelV1025} from "./nexo-voice-model-v1025.js";
 import {platformsPublic} from "./plataformas-v158.js";
+import {seasonPublic} from "./nexo-season-v105-server.js";
 import {membersRoute} from "./nexo-users-v159.js";
 import {localPublic117} from './nexo-local-public-v117.js'; // NEXO_PORTAL_V117
 import {localHistoryIngest} from './nexo-local-history-v116.js'; // NEXO_LOCAL_HISTORIES_V116
@@ -312,6 +313,7 @@ export default {
   try{
    if(path.startsWith("/api/nexo-voice-model-v1026/"))return await voiceModelV1025(request,url);
    const nx159Reply=await membersRoute(request,env,url);if(nx159Reply)return nx159Reply;
+   const nx105Season=await seasonPublic(request,env,url);if(nx105Season)return nx105Season;
    const nx158Reply=await platformsPublic(request,env,url);if(nx158Reply)return nx158Reply;
    if(path==='/api/local-public-v117')return await localPublic117(request,env);
    if(path==='/api/local-history-v116')return await localHistoryIngest(request,env,tokenOK);

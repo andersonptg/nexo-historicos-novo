@@ -1,5 +1,6 @@
 // NEXO_V158_PLATAFORMAS
 import {platformsAdmin} from "./plataformas-v158.js";
+import {seasonAdmin} from "./nexo-season-v105-server.js";
 import {exportRule104} from "./nexo-simulator-export-v104.js";
 import {SESSION_TTL,readSession145,issueSession145,sessionCookie145,shouldRenew145,revokeSession145} from './nexo-session-v145.js';
 import {reactConfirmed,reactionsAdmin} from './nexo-reactions-v125.js'; // NEXO_REACTIONS_V125
@@ -1325,6 +1326,7 @@ export async function routeAdmin(req,env,url){
  }
  if(path==='/api/adm/local-control-panel'&&req.method==='GET')return Response.redirect(new URL('/controle-termux',req.url),302); // NEXO_TERMO_CONTROL_PUBLIC_SHELL
  if(!await authenticated(req,env))return err('Entre com a senha de administrador.',401);
+ if(path==='/api/adm/season-v105')return seasonAdmin(req,env,url,readSession145);
  /* NEXO_V104_SIMULATOR_EXPORT: explicit owner-only paused creation via existing route. */
  if(path==='/api/adm/simulator-export-v104'){
   if(req.method!=='POST')return err('Método inválido',405);

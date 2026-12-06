@@ -33,35 +33,74 @@ function unlock(){try{const A=window.AudioContext||window.webkitAudioContext;if(
 /* NEXO_V14_2_SOUND */
 let nx103SoundNode=null;
 function nx103StopSound(){if(nx103SoundNode){try{nx103SoundNode.stop();}catch{}nx103SoundNode=null;}}
+/* NEXO V105 — whistle, soft burst, fading sparkles. */
+function nx105FireworkPCM(rate,random=Math.random){
+ const duration=4.0,frames=Math.floor(rate*duration),out=new Float32Array(frames);
+ const rockets=[{launch:0,up:.93,gain:.85},{launch:.72,up:1.10,gain:.62}];
+ let low=0,mid=0,crackle=0,phase=[0,0];
+ for(let i=0;i<frames;i++){
+  const t=i/rate,noise=random()*2-1;low+=.018*(noise-low);mid+=.16*(noise-mid);
+  let value=0;
+  for(let k=0;k<rockets.length;k++){
+   const r=rockets[k],d=t-r.launch;if(d<0)continue;
+   if(d<r.up){const u=d/r.up,f=430+1550*u*u;phase[k]+=2*Math.PI*f/rate;
+    const envelope=Math.sin(Math.PI*u)**1.15;value+=r.gain*envelope*(.062*Math.sin(phase[k])+.012*mid+.007*Math.sin(phase[k]*1.5));
+   }else{const b=d-r.up;if(b<2.05){const bloom=(1-Math.exp(-b*20))*Math.exp(-b*2.9);const tail=(1-Math.exp(-b*7))*Math.exp(-b*2.1);value+=r.gain*(bloom*(.83*low+.11*mid)+tail*.09*mid);if(b>.13&&random()<.0018)crackle+=.10*tail;}}
+  }
+  crackle*=Math.exp(-1/(rate*.013));value+=crackle*mid;
+  const fade=Math.min(1,(duration-t)*8);out[i]=Math.max(-.6,Math.min(.6,value*fade));
+ }
+ return out;
+}
 function fireworkSound(){
  if(!state.sound||document.hidden)return;
  try{const ctx=state.audio;if(!ctx||ctx.state!=='running')return;nx103StopSound();
-  const master=ctx.createGain();master.gain.value=.38;master.connect(ctx.destination);const at=ctx.currentTime+.03;
-  const dur=3.3,frames=Math.floor(ctx.sampleRate*dur),b=ctx.createBuffer(1,frames,ctx.sampleRate),out=b.getChannelData(0);let low=0;
-  const bursts=[.32,.92,1.65];for(let i=0;i<frames;i++){const t=i/ctx.sampleRate,noise=Math.random()*2-1;low=.94*low+.06*noise;let v=0;
-   for(const start of bursts){const d=t-start;if(d>=0&&d<1.5){const env=(1-Math.exp(-d*34))*Math.exp(-d*5);v+=env*(low*.75+noise*.15);const echo=d-.18;if(echo>0)v+=low*.15*Math.exp(-echo*5);}}
-   // Softer, scattered sparkling crackle rather than a repeated sharp impulse.
-   if(t>.5&&t<2.8&&Math.random()<.007)v+=noise*.20*(1-(t-.5)/2.3);out[i]=Math.max(-.8,Math.min(.8,v));}
-  const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter();source.buffer=b;filter.type='lowpass';filter.frequency.value=2500;source.connect(filter);filter.connect(master);nx103SoundNode=source;source.start(at);source.onended=()=>{if(nx103SoundNode===source)nx103SoundNode=null;try{source.disconnect();filter.disconnect();master.disconnect();}catch{}};
+  const pcm=nx105FireworkPCM(ctx.sampleRate),b=ctx.createBuffer(1,pcm.length,ctx.sampleRate);b.getChannelData(0).set(pcm);
+  const master=ctx.createGain();master.gain.value=.58;master.connect(ctx.destination);
+  const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter();source.buffer=b;filter.type='lowpass';filter.frequency.value=4300;source.connect(filter);filter.connect(master);nx103SoundNode=source;
+  source.onended=()=>{if(nx103SoundNode===source)nx103SoundNode=null;try{source.disconnect();filter.disconnect();master.disconnect();}catch{}};source.start(ctx.currentTime+.03);
  }catch(e){console.warn('NEXO: audio indisponivel',e?.message||e)}
 }
-// NEXO V103: latest-result-only visual. No prediction, no effect over archived grids.
+// NEXO V106: fireworks travel with the AI, across the entire visible history.
+const NX106_CYCLE=4000;
+const NX106_SHOTS=[{launch:0,up:930},{launch:720,up:1100}];
+function nx106Path(t,w,h){
+ const u=((t%NX106_CYCLE)+NX106_CYCLE)%NX106_CYCLE/NX106_CYCLE;
+ const r=Math.min(36,w/8,h/8),span=Math.max(0,w-2*r);
+ return {x:r+span*(.5-.5*Math.cos(2*Math.PI*u)),y:h*(.72+.12*Math.sin(2*Math.PI*u))};
+}
+function nx106Rocket(origin,w,h,side){
+ const margin=Math.min(42,w*.15,h*.15);
+ return {x:Math.min(w-margin,Math.max(margin,origin.x+side*w*.42)),y:Math.min(h-margin,Math.max(margin,h*(side>0?.20:.34)))};
+}
 let nx103WhiteEffect=null;
 function fireworks(card,enabled){
  if(!card)return;
  if(!enabled||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches){nx103WhiteEffect?.stop();nx103WhiteEffect=null;return;}
  if(nx103WhiteEffect?.card===card)return;
  nx103WhiteEffect?.stop();
- const holder=document.createElement('div');holder.className='nx103-fireworks';holder.setAttribute('aria-hidden','true');
- const canvas=document.createElement('canvas'),orb=document.createElement('span');orb.className='nx103-white-orb';holder.append(canvas,orb);card.append(holder);card.classList.add('nx103-celebrating');
- const ctx=canvas.getContext('2d');if(!ctx){holder.remove();card.classList.remove('nx103-celebrating');return;}
- const colors=['#ffd16b','#fd7196','#8fd7ff','#bfa0ff','#8cf5cd','#ffffff'];let w=0,h=0,dpr=1,last=0,lastBurst=0,frame=0,particles=[],stopped=false;
- function fit(){const r=holder.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=Math.min(2,devicePixelRatio||1);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
- function burst(){const x=w*(.15+Math.random()*.7),y=h*(.18+Math.random()*.50),color=colors[Math.floor(Math.random()*colors.length)],scale=Math.max(20,Math.min(w,h)*.5);for(let i=0;i<36;i++){const angle=i*Math.PI*2/36+Math.random()*.12,speed=scale*(.55+Math.random()*.6);particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:1.05+Math.random()*.55,max:1.6,color});}}
- function tick(t){if(stopped||!holder.isConnected){stop();return;}const dt=Math.min(.05,(t-(last||t))/1000);last=t;if(!lastBurst||t-lastBurst>760){burst();lastBurst=t;}ctx.clearRect(0,0,w,h);particles=particles.filter(p=>p.life>0);for(const p of particles){const ox=p.x,oy=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=38*dt;p.vx*=Math.pow(.62,dt);p.life-=dt;ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.strokeStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=5;ctx.lineWidth=1.35;ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,1.15,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;ctx.shadowBlur=0;frame=requestAnimationFrame(tick);}
- const ro=typeof ResizeObserver==='function'?new ResizeObserver(fit):null;ro?.observe(holder);fit();frame=requestAnimationFrame(tick);
- function stop(){if(stopped)return;stopped=true;cancelAnimationFrame(frame);ro?.disconnect();holder.remove();card.classList.remove('nx103-celebrating');particles=[];}
- nx103WhiteEffect={card,stop};
+ const history=$('n67-history');if(!history||history.hidden)return;
+ const holder=document.createElement('div');holder.className='nx103-fireworks nx106-full-fireworks';holder.setAttribute('aria-hidden','true');
+ const canvas=document.createElement('canvas'),orb=document.createElement('span');orb.className='nx103-white-orb nx106-travel-orb';holder.append(canvas,orb);document.body.append(holder);
+ const ctx=canvas.getContext('2d');if(!ctx){holder.remove();return;}
+ const colors=['#ffd16b','#fd7196','#8fd7ff','#bfa0ff','#8cf5cd','#ffffff'];
+ let w=0,h=0,last=0,started=null,frame=0,particles=[],rockets=[],cycle=-1,fired=new Set(),stopped=false;
+ function fit(){const r=holder.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);const dpr=Math.min(1.5,devicePixelRatio||1);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);particles=[];rockets=[];}
+ function burst(x,y,color){const scale=Math.max(30,Math.min(w,h)*.35);for(let i=0;i<80;i++){const angle=i*Math.PI*2/80+Math.random()*.12,speed=scale*(.35+Math.random()*.95),life=1.1+Math.random()*1.25;particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life,max:life,color});}if(particles.length>240)particles.splice(0,particles.length-240);}
+ function tick(t){
+  if(stopped||!holder.isConnected||history.hidden||document.hidden){stop();return;}
+  frame=requestAnimationFrame(tick);if(last&&t-last<31)return;
+  if(started===null)started=t;const dt=Math.min(.10,(t-(last||t))/1000);last=t;
+  const elapsed=t-started,nextCycle=Math.floor(elapsed/NX106_CYCLE),phase=elapsed%NX106_CYCLE;
+  if(nextCycle!==cycle){if(cycle>=0&&state.sound&&!document.querySelector?.('#nxc1-root:not([hidden]) .nxc1-panel:not([hidden]),dialog[open]'))fireworkSound();cycle=nextCycle;fired.clear();}
+  const pos=nx106Path(elapsed,w,h);orb.style.transform=`translate3d(${pos.x}px,${pos.y}px,0) translate(-50%,-50%)`;
+  for(let i=0;i<NX106_SHOTS.length;i++){const s=NX106_SHOTS[i];if(fired.has(i)||phase<s.launch)continue;fired.add(i);if(phase-s.launch>220)continue;const origin=nx106Path(s.launch,w,h);rockets.push({origin,dest:nx106Rocket(origin,w,h,i===0?-1:1),at:started+cycle*NX106_CYCLE+s.launch,up:s.up,color:colors[(cycle*2+i)%colors.length]});}
+  ctx.clearRect(0,0,w,h);
+  rockets=rockets.filter(r=>{const u=Math.max(0,Math.min(1,(t-r.at)/r.up)),ease=1-Math.pow(1-u,1.8),x=r.origin.x+(r.dest.x-r.origin.x)*ease,y=r.origin.y+(r.dest.y-r.origin.y)*ease;if(u>=1){burst(r.dest.x,r.dest.y,r.color);return false;}ctx.globalAlpha=.85;ctx.strokeStyle=r.color;ctx.shadowColor=r.color;ctx.shadowBlur=8;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y+Math.min(34,Math.max(7,30*u)));ctx.lineTo(x,y);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill();return true;});
+  particles=particles.filter(p=>p.life>0);for(const p of particles){const ox=p.x,oy=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=32*dt;p.vx*=Math.pow(.68,dt);p.vy*=Math.pow(.82,dt);p.life-=dt;ctx.globalAlpha=Math.max(0,p.life/p.max)*.82;ctx.strokeStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=5;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,1.4,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;ctx.shadowBlur=0;
+ }
+ function stop(){if(stopped)return;stopped=true;cancelAnimationFrame(frame);window.removeEventListener('resize',fit);window.visualViewport?.removeEventListener('resize',fit);holder.remove();particles=[];rockets=[];if(nx103WhiteEffect?.card===card)nx103WhiteEffect=null;}
+ fit();window.addEventListener('resize',fit);window.visualViewport?.addEventListener('resize',fit);nx103WhiteEffect={card,stop};frame=requestAnimationFrame(tick);
 }
 function watchWhite(){
  const tile=$('n67-latest-tile'),card=document.querySelector('#n67-history .n67-preview');
@@ -81,9 +120,9 @@ function watchWhite(){
    const game=tile.dataset.nx103Game||'',key=tile.dataset.nx103Key||'';
    if(tile.dataset.nx104Scope==='archive'){fireworks(card,false);if(activeWhite)nx103StopSound();activeWhite=null;previous=null;previousGame=null;return;}
    if(!visible||!key||!stamp||/aguardando/i.test(stamp)){fireworks(card,false);if(activeWhite)nx103StopSound();activeWhite=null;previous=null;previousGame=null;return;}
-   if(game!==previousGame){previousGame=game;previous=null;activeWhite=null;}
+   if(game!==previousGame){fireworks(card,false);nx103StopSound();previousGame=game;previous=null;activeWhite=null;}
    if(key===previous){fireworks(card,white&&activeWhite===key);return;}
-   const isNew=previous!==null;previous=key;if(activeWhite&&!white)nx103StopSound();activeWhite=isNew&&white?key:null;
+   const isNew=previous!==null;previous=key;if(activeWhite){fireworks(card,false);nx103StopSound();}activeWhite=isNew&&white?key:null;
    fireworks(card,white&&activeWhite===key);
    if(isNew&&white&&!document.hidden){
     if(state.alerts&&'Notification' in window&&Notification.permission==='granted'){
