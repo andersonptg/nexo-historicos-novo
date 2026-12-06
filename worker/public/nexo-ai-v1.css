@@ -74,3 +74,20 @@ body.npro-light #nxai-root{--na-bg:#f5fbff;--na-head:#e2effc;--na-ink:#102d48;--
 #nxai-root .nxai-voice-options{max-height:min(180px,27dvh);overflow:auto}
 #nxai-root .nxai-voice-options select{display:block;width:100%;max-width:100%;margin:5px 0;box-sizing:border-box}
 #nxai-root .nxai-voice-options button{margin:4px 4px 2px 0}
+
+/* NEXO_AVATAR_V98 — red/blue official theme, scoped to the assistant only. */
+#nxai-root{--na-bg:#080e19;--na-head:#111c2e;--na-ink:#f3f7ff;--na-muted:#b8c6db;--na-edge:#344a67;--na-accent:#185bc4;--na-bubble:#162338}
+body.npro-light #nxai-root{--na-bg:#f5f8ff;--na-head:#e7eefb;--na-ink:#132238;--na-muted:#43546e;--na-edge:#a4b5ce;--na-accent:#1759b7;--na-bubble:#e2eafb}
+#nxai-root .nxai-panel{border:1px solid #416bb1;box-shadow:0 18px 44px #0008,-3px 0 18px #176eff32,3px 0 18px #ff30452a}
+#nxai-root .nxai-head{border-bottom:2px solid transparent;border-image:linear-gradient(90deg,#27a7ff,#f24360) 1}
+#nxai-root .nxai-hero{gap:12px;min-height:100px;padding:8px 12px;align-items:center}
+#nxai-root .nxai-core.nx98-avatar{width:92px!important;height:100px!important;flex:none;position:relative;overflow:hidden;border-radius:20px!important;isolation:isolate;border:1px solid #5e8ad5;background:#080e19!important;box-shadow:-3px 0 12px #178cff66,3px 0 12px #ff315466;animation:none!important;transform:none!important}
+#nxai-root .nx98-frame{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 38%;pointer-events:none;user-select:none}
+#nxai-root .nxai-core.nx98-avatar:focus-visible{outline:2px solid #38aaff;outline-offset:3px}
+#nxai-root.nxai-speaking .nxai-core.nx98-avatar{box-shadow:-3px 0 17px #168bff99,3px 0 17px #ff315499;animation:none!important}
+#nxai-root :is(.nxai-orb,.nxai-fly){background:linear-gradient(135deg,#0b4c9e,#101c32 52%,#9b233c)!important;border-color:#68a9ff!important}
+#nxai-root .nxai-form button{background:linear-gradient(130deg,#1662cd,#274bad);color:white}
+#nxai-root .nxai-form button:active{background:#a12c49}
+@media(max-height:560px){#nxai-root .nxai-hero{min-height:68px;padding:4px 8px}#nxai-root .nxai-core.nx98-avatar{width:56px!important;height:64px!important;border-radius:12px!important}}
+/* Avatar also replaces the top shortcut and floating sphere, without changing their controls. */
+button.nxai-v7-dock,#nxai-root :is(.nxai-orb,.nxai-fly){background:#091627 url('/nexo-avatar-v98/idle.webp') center 35%/cover no-repeat!important;color:transparent!important;text-shadow:none!important;box-shadow:-2px 0 9px #178cff70,2px 0 9px #ff315470!important;overflow:hidden}
