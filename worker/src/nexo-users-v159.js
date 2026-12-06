@@ -3,7 +3,6 @@ import {readSession145} from './nexo-session-v145.js';
 import {issueChatV1} from './nexo-chat-token-v1.js';
 import {profileRouteV6} from './nexo-profile-v6-server.js';
 import {voiceV7} from './nexo-voice-v7.js';
-import {voiceV1028} from './nexo-voice-v1028.js';
 import {askNexoAtlas,cleanQuestion} from './nexo-ai-atlas-v2.js';
 import {brainV9} from './nexo-brain-v9.js';
 import {ownerMode,ownerConfigured,pinOwner,ownerSession,memberToken,memberDigest} from './nexo-owner-v160.js';
@@ -74,7 +73,7 @@ export async function membersRoute(req,env,url){const p=url.pathname,method=req.
  }
  /* NEXO_SITE_PROFILE_V6 */ if(p===API+'/profile-v6'||p===API+'/avatar-v6'){const s=await session(req,env);return profileRouteV6(req,env,url,s);}
  /* NEXO_VOICE_V98_DISABLED_AZURE */ if(p===API+'/ai-voice-v97')return err('Voz Azure desativada. Use a voz local.',410);
- /* NEXO_VOICE_V1028 */ if(p===API+'/ai-voice-v1028'){if(method!=='POST')return err('Método inválido',405);const s=await session(req,env);if(!s)return err('Entre novamente',401);let b;try{b=await body(req);}catch{return err('Dados inválidos');}return voiceV1028(env,s.uid,b);}
+ /* NEXO_VOICE_V10284_LOCAL_ONLY */ if(p===API+'/ai-voice-v1028'){if(method!=='POST')return err('Método inválido',405);const s=await session(req,env);if(!s)return err('Entre novamente',401);return err('Voz agora é local. Atualize a página para usar a Dora.',410);}
  /* NEXO_VOICE_V7 */ if(p===API+'/ai-voice-v7'&&method==='POST'){const s=await session(req,env);if(!s)return err('Entre novamente',401);let b;try{b=await body(req);}catch{return err('Dados inválidos');}const audio=await voiceV7(env,s.uid,b?.text);return audio?new Response(audio,{headers:{'Content-Type':'audio/wav','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}}):err('Voz indisponível ou cota encerrada',503);}
  if(p===API+'/chat-token'&&method==='POST'){const s=await session(req,env);if(!s)return err('Entre novamente',401);const chat=await issueChatV1(s,env,!!await ownerSession(req,env));return chat?json({ok:true,chat}):err('Chat indisponível',503);}
  if(p===API+'/me'&&method==='GET'){const s=await session(req,env);if(!s)return err('Entre novamente',401);const m=await db(env).prepare('SELECT google_id,provider,last_active FROM nx161_identity WHERE uid=?').bind(s.uid).first().catch(()=>null);const owner=!!await ownerSession(req,env);const chat=url.searchParams.get('chat')==='1'?await issueChatV1(s,env,owner):null;return json({ok:true,user:{name:s.name,username:s.username,email:s.email,uid:s.uid,created:s.created,verified:!!s.verified,google_id:m?.google_id||null,provider:m?.provider||null,last_active:Math.max(s.last_seen||0,m?.last_active||0),owner},...(url.searchParams.get('chat')==='1'?{chat}:{})});}
