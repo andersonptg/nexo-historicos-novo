@@ -1,3 +1,5 @@
+import {SOCIAL_KEY} from './nexo-social-v169.js';
+import {AUDIO_PREFIX,AUDIO_TTL,readChat169,decodeAudio169,pruneAudio169} from './nexo-chat-audio-v169.js'; // NEXO_V169
 /* NEXO V110: authenticated, server-side community moderation. */
 const enc=new TextEncoder();
 const alphabet='-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
@@ -50,7 +52,7 @@ export async function chatProV110(req,env,url,session,owner=false,deps={}){
  if(req.method!=='POST')return error('Método inválido',405);
  if(req.headers.get('Origin')!==url.origin)return error('Origem inválida',403);
  if(!req.headers.get('Content-Type')?.startsWith('application/json'))return error('Formato inválido',415);
- let b;try{const s=await req.text();if(s.length>5000)return error('Dados muito grandes',413);b=JSON.parse(s);}catch{return error('Dados inválidos');}
+ let b;try{b=await readChat169(req);}catch(e){return error(e?.message==='Corpo grande'?'Dados muito grandes':'Dados inválidos',e?.message==='Corpo grande'?413:400);}
  if(!b||typeof b!=='object'||Array.isArray(b))return error('Dados inválidos');
  const db=env.NEXO_MEMBROS,uid=session.uid,action=b.action,at=Date.now();
  try{
@@ -70,6 +72,26 @@ export async function chatProV110(req,env,url,session,owner=false,deps={}){
   if(action==='resolve'){
    if(owner!==true)return error('Acesso exclusivo do proprietário',403);if(!idOk(b.id))return error('Mensagem inválida');await db.prepare('DELETE FROM nx110_chat_reports WHERE message_id=?').bind(b.id).run();return out({ok:true});
   }
+  if(action==='send-audio'){
+   if(!env.R2)return error('Áudio indisponível',503);
+   const preference=await env.R2.get(SOCIAL_KEY);const social=preference?await preference.json():null;
+   if(social?.voiceEnabled!==true)return error('Mensagens de voz desativadas pelo ADM',403);
+   const reply=b.reply||'';if(!(reply===''||idOk(reply)))return error('Resposta inválida');
+   let audio;try{audio=decodeAudio169(b);}catch(e){return error(e.message,400);}
+   const guard=await db.prepare('SELECT until_ms FROM nx110_chat_guard WHERE uid=?').bind(uid).first();if(guard?.until_ms>at)return error('Silenciamento temporário',429,{until:guard.until_ms,serverTime:at});
+   const fb=await (deps.firebase||firebase)(env);const [enabled,banned]=await Promise.all([fb('settings/enabled'),fb('bans/'+uid)]);if(enabled===false||banned===true)return error('Chat pausado ou conta silenciada pelo ADM',403);
+   const reservation=await reserveV110(db,uid,'',at);if(!reservation.ok)return error(reservation.reason,429,{until:reservation.until,serverTime:at});
+   const id=pushIdV110(at),message={uid,username:session.username,owner:owner===true,text:'Mensagem de voz',kind:'audio',at:{'.sv':'timestamp'},reply,displayName:String(session.name||'Membro').slice(0,80)};
+   await env.R2.put(AUDIO_PREFIX+id,audio.bytes,{httpMetadata:{contentType:audio.mime}});
+   await fb('','PATCH',{['messages/'+id]:message,['limits/'+uid]:{id,at:{'.sv':'timestamp'}}});
+   await pruneAudio169(env.R2,at);return out({ok:true,id});
+  }
+  if(action==='audio-read'){
+   if(!env.R2||!idOk(b.id))return error('Áudio inválido');const fb=await (deps.firebase||firebase)(env),m=await fb('messages/'+b.id);
+   if(m?.kind!=='audio'||!Number.isFinite(m.at)||m.at>at+60000||m.at<at-AUDIO_TTL)return error('Áudio indisponível ou expirado',404);
+   const obj=await env.R2.get(AUDIO_PREFIX+b.id);const mime=obj?.httpMetadata?.contentType;if(!obj||!['audio/webm','audio/ogg','audio/mp4'].includes(mime))return error('Áudio indisponível',404);
+   return new Response(obj.body,{headers:{'Content-Type':mime,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'"}});
+  }
   if(action==='send'){
    const text=typeof b.text==='string'?b.text.trim():'',reply=b.reply||'';
    if(!text||text.length>400||!(reply===''||idOk(reply)))return error('Mensagem inválida');
@@ -88,7 +110,7 @@ export async function chatProV110(req,env,url,session,owner=false,deps={}){
   if(action==='delete'||action==='report'){
    if(!idOk(b.id))return error('Mensagem inválida');const fb=await (deps.firebase||firebase)(env),path='messages/'+b.id,m=await fb(path);
    if(!m)return action==='delete'?out({ok:true}):error('Mensagem não encontrada',404);
-   if(action==='delete'){if(m.uid!==uid&&owner!==true)return error('Sem permissão',403);await fb(path,'DELETE');return out({ok:true});}
+   if(action==='delete'){if(m.uid!==uid&&owner!==true)return error('Sem permissão',403);await fb(path,'DELETE');if(m.kind==='audio'&&env.R2)try{await env.R2.delete(AUDIO_PREFIX+b.id);}catch{}return out({ok:true});}
    if(!uidOk(m.uid)||m.uid===uid)return error('Não é possível denunciar esta mensagem');
    await db.prepare('INSERT OR IGNORE INTO nx110_chat_reports(message_id,reporter_uid,author_uid,excerpt,at) VALUES(?,?,?,?,?)').bind(b.id,uid,m.uid,String(m.text||'').slice(0,400),at).run();return out({ok:true});
   }

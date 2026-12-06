@@ -1,0 +1,10 @@
+/* Exactly one loader; keep legacy hook #n67-splash hidden for compatibility. */
+html body #nx141-launch,html body #n67-splash,html body #nexo-v87-start{display:none!important;visibility:hidden!important;pointer-events:none!important}
+#nx168-splash,body>#splash.nx168-login-art{position:fixed;inset:0;z-index:2147483000;isolation:isolate;overflow:hidden;display:grid;place-items:center;background:#0a0710;color:white}
+#nx168-splash[hidden],body>#splash.nx168-login-art[hidden]{display:none!important}
+#nx168-splash::before,body>#splash.nx168-login-art::before{content:'';position:absolute;inset:-25px;background:url('/nexo-splash-v169.webp') center/cover no-repeat;filter:blur(22px) brightness(.48);z-index:-1}
+#nx168-splash .nx168-art,body>#splash.nx168-login-art>img{position:absolute;inset:0;margin:auto;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;display:block;z-index:-1}
+#nx168-splash .nx168-label,body>#splash.nx168-login-art>span{position:absolute;bottom:calc(max(5%,env(safe-area-inset-bottom,0px)) + 16px);padding:6px 12px;border-radius:9px;background:#110b20dd;color:#fff;font:600 13px system-ui;text-align:center}
+#nx168-splash .nx168-load,body>#splash.nx168-login-art>.loader{position:absolute;bottom:max(5%,env(safe-area-inset-bottom,0px));height:5px;width:min(70vw,380px);overflow:hidden;border-radius:12px;background:#170f26;box-shadow:0 0 0 1px #d5adff66}
+#nx168-splash .nx168-load::after,body>#splash.nx168-login-art>.loader::after{content:'';display:block;width:42%;height:100%;background:linear-gradient(90deg,#bc66ff,#ffad36);border-radius:12px;animation:nx169-loading 1.1s ease-in-out infinite}
+@keyframes nx169-loading{from{transform:translateX(-100%)}to{transform:translateX(340%)}}@media(prefers-reduced-motion:reduce){#nx168-splash .nx168-load::after,body>#splash.nx168-login-art>.loader::after{animation:none}}

@@ -17,6 +17,11 @@ function ensureNode(){
  const alert=button('Alerta de branco','Ativar notificacao quando uma rodada branca for confirmada');
  const sound=button('Fogos com som','Ativar o som de fogos com toque');
  const link=document.createElement('a');link.className='npro-play-badge npro-platform';link.hidden=true;link.target='_blank';link.rel='noopener noreferrer external';link.textContent='Abrir plataforma ↗';
+ // NEXO_V169: restore the existing public platform control, below confirmed result.
+ const linkRow=document.createElement('div');linkRow.className='nx169-platform-row';linkRow.hidden=true;linkRow.append(link);preview.after(linkRow);
+ let linkConfig=null,linkSerial=0;function paintLink(){const visible=history.dataset.nexoGame==='blitz-double'&&linkConfig?.enabled===true&&!!linkConfig.url;linkRow.hidden=!visible;link.hidden=!visible;if(visible){link.href=linkConfig.url;link.textContent=linkConfig.name||'Acessar Blitz oficial';}else link.removeAttribute('href');}
+ async function refreshLink(){const n=++linkSerial;try{const r=await fetch('/api/adm/nexo-pro-public',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(8000)});const j=await r.json();if(n!==linkSerial)return;if(!r.ok||j.ok!==true)throw Error('Link indisponível');let url='';if(j.enabled&&j.url){const u=new URL(j.url);if(u.protocol==='https:'&&!u.username&&!u.password)url=u.href;}linkConfig={enabled:j.enabled===true,name:String(j.name||'').slice(0,55),url};}catch{if(n===linkSerial)linkConfig=null;}if(n===linkSerial)paintLink();}
+ new MutationObserver(paintLink).observe(history,{attributes:true,attributeFilter:['data-nexo-game','hidden']});void refreshLink();window.addEventListener('pageshow',refreshLink);document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshLink();});setInterval(()=>{if(!document.hidden)void refreshLink();},30000);
  direction.dataset.nx130Icon='direction';theme.dataset.nx130Icon='theme';alert.dataset.nx130Icon='alert';sound.dataset.nx130Icon='sound';toolbar.append(direction,theme,alert,sound);
  toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label','Opções do histórico, deslize lateralmente');
  board.insertBefore(toolbar,board.querySelector('.n67-controls')||board.firstChild);
@@ -56,6 +61,7 @@ function nx105FireworkPCM(rate,random=Math.random,extended=false){
 
 /* NEXO V109.1 — extended four-shot audio, opt-in. */
 function nx109FireworkPCM(rate,random=Math.random){
+ if(typeof window!=='undefined'&&typeof window.NexoFirework169?.pcm==='function')return window.NexoFirework169.pcm(rate,random); // NEXO_V1691: new audio via the original entry point.
  const duration=10.4,frames=Math.floor(rate*duration),out=new Float32Array(frames);
  const rockets=[{launch:0,up:1.05,gain:.9},{launch:2.55,up:1.05,gain:.86},{launch:5.1,up:1.05,gain:.9},{launch:7.65,up:1.05,gain:.86}];
  let low=0,mid=0,crackle=0,phase=[0,0,0,0];

@@ -1,3 +1,5 @@
+import {SOCIAL_KEY,defaultSocial,validateSocial169,publicSocial169} from './nexo-social-v169.js'; // NEXO_V169
+import {pruneAudio169} from './nexo-chat-audio-v169.js';
 import {defaultHistory168,validHistory168,historyPayload168} from './nexo-history-link-v168.js'; // NEXO_V168_LINKS
 // NEXO_V158_PLATAFORMAS
 import {platformsAdmin} from "./plataformas-v158.js";
@@ -1313,6 +1315,9 @@ export async function routeAdmin(req,env,url){
   const c=await getDoc(env,'nexo-pro/v13/public-link.json',{enabled:false,name:'Acessar plataforma',url:''});
   return json({ok:true,enabled:c.enabled===true,name:String(c.name||'Acessar plataforma'),url:c.enabled===true?String(c.url||''):''});
  }
+ if(path==='/api/adm/nexo-social-v169/public'&&req.method==='GET'){
+  const c=await getDoc(env,SOCIAL_KEY,defaultSocial());return json({ok:true,...publicSocial169(c)});
+ }
  if(!sameOrigin(req)&&req.method!=='GET')return err('Origem nao permitida',403);
  if(path==='/api/adm/login'&&req.method==='POST')return login(req,env);
  if(path==='/api/adm/renew'&&req.method==='POST'){
@@ -1330,6 +1335,12 @@ export async function routeAdmin(req,env,url){
  }
  if(path==='/api/adm/local-control-panel'&&req.method==='GET')return Response.redirect(new URL('/controle-termux',req.url),302); // NEXO_TERMO_CONTROL_PUBLIC_SHELL
  if(!await authenticated(req,env))return err('Entre com a senha de administrador.',401);
+ if(path==='/api/adm/nexo-social-v169'){
+  if(req.method==='GET')return json({ok:true,...defaultSocial(),...await getDoc(env,SOCIAL_KEY,defaultSocial())});
+  if(req.method!=='POST')return err('Método inválido',405);
+  try{if(Number(req.headers.get('Content-Length')||0)>4096)return err('Dados muito grandes',413);const raw=await req.text();if(raw.length>4096)return err('Dados muito grandes',413);const c=validateSocial169(JSON.parse(raw));await putDoc(env,SOCIAL_KEY,c);return json({ok:true,...c});}catch(e){return err('Configuração inválida: '+String(e.message||'').slice(0,140),400);}
+ }
+
  if(path==='/api/adm/season-v105')return seasonAdmin(req,env,url,readSession145);
  /* NEXO_V104_SIMULATOR_EXPORT: explicit owner-only paused creation via existing route. */
  if(path==='/api/adm/simulator-export-v104'){
@@ -1993,6 +2004,7 @@ async function runPurgeQueue(env){
 }
 export async function scheduledAdmin(env){
  if(!env.R2)return;
+ if(Math.floor(Date.now()/60000)%15===0)await pruneAudio169(env.R2,Date.now());
  const st=await getDoc(env,K.settings,settingsDefault),strategies=await nxCasaAll(env,await getDoc(env,strategyStorage(env),[]));
  // V24: sem leitura de centenas de placares a CADA MINUTO.
  // scoreRead() ja devolve placar zerado quando o dia muda; no proximo
