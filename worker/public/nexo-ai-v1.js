@@ -88,17 +88,25 @@ const log=el('div','nxai-log');log.setAttribute('role','log');log.setAttribute('
  root.addEventListener('pointerdown',unlock,{passive:true});
 
  const neuralToggle=btn('Ouvir novamente','Reproduzir última resposta',()=>{unlock();if(consent()){read=true;try{localStorage.setItem('nxai-speech-v8','on');}catch{}speaker.setAttribute('aria-pressed','true');speak(lastSpeech||greeting(username));}});
- testVoice.onclick=()=>{unlock();if(!consent())return;read=true;speaker.setAttribute('aria-pressed','true');try{localStorage.setItem('nxai-speech-v8','on');}catch{}speak(greeting(username));};
- voiceBox.replaceChildren(summary,voiceHint,testVoice,neuralToggle,voiceDiagnostic);summary.textContent='Voz NEXO · feminina';voiceHint.textContent='Dora neural · português brasileiro · processamento local, sem cota de API de voz. Primeiro uso: download de cerca de 93 MB.';testVoice.setAttribute('aria-label','Testar voz feminina Dora');
- function stopNeural(){nxAvatar.stop();nxHologram.speaking(false);neuralEpoch++;if(source){try{source.onended=null;source.stop();}catch{}source=null;}replay?.remove();replay=null;if(neuralAbort)neuralAbort.abort();neuralAbort=null;if(neuralAudio){neuralAudio.onplaying=neuralAudio.onended=neuralAudio.onerror=null;neuralAudio.pause();neuralAudio.removeAttribute('src');neuralAudio=null;}if(neuralURL){URL.revokeObjectURL(neuralURL);neuralURL='';}speaking=false;root.classList.remove('nxai-speaking','nxai-v8-busy');}
+ testVoice.onclick=()=>{unlock();if(!consent())return;read=true;speaker.setAttribute('aria-pressed','true');try{localStorage.setItem('nxai-speech-v8','on');}catch{}speak('Olá! Eu sou a NEXO.');};
+ voiceBox.replaceChildren(summary,voiceHint,testVoice,neuralToggle,voiceDiagnostic);summary.textContent='Voz NEXO · feminina';voiceHint.textContent='Dora neural · PT-BR · voz progressiva, sem cota de API. Primeiro uso: cerca de 93 MB.';testVoice.setAttribute('aria-label','Testar voz feminina Dora');
+ function stopNeural(){nxAvatar.stop();activeSpeechKey='';nxHologram.speaking(false);neuralEpoch++;if(source){try{source.onended=null;source.stop();}catch{}source=null;}replay?.remove();replay=null;if(neuralAbort)neuralAbort.abort();neuralAbort=null;if(neuralAudio){neuralAudio.onplaying=neuralAudio.onended=neuralAudio.onerror=null;neuralAudio.pause();neuralAudio.removeAttribute('src');neuralAudio=null;}if(neuralURL){URL.revokeObjectURL(neuralURL);neuralURL='';}speaking=false;root.classList.remove('nxai-speaking','nxai-v8-busy');}
  function stopSpeech(){stopNeural();if(player)player.stop();else{speaking=false;root.classList.remove('nxai-speaking');}}
  /* NEXO_TTS_V100 — superseded by NEXO_NEURAL_V101. */
- let nx101Worker=null,nx101Serial=0;
+ let nx101Worker=null,nx101Serial=0,activeSpeechKey='';
+ function nxFastChunks(text){
+ const clean=String(text).replace(/\s+/g,' ').trim();const out=[];let left=clean;
+ while(left){const cap=out.length?72:42;if(left.length<=cap){out.push(left);break;}
+  const prefix=left.slice(0,cap+1);let cut=0;for(const m of prefix.matchAll(/[.!?,;:…](?=\s)/gu)){if(m.index>=Math.min(14,cap))cut=m.index+1;}
+  if(!cut)cut=prefix.lastIndexOf(' ');if(cut<=0)cut=cap;
+  out.push(left.slice(0,cut).trim());left=left.slice(cut).trim();}
+ return out.filter(Boolean);
+}
  function professionalVoiceBytes(text,signal,onProgress){return localVoiceBytes(text,signal,onProgress);}
  function localVoiceBytes(text,signal,onProgress){return new Promise((resolve,reject)=>{
   if(signal.aborted){reject(new DOMException('Cancelado','AbortError'));return;}
-  try{if(!nx101Worker)nx101Worker=new Worker('/nexo-v101/worker.mjs?v=1027',{type:'module',name:'nexo-neural-v101'});}catch(e){reject(e);return;}
-  const w=nx101Worker,id=++nx101Serial;let timer;let stage='inicialização';const watchdog=()=>{clearTimeout(timer);timer=setTimeout(()=>fail(Error('Voz sem progresso: '+stage+'. Verifique memória e rede.')),180000);};
+  try{if(!nx101Worker)nx101Worker=new Worker('/nexo-v101/worker.mjs?v=10285',{type:'module',name:'nexo-neural-v101'});}catch(e){reject(e);return;}
+  const w=nx101Worker,id=++nx101Serial;let timer;let stage='inicialização';const watchdog=()=>{clearTimeout(timer);const limit=/Gerando voz brasileira/.test(stage)?25000:90000;timer=setTimeout(()=>fail(Error('Tempo excedido em '+stage+' ('+Math.round(limit/1000)+'s). Motor local não respondeu.')),limit);};
   const detach=()=>{clearTimeout(timer);w.removeEventListener('message',message);w.removeEventListener('error',error);signal.removeEventListener('abort',abort);};
   const fail=e=>{detach();w.terminate();if(nx101Worker===w)nx101Worker=null;reject(e);};
   const abort=()=>fail(new DOMException('Cancelado','AbortError'));const error=()=>fail(Error('NEXO101: motor neural não carregou'));
@@ -106,7 +114,61 @@ const log=el('div','nxai-log');log.setAttribute('role','log');log.setAttribute('
   w.addEventListener('message',message);w.addEventListener('error',error);signal.addEventListener('abort',abort,{once:true});watchdog();w.postMessage({id,text});
  });}
 
- async function playNeural(text){voiceDiagnostic.hidden=true;stopSpeech();const id=neuralEpoch;clearTimeout(restart);micResume=listening;pauseRecognition();speaking=true;status('Preparando voz NEXO…');root.classList.add('nxai-v8-busy');const ac=new AbortController();neuralAbort=ac;const timeout=setTimeout(()=>ac.abort(),600000);const clean=String(text).split('\nFontes:')[0].replace(/https?:\/\/\S+/g,'').trim();const key=clean.slice(0,1500);let bytes=audioCache.get(key);const end=()=>{if(id!==neuralEpoch)return;stopNeural();status('Pronta para ajudar');schedule();};function begin(){if(id!==neuralEpoch)return;root.classList.add('nxai-speaking');status('Falando');}async function play(){if(id!==neuralEpoch)return;if(audioCtx?.state==='running'){try{const decoded=await audioCtx.decodeAudioData(bytes.slice(0));if(id!==neuralEpoch)return;source=audioCtx.createBufferSource();source.buffer=decoded;source.connect(audioCtx.destination);source.onended=end;const nxStart=audioCtx.currentTime;source.start();nxAvatar.play(bytes,()=>audioCtx.currentTime-nxStart);nxHologram.speaking(true);begin();return;}catch{if(id!==neuralEpoch)return;}}if(!neuralAudio){neuralURL=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));neuralAudio=new Audio(neuralURL);}const audio=neuralAudio;audio.onplaying=()=>{nxAvatar.play(bytes,()=>audio.currentTime);nxHologram.speaking(true);begin();};audio.onended=end;audio.onerror=()=>{end();status('Falha ao reproduzir áudio');};await audio.play();}try{if(!bytes){bytes=await professionalVoiceBytes(key,ac.signal,msg=>{if(id===neuralEpoch)status(msg);});if(id!==neuralEpoch)return;audioCache.set(key,bytes);while(audioCache.size>3)audioCache.delete(audioCache.keys().next().value);}if(id!==neuralEpoch)return;try{await play();}catch{if(id!==neuralEpoch)return;speaking=false;root.classList.remove('nxai-v8-busy');status('Toque no alto-falante para liberar o áudio');replay=btn('Reproduzir áudio','Liberar reprodução no navegador',()=>{unlock();speaking=true;root.classList.add('nxai-v8-busy');void play().then(()=>{replay?.remove();replay=null;}).catch(()=>{speaking=false;root.classList.remove('nxai-v8-busy');status('Áudio bloqueado pelo navegador');schedule();});});voiceBox.append(replay);voiceBox.open=true;schedule();}}catch(e){if(id===neuralEpoch){stopNeural();const message=e.name==='AbortError'?'Falha na voz: tempo de preparo excedido.':('Falha na voz: '+(e.message||'motor neural indisponível'));voiceDiagnostic.textContent=message;voiceDiagnostic.hidden=false;voiceBox.open=true;status(message);schedule();}}finally{clearTimeout(timeout);}}
+ async function playNeural(text){
+  const clean=String(text).split('\nFontes:')[0].replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim().slice(0,1500);
+  if(!clean){schedule();return;}
+  if(activeSpeechKey===clean&&(speaking||replay))return;
+  voiceDiagnostic.hidden=true;stopSpeech();activeSpeechKey=clean;const id=neuralEpoch;
+  clearTimeout(restart);micResume=listening;pauseRecognition();speaking=true;status('Preparando voz NEXO…');root.classList.add('nxai-v8-busy');
+  const ac=new AbortController();neuralAbort=ac;const signal=ac.signal;const parts=nxFastChunks(clean);
+  const valid=()=>id===neuralEpoch&&!signal.aborted;
+  const cancelled=()=>new DOMException('Cancelado','AbortError');
+  const check=()=>{if(!valid())throw cancelled();};
+  const end=()=>{if(id!==neuralEpoch)return;stopNeural();status('Pronta para ajudar');schedule();};
+  const begin=()=>{if(!valid())return;root.classList.add('nxai-speaking');status('Falando');};
+  async function generate(key,index){
+   check();let bytes=audioCache.get(key);if(bytes){audioCache.delete(key);audioCache.set(key,bytes);return bytes;}
+   bytes=await professionalVoiceBytes(key,ac.signal,msg=>{if(valid()&&!root.classList.contains('nxai-speaking'))status('Voz '+(index+1)+'/'+parts.length+' · '+msg);});
+   check();audioCache.set(key,bytes);while(audioCache.size>12)audioCache.delete(audioCache.keys().next().value);return bytes;
+  }
+  function pending(index){return generate(parts[index],index).then(bytes=>({bytes}),error=>({error}));}
+  function waitEnd(start){return new Promise((resolve,reject)=>{
+   if(!valid()){reject(cancelled());return;}
+   let settled=false,timer;const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);signal.removeEventListener('abort',abort);if(error)reject(error);else resolve();};
+   const abort=()=>finish(cancelled());signal.addEventListener('abort',abort,{once:true});timer=setTimeout(()=>finish(Error('Reprodução sem resposta. Toque em Ouvir novamente.')),60000);
+   try{start(finish);}catch(e){finish(e);}
+  });}
+  async function play(bytes){
+   check();let decoded=null;
+   if(audioCtx?.state==='running'){try{decoded=await audioCtx.decodeAudioData(bytes.slice(0));}catch{}check();}
+   if(decoded&&audioCtx?.state==='running'){
+    const node=audioCtx.createBufferSource();source=node;node.buffer=decoded;node.connect(audioCtx.destination);
+    try{await waitEnd(done=>{source.onended=()=>done();const nxStart=audioCtx.currentTime;source.start();nxAvatar.play(bytes,()=>audioCtx.currentTime-nxStart);nxHologram.speaking(true);begin();});return;}
+    finally{try{node.disconnect();}catch{}if(source===node)source=null;}
+   }
+   const url=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));const audio=new Audio(url);neuralURL=url;neuralAudio=audio;
+   try{await waitEnd(done=>{
+    audio.onplaying=()=>{if(!valid())return;nxAvatar.play(bytes,()=>audio.currentTime);nxHologram.speaking(true);begin();};
+    audio.onended=()=>done();audio.onerror=()=>done(Error('Falha ao reproduzir áudio'));
+    function attempt(){if(!valid()){done(cancelled());return;}audio.play().then(()=>{if(valid()){replay?.remove();replay=null;}}).catch(e=>{
+      if(!valid()){done(cancelled());return;}if(e?.name!=='NotAllowedError'){done(e);return;}
+      status('Toque para liberar o áudio');if(!replay){replay=btn('Reproduzir áudio','Liberar reprodução no navegador',()=>{unlock();attempt();});voiceBox.append(replay);voiceBox.open=true;}
+    });}
+    attempt();
+   });}finally{audio.onplaying=audio.onended=audio.onerror=null;try{audio.pause();audio.removeAttribute('src');}catch{}URL.revokeObjectURL(url);if(neuralAudio===audio)neuralAudio=null;if(neuralURL===url)neuralURL='';}
+  }
+  try{
+   let next=pending(0);
+   for(let i=0;i<parts.length;i++){
+    const r=await next;check();if(r.error)throw r.error;
+    // One queued phrase at a time. The worker is free once it posts the current audio.
+    next=i+1<parts.length?pending(i+1):null;
+    await play(r.bytes);check();nxAvatar.stop();nxHologram.speaking(false);root.classList.remove('nxai-speaking');
+    if(next)status('Preparando próxima frase…');
+   }
+   end();
+  }catch(e){if(id===neuralEpoch){stopNeural();const message=e.name==='AbortError'?'Voz interrompida.':('Falha na voz: '+(e.message||'motor neural indisponível'));voiceDiagnostic.textContent=message;voiceDiagnostic.hidden=false;voiceBox.open=true;status(message);schedule();}}
+ }
 
  function speak(text){lastSpeech=text;if(!read){schedule();return;}if(neuralOn){if(voiceConsent)void playNeural(text);else{status('Toque em Ouvir voz para autorizar a voz');schedule();}return;}schedule();}function schedule(){clearTimeout(restart);if(listening&&!speaking&&!document.hidden&&!root.hidden&&!turnRunning&&!nxaiBusy&&!recognition&&micResume)restart=setTimeout(startWake,350);}
  function add(text,own=false){const b=el('div','nxai-msg'+(own?' nxai-own':''),text);log.append(b);while(log.children.length>35)log.firstChild.remove();log.scrollTop=log.scrollHeight;return b;}
