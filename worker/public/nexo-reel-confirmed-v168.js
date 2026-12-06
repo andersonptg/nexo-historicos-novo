@@ -1,0 +1,16 @@
+/* Reproduction of observed results, NOT the original live wheel or a prediction. */
+(()=>{'use strict';
+const ORDER=[3,12,4,0,11,5,10,6,14,1,8,7,9,2,13],N=ORDER.length;
+function parse(mark){const [seq,epoch,n]=String(mark||'').split('|');if(!epoch||n===''||n===undefined||!Number.isFinite(Number(epoch))||!/^\d{1,2}$/.test(n)||Number(n)>14)return null;return {seq,epoch:Number(epoch),number:Number(n)};}
+function target(from,n){const i=ORDER.indexOf(n);return i<0?null:from+N*2+((i-from%N+N)%N);}
+if(typeof module==='object'&&module.exports){module.exports={parse,target,ORDER};return;}
+const init=()=>{const host=document.getElementById('nx168-reel'),tile=document.getElementById('n67-latest-tile'),history=document.getElementById('n67-history'),source=document.getElementById('n67-source-state'),pause=document.getElementById('nx137-pause');if(!host||!tile||!history)return;const belt=host.querySelector('.nx168-belt'),view=host.querySelector('.nx168-view'),status=host.querySelector('output');let mark='',pos=ORDER.indexOf(0),frame=0,shown=false;
+for(let k=0;k<7;k++)for(const n of ORDER){const cell=document.createElement('span');cell.className='nx168-stone '+(n===0?'white':n<=7?'orange':'black');cell.textContent=n===0?'⚡':String(n);belt.append(cell);}
+function draw(p){const a=belt.children[0],b=belt.children[1];const pitch=b.offsetLeft-a.offsetLeft;belt.style.transform=`translate3d(${view.clientWidth/2-a.offsetWidth/2-(N+p)*pitch}px,0,0)`;}
+function stop(){cancelAnimationFrame(frame);frame=0;}
+function sync(){const live=history.dataset.nexoGame==='blitz-double'&&!history.hidden&&tile.dataset.nx104Scope==='live';host.hidden=!live;if(!live){stop();shown=false;mark='';return;}const x=parse(tile.dataset.nx103Key);if(!x||tile.dataset.nx103Game!=='blitz-double'){stop();shown=false;mark='';status.textContent='Aguardando resultado confirmado';return;}const paused=pause?.getAttribute('aria-pressed')==='true',stale=source?.dataset.stale==='true'||Date.now()/1000-x.epoch>180;const key=tile.dataset.nx103Key;const fresh=shown&&mark!==key&&!paused&&!stale&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(mark===key&&frame&&!paused&&!stale)return;
+if(mark!==key||!shown||paused||stale){stop();const from=pos;pos=ORDER.indexOf(x.number);mark=key;shown=true;if(fresh){const end=target(from,x.number);let start;const tick=t=>{if(start===undefined)start=t;const a=Math.min(1,(t-start)/1100);draw(from+(end-from)*(1-(1-a)**3));if(a<1)frame=requestAnimationFrame(tick);else{frame=0;draw(pos);}};frame=requestAnimationFrame(tick);}else draw(pos);}
+status.textContent=(paused?'Histórico pausado':stale?'Última confirmação arquivada':'Última pedra confirmada')+': '+x.number;
+}
+const o=new MutationObserver(sync);for(const e of [tile,history,source,pause].filter(Boolean))o.observe(e,{attributes:true,attributeFilter:['data-nx103-key','data-nx103-game','data-nx104-scope','data-nexo-game','hidden','data-stale','aria-pressed']});window.addEventListener('resize',()=>{if(!host.hidden&&!frame)draw(pos);});document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();draw(pos);}else sync();});sync();};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();})();

@@ -1,3 +1,4 @@
+import {defaultHistory168,validHistory168,historyPayload168} from './nexo-history-link-v168.js'; // NEXO_V168_LINKS
 // NEXO_V158_PLATAFORMAS
 import {platformsAdmin} from "./plataformas-v158.js";
 import {seasonAdmin} from "./nexo-season-v105-server.js";
@@ -61,7 +62,7 @@ const OWNER_ID_KEY=ROOT+'telegram/owner-request.json';
 const GLOBAL_KEYS=['entry_black','entry_red','entry_white','green','white','red','attention','bot_on','gale1','gale2'];
 const GLOBAL_MAP={entry_black:'entry_black',entry_red:'entry_red',entry_white:'entry_white',win_black:'green',win_red:'green',win_white:'white',red:'red',attention:'attention',gale1:'gale1',gale2:'gale2',bot_on:'bot_on'};
 const V12_2_AFTER_PATTERN_DEFAULT='🎲 Após pedra: {pedra}';
-const emptyGlobal=()=>({version:3,registration:{enabled:false,url:'',label:'🔗 CADASTRE-SE'},afterPattern:{enabled:true,text:V12_2_AFTER_PATTERN_DEFAULT},stone:{enabled:true,text:'🎲 Pedra sorteada: {pedra}'},templates:{},replyEntryV103:false,updatedAt:0});
+const emptyGlobal=()=>({version:3,registration:{enabled:false,url:'',label:'🔗 CADASTRE-SE'},historyLink168:defaultHistory168(),afterPattern:{enabled:true,text:V12_2_AFTER_PATTERN_DEFAULT},stone:{enabled:true,text:'🎲 Pedra sorteada: {pedra}'},templates:{},replyEntryV103:false,updatedAt:0});
 const globalDoc=env=>getDoc(env,GLOBAL_KEY,emptyGlobal());
 function validRegistration(r){
  if(!r||typeof r!=='object')throw Error('Dados do link inválidos.');
@@ -705,6 +706,8 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   const current=await getDoc(env,v11BlockKey(group.id),null);
   if(current?.eventId===evt.id)await env.R2.delete?.(v11BlockKey(group.id));
   await reactConfirmed(env,'blitz-cores',deliveryToken,group.id,evt.type,progress.confirmed);
+  const nx168=historyPayload168(evt,progress,group.id);
+  if(nx168&&!v22ExpiredEvent(evt)){try{await tgUsing(deliveryToken,'sendMessage',nx168);}catch{console.warn('V168: link opcional não confirmado; sem reenvio');}}
  }
 }
 // NEXO V9 - prioridade do chat privado verificado; canais continuam opcionais.
@@ -820,6 +823,7 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
   if(!casaEntry&&evt.gameId==='blitz-double'&&['entry_black','entry_red'].includes(type)&&global.sendMainEntryV102===false)evt.hideMainEntryV102=true;
   if(['entry_black','entry_red','entry_white'].includes(type)){
    if(global.registration?.enabled===true)evt.registration=global.registration;
+   if(global.historyLink168?.enabled===true)evt.historyLink168=global.historyLink168;
    const after=global?.afterPattern||{enabled:true,text:V12_2_AFTER_PATTERN_DEFAULT};
    if(!strategy.nxCasa&&after.enabled!==false&&strategy.showAfterPattern!==false){
     const afterTemplate=String(after.text||V12_2_AFTER_PATTERN_DEFAULT).slice(0,400);
@@ -1544,6 +1548,7 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
     if(b.replyEntryV103!==undefined)next.replyEntryV103=b.replyEntryV103;
     if(b.sendMainEntryV102!==undefined)next.sendMainEntryV102=b.sendMainEntryV102;
    }else if(b.mode==='link')next.registration=validRegistration(b.registration);
+   else if(b.mode==='historyLink168')next.historyLink168=validHistory168(b.historyLink168);
    else if(b.mode==='afterPattern'){
       if(!b.afterPattern||typeof b.afterPattern!=='object'||typeof b.afterPattern.text!=='string'||b.afterPattern.text.length>400)return err('Mensagem Após pedra inválida. Limite: 400 caracteres.',400);
       const afterText=b.afterPattern.text.trim();

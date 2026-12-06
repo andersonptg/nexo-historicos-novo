@@ -1,3 +1,4 @@
+import {defaultHistory168,validHistory168,historyPayload168} from './nexo-history-link-v168.js'; // NEXO_V168_LINKS
 import {readReactions} from './nexo-reactions-v125.js'; // NEXO_REACTIONS_V125
 // NEXO_V90_CAPTURE_CHRONO
 // NEXO_BRANCOS_V84
@@ -45,7 +46,7 @@ export function dispatchStrategies166(strategies,sumReady){return strategies.map
 // NEXO_V89_BRANCOS
 // NEXO_V88_BRANCOS
 // NEXO_V62_BRANCOS
-const defaults=()=>({version:1,privateOnly:false,captureDirection:'right',enabled:false,revision:0,protection:true,offset:4,houses4:4,houses11:4,captureEnabled:false,captureCaption:'',redNotifications:true,entryLinkEnabled:false,entryLinkReply:false,entryLinkName:'Entre aqui',entryLinkUrl:'',replyToEntry:true,debtPriority:true,debtEnterNow:true,debtHouseMessages:true,deleteHouseMessages:true,templates:{attention:{text:'⚠️ ATENÇÃO · BRANCO',type:'text',assetId:''},entry:{text:'BLITZ PRO BRANCO\n     ▫️{hora}:{minuto}▫️{numero}',type:'text',assetId:''},green:{text:'✅ GREEN BRANCO',type:'text',assetId:''},red:{text:'🔴 RED BRANCO',type:'text',assetId:''}},strategies:catalogDefs165.map(x=>({...x,enabled:false})),catalogV153:true,updatedAt:0});
+const defaults=()=>({version:1,privateOnly:false,captureDirection:'right',enabled:false,revision:0,protection:true,offset:4,houses4:4,houses11:4,captureEnabled:false,captureCaption:'',redNotifications:true,historyLink168:defaultHistory168(),entryLinkEnabled:false,entryLinkReply:false,entryLinkName:'Entre aqui',entryLinkUrl:'',replyToEntry:true,debtPriority:true,debtEnterNow:true,debtHouseMessages:true,deleteHouseMessages:true,templates:{attention:{text:'⚠️ ATENÇÃO · BRANCO',type:'text',assetId:''},entry:{text:'BLITZ PRO BRANCO\n     ▫️{hora}:{minuto}▫️{numero}',type:'text',assetId:''},green:{text:'✅ GREEN BRANCO',type:'text',assetId:''},red:{text:'🔴 RED BRANCO',type:'text',assetId:''}},strategies:catalogDefs165.map(x=>({...x,enabled:false})),catalogV153:true,updatedAt:0});
 const normalizeCfg=x=>({...defaults(),...x,catalogV153:true,enabled:x?.catalogV155===true&&x?.enabled===true,smartV126:false,historyPrivateV107:false,captureDirection:'right',captureEnabled:x?.captureEnabled===true,redNotifications:x?.redNotifications!==false,replyToEntry:x?.replyToEntry!==false,debtPriority:x?.debtPriority!==false,debtEnterNow:x?.debtEnterNow!==false,debtHouseMessages:x?.debtHouseMessages!==false,deleteHouseMessages:x?.deleteHouseMessages!==false,protection:true,offset:4,strategies:catalogDefs165.map(d=>({...d,enabled:x?.catalogV153===true&&x?.strategies?.find(s=>s.id===d.id)?.enabled===true})),houses4:Number.isInteger(x?.houses4)?x.houses4:4,houses11:Number.isInteger(x?.houses11)?x.houses11:4});
 const j=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail=(e,status=400)=>j({ok:false,error:e},status);
@@ -86,6 +87,7 @@ export function validCfg(b,prev,motorReady=false){ // NEXO_WHITE_V75
  if(b.captureDirection!==undefined){if(!['left','right'].includes(b.captureDirection))throw Error('Direcao da captura invalida');cfg.captureDirection='right';}
  if(b.captureCaption!==undefined){if(typeof b.captureCaption!=='string'||b.captureCaption.length>900)throw Error('Legenda excede 900 caracteres');cfg.captureCaption=b.captureCaption;}
  if(b.captureEnabled!==undefined){if(typeof b.captureEnabled!=='boolean')throw Error('Captura deve ser verdadeiro ou falso');cfg.captureEnabled=b.captureEnabled;}
+ if(b.historyLink168!==undefined)cfg.historyLink168=validHistory168(b.historyLink168);
  if(b.entryLinkReply!==undefined){if(typeof b.entryLinkReply!=='boolean')throw Error('Marcacao do link invalida');cfg.entryLinkReply=b.entryLinkReply;}
  if(b.entryLinkEnabled!==undefined){if(typeof b.entryLinkEnabled!=='boolean')throw Error('Link ativo invalido');cfg.entryLinkEnabled=b.entryLinkEnabled}
  if(b.entryLinkName!==undefined){if(typeof b.entryLinkName!=='string'||b.entryLinkName.trim().length>70)throw Error('Nome do link muito longo');cfg.entryLinkName=b.entryLinkName.trim()}
