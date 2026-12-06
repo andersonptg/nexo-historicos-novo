@@ -1,6 +1,6 @@
 /* NEXO V105 — public visual setting only, private owner-only writes. */
 const KEY='nexo-ui/v105/season.json';
-const MODES=new Set(['none','natal','ano2027']);
+const MODES=new Set(["none", "natal", "ano2027", "carnaval", "pascoa", "mulher", "maes", "namorados", "junina", "pais", "independencia", "halloween", "primavera", "verao", "outono", "inverno", "cliente", "aniversario", "consciencia", "finados", "proclamacao", "trabalhador", "professores", "outubro-rosa", "novembro-azul"]);
 const defaults=()=>({mode:'none',revision:0});
 const json=(obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store, max-age=0','X-Content-Type-Options':'nosniff'}});
 const err=(error,status=400)=>json({ok:false,error},status);

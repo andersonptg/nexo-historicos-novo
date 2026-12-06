@@ -1,0 +1,177 @@
+{
+  "none": {
+    "label": "Original",
+    "title": "",
+    "accent": "#9774ef",
+    "deep": "#26213e",
+    "motif": "star"
+  },
+  "natal": {
+    "label": "Natal",
+    "title": "Feliz Natal",
+    "accent": "#a5e5ff",
+    "deep": "#17385b",
+    "motif": "snow"
+  },
+  "ano2027": {
+    "label": "Ano Novo 2027",
+    "title": "Feliz Ano Novo 2027",
+    "accent": "#ffd67a",
+    "deep": "#513016",
+    "motif": "firework"
+  },
+  "carnaval": {
+    "label": "Carnaval",
+    "title": "Viva o Carnaval",
+    "accent": "#ff7bd5",
+    "deep": "#431c72",
+    "motif": "mask"
+  },
+  "pascoa": {
+    "label": "Páscoa",
+    "title": "Feliz Páscoa",
+    "accent": "#f9d69b",
+    "deep": "#56305c",
+    "motif": "egg"
+  },
+  "mulher": {
+    "label": "Dia da Mulher",
+    "title": "Dia Internacional da Mulher",
+    "accent": "#f2a8eb",
+    "deep": "#58284d",
+    "motif": "flower"
+  },
+  "maes": {
+    "label": "Dia das Mães",
+    "title": "Feliz Dia das Mães",
+    "accent": "#ffb5cc",
+    "deep": "#652946",
+    "motif": "heart"
+  },
+  "namorados": {
+    "label": "Dia dos Namorados",
+    "title": "Feliz Dia dos Namorados",
+    "accent": "#ff8bb3",
+    "deep": "#681b3f",
+    "motif": "heart"
+  },
+  "junina": {
+    "label": "Festa Junina",
+    "title": "Viva a Festa Junina",
+    "accent": "#ffcb76",
+    "deep": "#573329",
+    "motif": "flags"
+  },
+  "pais": {
+    "label": "Dia dos Pais",
+    "title": "Feliz Dia dos Pais",
+    "accent": "#a7caff",
+    "deep": "#234365",
+    "motif": "tie"
+  },
+  "independencia": {
+    "label": "Independência do Brasil",
+    "title": "Viva o Brasil",
+    "accent": "#e5dd6c",
+    "deep": "#17533d",
+    "motif": "brazil"
+  },
+  "halloween": {
+    "label": "Halloween",
+    "title": "Especial de Halloween",
+    "accent": "#ffad52",
+    "deep": "#452065",
+    "motif": "pumpkin"
+  },
+  "primavera": {
+    "label": "Primavera",
+    "title": "Bem-vinda, Primavera",
+    "accent": "#f3addb",
+    "deep": "#2b5d54",
+    "motif": "flower"
+  },
+  "verao": {
+    "label": "Verão",
+    "title": "Bem-vindo, Verão",
+    "accent": "#ffcc6a",
+    "deep": "#1f6377",
+    "motif": "sun"
+  },
+  "outono": {
+    "label": "Outono",
+    "title": "Bem-vindo, Outono",
+    "accent": "#f7bd83",
+    "deep": "#603824",
+    "motif": "leaf"
+  },
+  "inverno": {
+    "label": "Inverno",
+    "title": "Bem-vindo, Inverno",
+    "accent": "#bce7ff",
+    "deep": "#223c66",
+    "motif": "snow"
+  },
+  "cliente": {
+    "label": "Dia do Cliente",
+    "title": "Obrigado por fazer parte do NEXO",
+    "accent": "#d3b2ff",
+    "deep": "#3c2866",
+    "motif": "star"
+  },
+  "aniversario": {
+    "label": "Aniversário NEXO",
+    "title": "Parabéns, NEXO!",
+    "accent": "#d2a4ff",
+    "deep": "#452a78",
+    "motif": "cake"
+  },
+  "consciencia": {
+    "label": "Consciência Negra",
+    "title": "Respeito, memória e igualdade",
+    "accent": "#eec592",
+    "deep": "#48302b",
+    "motif": "weave"
+  },
+  "finados": {
+    "label": "Finados",
+    "title": "Memória e respeito",
+    "accent": "#d3c6e5",
+    "deep": "#3b3447",
+    "motif": "candle"
+  },
+  "proclamacao": {
+    "label": "Proclamação da República",
+    "title": "Proclamação da República",
+    "accent": "#e5dd6c",
+    "deep": "#17533d",
+    "motif": "brazil"
+  },
+  "trabalhador": {
+    "label": "Dia do Trabalhador",
+    "title": "Dia do Trabalhador",
+    "accent": "#b8d9ff",
+    "deep": "#283f59",
+    "motif": "star"
+  },
+  "professores": {
+    "label": "Dia dos Professores",
+    "title": "Feliz Dia dos Professores",
+    "accent": "#e2d0ff",
+    "deep": "#46345f",
+    "motif": "book"
+  },
+  "outubro-rosa": {
+    "label": "Outubro Rosa",
+    "title": "Outubro Rosa",
+    "accent": "#f9a9d5",
+    "deep": "#572b4b",
+    "motif": "ribbon"
+  },
+  "novembro-azul": {
+    "label": "Novembro Azul",
+    "title": "Novembro Azul",
+    "accent": "#8fc7ff",
+    "deep": "#24436b",
+    "motif": "ribbon"
+  }
+}
