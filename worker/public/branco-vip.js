@@ -137,6 +137,9 @@ function nx155Screen(title,content,move){
 // NEXO_V164_REPETICAO
 // NEXO_V159_INTELIGENTE — visual individual com as pedras originais.
 function nx159Preview(card,id){
+ const sumInfo={ 'branco-soma-mesmo-minuto':'Observe um branco e uma colorida no mesmo minuto. Some o número da colorida ao minuto do branco. No minuto obtido, use as duas pedras coloridas confirmadas em ordem: some a primeira, depois a segunda, e acrescente quatro minutos ao segundo horário. Exemplo: 15:31 + 7 = 15:38; 2 e 5 dão 15:40, 15:45 e 15:49.', 'branco-soma-tres-pedras':'Some os números imediatamente anterior e posterior ao branco ao seu minuto. Acrescente quatro minutos ao horário calculado. Exemplo: 2 + 13 + 3 = 18; 15:18 e 15:22.' };
+ if(sumInfo[id]){const host=card.querySelector('.nx154-actions');if(!host||host.querySelector('.nx153-preview'))return;const d=document.createElement('details');d.className='nx153-preview';const title=document.createElement('summary');title.textContent='Ver como funciona';const p=document.createElement('p');p.textContent=sumInfo[id];const q=document.createElement('p');q.textContent='Margens: 1 minuto antes e 1 depois de cada horário. A fila permanece reservada até o fim da última margem, inclusive após GREEN. Hipótese histórica; não é previsão garantida.';d.append(title,p,q);host.prepend(d);return;}
+
  const patterns={
   'branco-cerco':{seq:[4,6,11],name:'Cerco do Branco',roles:['Inicial','Devedora','Confirmação'],text:'Quando o 4 é seguido por qualquer pedra e depois pelo 11, a pedra central é identificada como devedora. O 11 registra a dívida. A entrada só é considerada depois de uma nova ocorrência da mesma pedra.'},
   'branco-sucessora-4':{seq:[4,9],name:'Sucessora do 4',roles:['Inicial','Devedora'],text:'A pedra imediatamente posterior ao 4 é identificada como devedora. A dívida é registrada nessa rodada; aguarde uma nova ocorrência da mesma pedra.'},
@@ -154,7 +157,7 @@ function nx155CardScreens(card,name,score){
  const row=document.createElement('div');row.className='nx155-actions';
  const add=(label,handler)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=handler;row.append(b);};
  add('Ver estratégia',()=>{const box=document.createElement('div');box.className='nx153-preview';if(explanation){for(const n of explanation.children)if(n.tagName!=='SUMMARY')box.append(n.cloneNode(true));}else box.textContent='Explicação ainda não cadastrada.';nx155Screen(name+' · Estratégia',box,false);});
- add('Possível branco exato',()=>nx155Screen(name+' · Mensagem',exact.querySelector('.v89-exact'),true));
+ if(!['branco-soma-mesmo-minuto','branco-soma-tres-pedras'].includes(card.dataset.rule))add('Possível branco exato',()=>nx155Screen(name+' · Mensagem',exact.querySelector('.v89-exact'),true));
  add('Placar',()=>{const box=document.createElement('section');box.innerHTML=v89CardStats(state.scores?.[card.dataset.rule]||score);nx155Screen(name+' · Placar',box,false);});
  host.after(row);
 }

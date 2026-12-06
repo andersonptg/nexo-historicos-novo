@@ -33,12 +33,17 @@ const legacyDefs=[
 ];
 // NEXO_V153_STRATEGIES
 const defs=[{id:'branco-subtracao-casas',name:'Subtração de Casas',description:'Duas pedras consecutivas iguais entre duas pedras externas; diferença e referência de minuto.',isNew:true},{"id":"branco-cerco","name":"Cerco do Branco","description":"4 → X → 11; quatro casas após a confirmação.","isNew":true},{"id":"branco-sucessora-4","name":"Sucessora do 4","description":"4 → X; quatro casas após a confirmação.","isNew":true},{"id":"branco-antecessora-11","name":"Antecessora do 11","description":"X → 11; quatro casas após a confirmação.","isNew":true}];
-const scoreDefs=[...legacyDefs,...defs];
+/* NEXO_V165_SOMAS: separate from fixed four-rule historical analyzer. */
+const sumDefs165=[{id:'branco-soma-mesmo-minuto',name:'Soma do mesmo minuto',description:'Três horários dinâmicos com margem de um minuto antes e depois.',isNew:true},{id:'branco-soma-tres-pedras',name:'Soma das 3 pedras',description:'Vizinhos do branco, soma dinâmica e proteção +4; margem de um minuto antes e depois.',isNew:true}];
+const catalogDefs165=[...defs,...sumDefs165];
+const sumsEnabled165=cfg=>sumDefs165.some(d=>cfg.strategies?.some(s=>s.id===d.id&&s.enabled===true));
+async function sumReady165(env){const h=await get(env,ROOT+'heartbeat.json',null),age=Date.now()/1000-Number(h?.at||0);return h?.nx165Motor===true&&age>=-5&&age<100;}
+const scoreDefs=[...legacyDefs,...catalogDefs165];
 // NEXO_V89_BRANCOS
 // NEXO_V88_BRANCOS
 // NEXO_V62_BRANCOS
-const defaults=()=>({version:1,privateOnly:false,captureDirection:'right',enabled:false,revision:0,protection:true,offset:4,houses4:4,houses11:4,captureEnabled:false,captureCaption:'',redNotifications:true,entryLinkEnabled:false,entryLinkReply:false,entryLinkName:'Entre aqui',entryLinkUrl:'',replyToEntry:true,debtPriority:true,debtEnterNow:true,debtHouseMessages:true,deleteHouseMessages:true,templates:{attention:{text:'⚠️ ATENÇÃO · BRANCO',type:'text',assetId:''},entry:{text:'BLITZ PRO BRANCO\n     ▫️{hora}:{minuto}▫️{numero}',type:'text',assetId:''},green:{text:'✅ GREEN BRANCO',type:'text',assetId:''},red:{text:'🔴 RED BRANCO',type:'text',assetId:''}},strategies:defs.map(x=>({...x,enabled:false})),catalogV153:true,updatedAt:0});
-const normalizeCfg=x=>({...defaults(),...x,catalogV153:true,enabled:x?.catalogV155===true&&x?.enabled===true,smartV126:false,historyPrivateV107:false,captureDirection:'right',captureEnabled:x?.captureEnabled===true,redNotifications:x?.redNotifications!==false,replyToEntry:x?.replyToEntry!==false,debtPriority:x?.debtPriority!==false,debtEnterNow:x?.debtEnterNow!==false,debtHouseMessages:x?.debtHouseMessages!==false,deleteHouseMessages:x?.deleteHouseMessages!==false,protection:true,offset:4,strategies:defs.map(d=>({...d,enabled:x?.catalogV153===true&&x?.strategies?.find(s=>s.id===d.id)?.enabled===true})),houses4:Number.isInteger(x?.houses4)?x.houses4:4,houses11:Number.isInteger(x?.houses11)?x.houses11:4});
+const defaults=()=>({version:1,privateOnly:false,captureDirection:'right',enabled:false,revision:0,protection:true,offset:4,houses4:4,houses11:4,captureEnabled:false,captureCaption:'',redNotifications:true,entryLinkEnabled:false,entryLinkReply:false,entryLinkName:'Entre aqui',entryLinkUrl:'',replyToEntry:true,debtPriority:true,debtEnterNow:true,debtHouseMessages:true,deleteHouseMessages:true,templates:{attention:{text:'⚠️ ATENÇÃO · BRANCO',type:'text',assetId:''},entry:{text:'BLITZ PRO BRANCO\n     ▫️{hora}:{minuto}▫️{numero}',type:'text',assetId:''},green:{text:'✅ GREEN BRANCO',type:'text',assetId:''},red:{text:'🔴 RED BRANCO',type:'text',assetId:''}},strategies:catalogDefs165.map(x=>({...x,enabled:false})),catalogV153:true,updatedAt:0});
+const normalizeCfg=x=>({...defaults(),...x,catalogV153:true,enabled:x?.catalogV155===true&&x?.enabled===true,smartV126:false,historyPrivateV107:false,captureDirection:'right',captureEnabled:x?.captureEnabled===true,redNotifications:x?.redNotifications!==false,replyToEntry:x?.replyToEntry!==false,debtPriority:x?.debtPriority!==false,debtEnterNow:x?.debtEnterNow!==false,debtHouseMessages:x?.debtHouseMessages!==false,deleteHouseMessages:x?.deleteHouseMessages!==false,protection:true,offset:4,strategies:catalogDefs165.map(d=>({...d,enabled:x?.catalogV153===true&&x?.strategies?.find(s=>s.id===d.id)?.enabled===true})),houses4:Number.isInteger(x?.houses4)?x.houses4:4,houses11:Number.isInteger(x?.houses11)?x.houses11:4});
 const j=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail=(e,status=400)=>j({ok:false,error:e},status);
 const get=async(env,k,d)=>{const r=await env.R2.get(k);if(!r)return structuredClone(d);try{return await r.json()}catch{throw Error('JSON corrompido em '+k)}};
@@ -88,7 +93,7 @@ export function validCfg(b,prev,motorReady=false){ // NEXO_WHITE_V75
  cfg.protection=true;
  cfg.offset=4;
  for(const field of ['houses4','houses11']){if(b[field]!==undefined){if(!Number.isInteger(b[field])||b[field]<1||b[field]>30)throw Error('Casas devem ficar de 1 a 30');cfg[field]=b[field]}}
- if(b.strategies!==undefined){if(!Array.isArray(b.strategies)||b.strategies.length!==defs.length||defs.some((d,i)=>b.strategies[i]?.id!==d.id||typeof b.strategies[i].enabled!=='boolean'))throw Error('Catalogo atualizado. Recarregue a pagina.');cfg.strategies=defs.map((d,i)=>({...d,enabled:b.strategies[i].enabled}));}
+ if(b.strategies!==undefined){const list=b.strategies;const expected=Array.isArray(list)&&list.length===catalogDefs165.length?catalogDefs165:defs;if(!Array.isArray(list)||list.length!==expected.length||expected.some((d,i)=>list[i]?.id!==d.id||typeof list[i].enabled!=='boolean'))throw Error('Catalogo atualizado. Recarregue a pagina.');cfg.strategies=catalogDefs165.map(d=>({...d,enabled:(list.find(x=>x.id===d.id)||prev.strategies?.find(x=>x.id===d.id))?.enabled===true}));}
  if(b.templates!==undefined){if(!b.templates||typeof b.templates!=='object')throw Error('Modelos invalidos');const all=cfg.templates={...cfg.templates};for(const e of events){if(!b.templates[e])continue;const x=b.templates[e],type=x.type||'text';if(!['text','sticker','gif'].includes(type)||typeof x.text!=='string'||x.text.length>1500)throw Error('Modelo invalido em '+e);all[e]={type,text:type==='text'?x.text:'',assetId:type==='text'?'':String(x.assetId||'')}; /* NEXO_BIBLIOTECA_CENTRAL_V7 */}}
  // NEXO_V97: changes to master enable survive brief off/on between polls.
  if(cfg.enabled!==prev.enabled)cfg.runEpoch=(Number(prev.runEpoch)||0)+1;
@@ -171,7 +176,7 @@ export async function brancoVipAdmin(req,env,url){
  if(p==='/api/adm/branco-vip/analisador-v157')return nx157admin(req,env);
  const cfg=normalizeCfg(await get(env,KEY.cfg,defaults())),owner=await get(env,KEY.owner,null);
  const groups=await get(env,KEY.groups,[]),media=await get(env,KEY.media,[]);
- if(p==='/api/adm/branco-vip'&&req.method==='GET')return j({ok:true,config:cfg,ownerIdConfigured:!!owner?.id,tokenConfigured:!!await get(env,KEY.token,null),groups,media,scores:await stats(env),heartbeat:await get(env,ROOT+'heartbeat.json',null),captureHeartbeat:await get(env,ROOT+'capture-heartbeat.json',null),supervisorV148:await get(env,ROOT+'supervisor-v148.json',null),motorReadyV155:await motorReadyV155(env)});
+ if(p==='/api/adm/branco-vip'&&req.method==='GET')return j({ok:true,config:cfg,ownerIdConfigured:!!owner?.id,tokenConfigured:!!await get(env,KEY.token,null),groups,media,scores:await stats(env),heartbeat:await get(env,ROOT+'heartbeat.json',null),captureHeartbeat:await get(env,ROOT+'capture-heartbeat.json',null),supervisorV148:await get(env,ROOT+'supervisor-v148.json',null),motorReadyV155:await motorReadyV155(env),sumReady165:await sumReady165(env)});
  // NEXO_BRANCOS_V851: route inside authenticated admin handler.
  if(p==='/api/adm/branco-vip/capture-preview'&&req.method==='GET')return whitePhotoPreview(env,'blitz-double');
  if(p.startsWith('/api/adm/branco-vip/preview/')&&req.method==='GET'){
@@ -188,6 +193,7 @@ export async function brancoVipAdmin(req,env,url){
  }
  if(p==='/api/adm/branco-vip/config'&&req.method==='POST'){
   const b=await req.json().catch(()=>null);const ready=await motorReadyV155(env);if(b?.enabled===true&&!ready)return fail('Motor V155 ainda não confirmou a inicialização no Android.',409);let next;try{next=validCfg(b,cfg,ready)}catch(e){return fail(e.message)}
+  if((next.enabled||b?.strategies!==undefined)&&sumsEnabled165(next)&&!await sumReady165(env))return fail('Atualize e reinicie o motor Branco V165 antes de ativar as somas.',409);
   if(Object.values(next.templates).some(x=>x.type!=='text'&&!media.some(m=>m.id===x.assetId&&m.kind===x.type)))return fail('Selecione uma midia existente para o evento');
   if(next.privateOnly===true&&!owner?.id)return fail('Vincule primeiro o privado do bot',409);
   if(next.enabled&&!await get(env,KEY.token,null))return fail('Cadastre um token antes de ligar o branco',409);
@@ -313,7 +319,7 @@ export async function brancoVipSync(req,env,url,tokenOK){
  }
  if(p==='/api/branco-vip/sync'&&req.method==='GET'){
   let token=null;try{token=await openToken(env)}catch(e){return fail('Chave de criptografia indisponivel',503)}
-  return j({ok:true,reactionsV125:await readReactions(env,'blitz-branco'),motorVersion:156,nx159Version:159,nx159Smart:await nx159Cfg(env),nx159Ready:await nx159Ready(env),motorReadyV155:await motorReadyV155(env),config:{...cfg,enabled:cfg.enabled&&await motorReadyV155(env)&&await nx159Ready(env),sendPrivate:cfg.privateOnly===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
+  return j({ok:true,reactionsV125:await readReactions(env,'blitz-branco'),motorVersion:156,nx165Version:165,nx159Version:159,nx159Smart:await nx159Cfg(env),nx159Ready:await nx159Ready(env),motorReadyV155:await motorReadyV155(env),config:{...cfg,enabled:cfg.enabled&&await motorReadyV155(env)&&await nx159Ready(env)&&(!sumsEnabled165(cfg)||await sumReady165(env)),sendPrivate:cfg.privateOnly===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
  }
  if(p==='/api/branco-vip/photo-v63'&&req.method==='POST'){if(!cfg.enabled||!cfg.captureEnabled)return fail('Captura pausada',409);return whitePhoto(req,env,'blitz-double','right');}
  if(p==='/api/branco-vip/capture-events'&&req.method==='GET'){
@@ -336,7 +342,7 @@ export async function brancoVipSync(req,env,url,tokenOK){
  }
  if(p==='/api/branco-vip/status'&&req.method==='POST'){
   const b=await req.json().catch(()=>null);if(!b||!Number.isSafeInteger(b.seq)||b.seq<0||typeof b.running!=='boolean')return fail('Status invalido');
-  await put(env,ROOT+'heartbeat.json',{seq:b.seq,running:b.running,motorV155:b.motorV155===true,nx159Motor:b.nx159Motor===true,nx164Motor:b.nx164Motor===true,at:Math.floor(Date.now()/1000)});return j({ok:true})
+  await put(env,ROOT+'heartbeat.json',{seq:b.seq,running:b.running,motorV155:b.motorV155===true,nx159Motor:b.nx159Motor===true,nx164Motor:b.nx164Motor===true,nx165Motor:b.nx165Motor===true,at:Math.floor(Date.now()/1000)});return j({ok:true})
  }
  if(p==='/api/branco-vip/groups'&&req.method==='POST'){
   const b=await req.json().catch(()=>null);if(!b||!/^[-]?\d{5,20}$/.test(String(b.id))||typeof b.name!=='string'||typeof b.admin!=='boolean')return fail('Grupo invalido');
