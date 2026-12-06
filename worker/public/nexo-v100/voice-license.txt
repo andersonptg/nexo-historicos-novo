@@ -1,0 +1,8 @@
+NEXO V10.0 — componente de fala independente meSpeak 2.0.2
+Norbert Landsteiner / Mikola Lysenko; GNU GPL. O eSpeak é GPL v3.
+https://www.masswerk.at/mespeak/
+https://github.com/mikolalysenko/mespeak
+https://espeak.sourceforge.net/
+https://www.gnu.org/licenses/gpl-3.0.html
+Código npm original: mespeak-2.0.2.tgz. Entrada de compilação: voice-entry.cjs.txt. Dependências fixadas: voice-package-lock.json. Build: browserify voice-entry.cjs --standalone NexoVoiceLocal -o voice.bundle.js.
+Ao publicar, mantenha avisos de licença e cumpra os requisitos de disponibilização do código-fonte correspondente do motor GPL (incluindo a fonte C/C++ do eSpeak e scripts de compilação pertinentes). A interface própria chama o motor local por uma API separada.

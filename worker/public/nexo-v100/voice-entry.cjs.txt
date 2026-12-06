@@ -1,0 +1,18 @@
+/* meSpeak 2.0.2 (GPL): explicit initialization with embedded local data. */
+const meSpeak = require('mespeak');
+const config = require('mespeak/src/mespeak_config.json');
+const voice = require('mespeak/voices/pt.json');
+meSpeak.loadConfig(config);
+if (!meSpeak.isConfigLoaded()) throw new Error('NEXO-TTS-CONFIG: configuração local não carregada');
+meSpeak.loadVoice(voice);
+const voiceId = meSpeak.getDefaultVoice();
+if (!voiceId || !meSpeak.isVoiceLoaded(voiceId)) throw new Error('NEXO-TTS-VOICE: voz portuguesa não carregada');
+function synthesize(text) {
+  const value = String(text).trim().slice(0,1800);
+  if (!value) throw new Error('NEXO-TTS-TEXT: texto vazio');
+  const raw = meSpeak.speak(value,{rawdata:'array',voice:voiceId,speed:155,pitch:43,amplitude:92,wordgap:1,variant:'m3'});
+  const bytes = raw instanceof ArrayBuffer ? new Uint8Array(raw) : raw && typeof raw.length === 'number' ? Uint8Array.from(raw) : null;
+  if (!bytes || bytes.length < 44 || String.fromCharCode(...bytes.subarray(0,4)) !== 'RIFF' || String.fromCharCode(...bytes.subarray(8,12)) !== 'WAVE') throw new Error('NEXO-TTS-WAV: áudio não gerado');
+  return bytes;
+}
+module.exports={synthesize};
