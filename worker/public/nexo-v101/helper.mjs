@@ -458,8 +458,14 @@ export async function loadTextToSpeech(onnxDir, sessionOptions = {}, progressCal
         if (progressCallback) {
             progressCallback(modelPaths[i].name, i + 1, modelPaths.length);
         }
-        const session = await loadOnnx(modelPaths[i].path, sessionOptions);
-        sessions.push(session);
+        try {
+            const session = await loadOnnx(modelPaths[i].path, sessionOptions);
+            sessions.push(session);
+            if (progressCallback) progressCallback(modelPaths[i].name, i+1, modelPaths.length, true);
+        } catch (e) {
+            for (const session of sessions) { try { await session.release(); } catch {} }
+            throw new Error(modelPaths[i].name + ': ' + String(e?.message || e));
+        }
     }
     
     const [dpOrt, textEncOrt, vectorEstOrt, vocoderOrt] = sessions;
