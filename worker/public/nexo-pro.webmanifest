@@ -7,8 +7,7 @@
   "scope": "/",
   "display": "standalone",
   "display_override": [
-    "standalone",
-    "minimal-ui"
+    "standalone"
   ],
   "background_color": "#000000",
   "theme_color": "#000000",
