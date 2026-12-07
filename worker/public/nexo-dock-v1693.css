@@ -1,0 +1,18 @@
+/* NEXO V169.3 — no change to the historical page or navigation behavior. */
+html body #v5-dock .v5-dock-item[data-nx1693="blitz"]{--nx1693-accent:#ff9700;}
+html body #v5-dock .v5-dock-item[data-nx1693="brabet"]{--nx1693-accent:#f13a58;}
+html body #v5-dock .v5-dock-item[data-nx1693] .v5-dock-icon{display:flex!important;align-items:center;justify-content:center;width:56px!important;max-width:100%;height:30px!important;min-height:30px;filter:none!important;background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important;}
+html body #v5-dock .nx1693-pair{display:flex;align-items:center;justify-content:center;gap:3px;width:100%;height:30px;}
+html body #v5-dock .nx1693-tile{box-sizing:border-box;display:grid;place-items:center;flex:0 0 25px;width:25px;height:27px;border-radius:6px;border:1px solid #ffffff45;box-shadow:inset 0 1px 2px #ffffff38,0 2px 5px #0008;color:white;}
+html body #v5-dock .nx1693-black{background:linear-gradient(145deg,#384253,#111721);border-color:#596475;}
+html body #v5-dock .nx1693-blitz{background:linear-gradient(145deg,#ffb127,#ed8000);border-color:#ffca71;}
+html body #v5-dock .nx1693-brabet{background:linear-gradient(145deg,#ff6479,#c51837);border-color:#ff8ca2;}
+html body #v5-dock .nx1693-ring{display:grid;place-items:center;width:20px;height:20px;box-sizing:border-box;border:1.25px solid #fff;border-radius:50%;font:800 10px/1 system-ui,sans-serif;color:#fff;}
+html body #v5-dock .v5-dock-item[data-nx1693],html body #shell #v5-dock.nx105-dock .v5-dock-item[data-nx1693]{border-color:color-mix(in srgb,var(--nx1693-accent) 65%,#222638)!important;background:linear-gradient(155deg,#161b26,#0b0d16)!important;box-shadow:inset 0 0 9px color-mix(in srgb,var(--nx1693-accent) 14%,transparent)!important;}
+html body #v5-dock .v5-dock-item[data-nx1693]:is(.active,.is-active,.current,.nx110-selected,[aria-current=page],[aria-pressed=true]),html body #shell #v5-dock.nx105-dock .v5-dock-item[data-nx1693]:is(.active,.is-active,.current,.nx110-selected,[aria-current=page],[aria-pressed=true]){border-color:var(--nx1693-accent)!important;box-shadow:0 0 8px color-mix(in srgb,var(--nx1693-accent) 55%,transparent),inset 0 0 12px color-mix(in srgb,var(--nx1693-accent) 22%,transparent)!important;}
+/* Remove chrome on the clickable guide only. The original sphere remains. */
+html body button.nx169-admin-orb{box-sizing:border-box;width:56px!important;height:56px!important;min-width:0!important;min-height:0!important;padding:0!important;background:transparent!important;background-image:none!important;border:0!important;border-radius:50%!important;box-shadow:none!important;overflow:visible!important;isolation:isolate;}
+html body button.nx169-admin-orb::before{content:'';position:absolute;inset:0;border-radius:50%;background:transparent url('/nexo-quantum-v102/orb.webp') center/contain no-repeat;mask-image:radial-gradient(circle closest-side,#000 92%,transparent 100%);-webkit-mask-image:radial-gradient(circle closest-side,#000 92%,transparent 100%);pointer-events:none;}
+html body button.nx169-admin-orb::after{content:none!important;}
+html body button.nx169-admin-orb:focus-visible{outline:2px solid #92cbff!important;outline-offset:4px;}
+@media(prefers-reduced-motion:reduce){html body button.nx169-admin-orb{animation:none!important;}}
