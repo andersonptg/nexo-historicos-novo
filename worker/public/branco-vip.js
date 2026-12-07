@@ -99,7 +99,7 @@ function nx154Write(make,verify){
   if(!verify(saved.config,payload))throw Error('Servidor não confirmou a gravação.');
   const fresh=await api('');
   if(!verify(fresh.config,payload))throw Error('Gravação não confirmada.');
-  if(state){state.config=fresh.config;state.sumReady165=fresh.sumReady165;nx166SetReady(fresh);}
+  if(state){state.config=fresh.config;state.sumReady165=fresh.sumReady165;state.formationReady170=fresh.formationReady170;nx166SetReady(fresh);}
   return fresh.config;
  });
  nx154Pending=task.catch(()=>{});return task;
@@ -112,7 +112,7 @@ function nx166Paint(){
  btn.disabled=nx166Busy||!state?.config||nx166Draft.size===0;
  btn.textContent=nx166Busy?'Salvando…':nx166Draft.size?'Salvar estratégias ('+nx166Draft.size+')':'Salvar estratégias';
  out.textContent=nx166Busy?'Gravando seleção…':nx166Info.startsWith('Falha ao salvar:')?nx166Info:nx166Draft.size?'Alterações aguardando salvar.':nx166Info||'Marque as estratégias que deseja utilizar e salve.';
- const notice=$('nx166-ready');if(notice){notice.textContent=nx166Ready===false?'Somas: seleção permitida. Envios aguardam confirmação do motor V165 no Termux.':nx166Ready===true?'Motor V165 confirmado.':'Consultando versão do motor…';notice.dataset.ready=String(nx166Ready===true);}
+ const notice=$('nx166-ready');if(notice){notice.textContent=nx166Ready===false?'Somas: seleção permitida. Envios aguardam confirmação do motor V165 no Termux.':nx166Ready===true?'Motor V165 confirmado.':'Consultando versão do motor…';notice.dataset.ready=String(nx166Ready===true);if(state?.config?.strategies?.some(s=>s.id==='branco-formacao-minutos-v170'&&s.enabled)&&state.formationReady170!==true)notice.textContent+=' Formação de minutos: aguarda motor V170.';}
 }
 function nx166SetReady(j){nx166Ready=j?.sumReady165===true;nx166Paint();}
 function nx154Toggle(card,box){
@@ -154,7 +154,8 @@ function nx155Screen(title,content,move){
 // NEXO_V164_REPETICAO
 // NEXO_V159_INTELIGENTE — visual individual com as pedras originais.
 function nx159Preview(card,id){
- const sumInfo={ 'branco-soma-mesmo-minuto':'Observe um branco e uma colorida no mesmo minuto. Some o número da colorida ao minuto do branco. No minuto obtido, use as duas pedras coloridas confirmadas em ordem: some a primeira, depois a segunda, e acrescente quatro minutos ao segundo horário. Exemplo: 15:31 + 7 = 15:38; 2 e 5 dão 15:40, 15:45 e 15:49.', 'branco-soma-tres-pedras':'Some os números imediatamente anterior e posterior ao branco ao seu minuto. Acrescente quatro minutos ao horário calculado. Exemplo: 2 + 13 + 3 = 18; 15:18 e 15:22.' };
+ // NEXO_V170_FORMACAO
+ const sumInfo={ 'branco-formacao-minutos-v170':'Duas pedras consecutivas, de qualquer cor, com números de 0 a 9: junte os dígitos na ordem em que saíram. Exemplo: 2 e 5 formam o minuto 25; proteção 29. Aceita minutos 00–59 somente se ainda houver antecedência suficiente na hora atual. Sem exigir pretas dos lados. A regra depende do motor V170 confirmado.', 'branco-soma-mesmo-minuto':'Observe um branco e uma colorida no mesmo minuto. Some o número da colorida ao minuto do branco. No minuto obtido, use as duas pedras coloridas confirmadas em ordem: some a primeira, depois a segunda, e acrescente quatro minutos ao segundo horário. Exemplo: 15:31 + 7 = 15:38; 2 e 5 dão 15:40, 15:45 e 15:49.', 'branco-soma-tres-pedras':'Some os números imediatamente anterior e posterior ao branco ao seu minuto. Acrescente quatro minutos ao horário calculado. Exemplo: 2 + 13 + 3 = 18; 15:18 e 15:22.' };
  if(sumInfo[id]){const host=card.querySelector('.nx154-actions');if(!host||host.querySelector('.nx153-preview'))return;const d=document.createElement('details');d.className='nx153-preview';const title=document.createElement('summary');title.textContent='Ver como funciona';const p=document.createElement('p');p.textContent=sumInfo[id];const q=document.createElement('p');q.textContent='Margens: 1 minuto antes e 1 depois de cada horário. A fila permanece reservada até o fim da última margem, inclusive após GREEN. Hipótese histórica; não é previsão garantida.';d.append(title,p,q);host.prepend(d);return;}
 
  const patterns={
@@ -174,7 +175,7 @@ function nx155CardScreens(card,name,score){
  const row=document.createElement('div');row.className='nx155-actions';
  const add=(label,handler)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=handler;row.append(b);};
  add('Ver estratégia',()=>{const box=document.createElement('div');box.className='nx153-preview';if(explanation){for(const n of explanation.children)if(n.tagName!=='SUMMARY')box.append(n.cloneNode(true));}else box.textContent='Explicação ainda não cadastrada.';nx155Screen(name+' · Estratégia',box,false);});
- if(!['branco-soma-mesmo-minuto','branco-soma-tres-pedras'].includes(card.dataset.rule))add('Possível branco exato',()=>nx155Screen(name+' · Mensagem',exact.querySelector('.v89-exact'),true));
+ if(!['branco-soma-mesmo-minuto','branco-soma-tres-pedras','branco-formacao-minutos-v170'].includes(card.dataset.rule))add('Possível branco exato',()=>nx155Screen(name+' · Mensagem',exact.querySelector('.v89-exact'),true));
  add('Placar',()=>{const box=document.createElement('section');box.innerHTML=v89CardStats(state.scores?.[card.dataset.rule]||score);nx155Screen(name+' · Placar',box,false);});
  host.after(row);
 }
