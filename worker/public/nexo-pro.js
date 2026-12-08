@@ -109,7 +109,7 @@ function fireworks(card,enabled){
  nx103WhiteEffect?.stop();
  const history=$('n67-history');if(!history||history.hidden)return;
  const holder=document.createElement('div');holder.className='nx103-fireworks nx106-full-fireworks';holder.setAttribute('aria-hidden','true');
- const canvas=document.createElement('canvas'),orb=document.createElement('span');orb.className='nx103-white-orb nx106-travel-orb';holder.append(canvas,orb);document.body.append(holder);
+ const canvas=document.createElement('canvas');holder.append(canvas);document.body.append(holder);
  const ctx=canvas.getContext('2d');if(!ctx){holder.remove();return;}
  const colors=['#ffd16b','#fd7196','#8fd7ff','#bfa0ff','#8cf5cd','#ffffff'];
  let w=0,h=0,last=0,started=null,frame=0,particles=[],rockets=[],cycle=-1,fired=new Set(),stopped=false;
@@ -120,8 +120,8 @@ function fireworks(card,enabled){
   frame=requestAnimationFrame(tick);if(last&&t-last<31)return;
   if(started===null)started=t;const dt=Math.min(.10,(t-(last||t))/1000);last=t;
   const elapsed=t-started,nextCycle=Math.floor(elapsed/NX106_CYCLE),phase=elapsed%NX106_CYCLE;
-  if(nextCycle!==cycle){if(cycle>=0&&state.sound&&!document.querySelector?.('#nxc1-root:not([hidden]) .nxc1-panel:not([hidden]),dialog[open]'))fireworkSound();cycle=nextCycle;fired.clear();}
-  const pos=nx106Path(elapsed,w,h);orb.style.transform=`translate3d(${pos.x}px,${pos.y}px,0) translate(-50%,-50%)`;
+  if(nextCycle!==cycle){cycle=nextCycle;fired.clear();}
+  const pos=nx106Path(elapsed,w,h);
   for(let i=0;i<NX106_SHOTS.length;i++){const s=NX106_SHOTS[i];if(fired.has(i)||phase<s.launch)continue;fired.add(i);if(phase-s.launch>220)continue;const origin=nx106Path(s.launch,w,h);rockets.push({origin,dest:nx106Rocket(origin,w,h,i%2===0?1:-1),at:started+cycle*NX106_CYCLE+s.launch,up:s.up,color:colors[(cycle*2+i)%colors.length]});}
   ctx.clearRect(0,0,w,h);
   rockets=rockets.filter(r=>{const u=Math.max(0,Math.min(1,(t-r.at)/r.up)),ease=1-Math.pow(1-u,1.8),x=r.origin.x+(r.dest.x-r.origin.x)*ease,y=r.origin.y+(r.dest.y-r.origin.y)*ease;if(u>=1){burst(r.dest.x,r.dest.y,r.color);return false;}ctx.globalAlpha=.85;ctx.strokeStyle=r.color;ctx.shadowColor=r.color;ctx.shadowBlur=8;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y+Math.min(34,Math.max(7,30*u)));ctx.lineTo(x,y);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill();return true;});
@@ -132,9 +132,9 @@ function fireworks(card,enabled){
 }
 
 function watchWhite(){
- const tile=$('n67-latest-tile'),card=document.querySelector('#n67-history .n67-preview');
+ const tile=$('n67-latest-tile'),card=document.querySelector('#n67-history .n67-preview'),grid=$('nx6-grid');
  const when=$('n67-latest-when'),label=$('n67-latest-label');
- if(!tile||!card||!when)return;
+ if(!tile||!card||!when||!grid)return;
  // Registrar antes de mostrar, para nao tocar resultados anteriores ao abrir.
  let previous=null,previousGame=null,activeWhite=null;
  let busy=false;
@@ -144,15 +144,16 @@ function watchWhite(){
   queueMicrotask(()=>{
    busy=false;
    const visible=!!$('n67-history')&&!$('n67-history').hidden;
+   const gridWhite=visible&&!!grid.querySelector('.n67-stone-tile.n67-stone-white');
    const white=visible&&tile.classList.contains('n67-stone-white')&&/branco/i.test(label?.textContent||'');
    const stamp=(when.textContent||'').trim();
    const game=tile.dataset.nx103Game||'',key=tile.dataset.nx103Key||'';
    if(tile.dataset.nx104Scope==='archive'){fireworks(card,false);if(activeWhite)nx103StopSound();activeWhite=null;previous=null;previousGame=null;return;}
    if(!visible||!key||!stamp||/aguardando/i.test(stamp)){fireworks(card,false);if(activeWhite)nx103StopSound();activeWhite=null;previous=null;previousGame=null;return;}
    if(game!==previousGame){fireworks(card,false);nx103StopSound();previousGame=game;previous=null;activeWhite=null;}
-   if(key===previous){fireworks(card,white&&activeWhite===key);return;}
-   const isNew=previous!==null;previous=key;if(activeWhite){fireworks(card,false);nx103StopSound();}activeWhite=isNew&&white?key:null;
-   fireworks(card,white&&activeWhite===key);
+   if(key===previous){fireworks(card,(white&&activeWhite===key)||gridWhite);return;}
+   const isNew=previous!==null;previous=key;if(activeWhite&&!gridWhite){fireworks(card,false);nx103StopSound();}activeWhite=isNew&&white?key:null;
+   fireworks(card,(white&&activeWhite===key)||gridWhite);
    if(isNew&&white&&!document.hidden){
     if(state.alerts&&'Notification' in window&&Notification.permission==='granted'){
      try{new Notification('⚪ Branco confirmado no NEXO',{body:stamp,icon:'/nexo-v130-icon-192.png',tag:'npro-white-'+Date.now()})}catch{}
@@ -165,6 +166,7 @@ function watchWhite(){
  new MutationObserver(sync).observe(when,{childList:true,characterData:true,subtree:true});
  new MutationObserver(sync).observe(label,{childList:true,characterData:true,subtree:true});
  new MutationObserver(sync).observe($('n67-history'),{attributes:true,attributeFilter:['hidden']});
+ new MutationObserver(sync).observe(grid,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)nx103StopSound();sync();});window.addEventListener('pagehide',()=>{fireworks(card,false);nx103StopSound();});matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change',sync);
  sync();
 }
