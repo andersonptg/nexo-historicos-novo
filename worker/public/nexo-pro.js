@@ -80,7 +80,7 @@ function nx109FireworkPCM(rate,random=Math.random){
  return out;
 }
 function fireworkSound(){
- if(!state.sound||!state.alerts||document.hidden)return;
+ if(!state.sound||document.hidden)return;
  try{const ctx=state.audio;if(!ctx||ctx.state!=='running')return;nx103StopSound();
   const pcm=nx105FireworkPCM(ctx.sampleRate,Math.random,true),b=ctx.createBuffer(1,pcm.length,ctx.sampleRate);b.getChannelData(0).set(pcm);
   const master=ctx.createGain();master.gain.value=.63;master.connect(ctx.destination);
@@ -113,7 +113,7 @@ function fireworks(card,enabled){
  holder.setAttribute('aria-hidden','true');
  holder.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;overflow:hidden;pointer-events:none;z-index:9999;background:transparent;';
 
- const royalStyle=document.getElementById('nx103-royal-style');
+ const royalStyle=document.getElementById?.('nx103-royal-style');
  if(!royalStyle){
   const st=document.createElement('style');
   st.id='nx103-royal-style';
@@ -134,7 +134,7 @@ function fireworks(card,enabled){
    @keyframes nxRoyalHalo{0%,100%{opacity:0;transform:translateX(-50%) scale(.65)}22%,72%{opacity:1;transform:translateX(-50%) scale(1.12)}}
    @media(prefers-reduced-motion:reduce){.nx103-royal-meteor,.nx103-royal-crown,.nx103-royal-halo{animation:none;opacity:.8}}
   `;
-  document.head.append(st);
+  document.head?.append?.(st);
  }
  const canvas=document.createElement('canvas');
  holder.append(canvas);
@@ -185,13 +185,15 @@ function watchWhite(){
    if(!visible||!key||!stamp||/aguardando/i.test(stamp)){fireworks(card,false);if(activeWhite)nx103StopSound();activeWhite=null;previous=null;previousGame=null;return;}
    if(game!==previousGame){fireworks(card,false);nx103StopSound();previousGame=game;previous=null;activeWhite=null;}
    if(key===previous){fireworks(card,state.alerts&&white&&activeWhite===key&&!state.muteCurrent);return;}
-   const isNew=previous!==null;previous=key;state.muteCurrent=false;activeWhite=isNew&&white&&state.alerts?key:null;
+   const isNew=previous!==null;previous=key;state.muteCurrent=false;activeWhite=isNew&&white?key:null;
    fireworks(card,state.alerts&&white&&activeWhite===key);
-   if(isNew&&white&&state.alerts&&!document.hidden){
+   if(isNew&&white&&!document.hidden){
+    if(state.alerts){
     if(state.alerts&&'Notification' in window&&Notification.permission==='granted'){
      try{new Notification('⚪ Branco confirmado no NEXO',{body:stamp,icon:'/nexo-v130-icon-192.png',tag:'npro-white-'+Date.now()})}catch{}
     }
     fireworkSound();
+    }
    }
   });
  }
