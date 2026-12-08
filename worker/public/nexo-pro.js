@@ -2,7 +2,7 @@
 /* NEXO PRO V13 - somente interface publica; nenhuma chave de ADM no cliente */
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
-const state={sound:false,alerts:false,lastKey:null,audio:null,install:null};
+const state={sound:false,alerts:false,muteCurrent:false,lastKey:null,audio:null,install:null};
 function saved(k,v){try{if(v===undefined)return localStorage.getItem('npro:'+k);localStorage.setItem('npro:'+k,v);}catch{}return null;}
 function button(label,title){const b=document.createElement('button');b.type='button';b.textContent=label;b.title=title||label;return b;}
 function ensureNode(){
@@ -15,7 +15,7 @@ function ensureNode(){
  const direction=button('Reverter direção','Inverter o lado de chegada dos resultados');
  const theme=button('Modo claro','Alternar tema');theme.id='nx1620-theme';
  const alert=button('Alerta de branco','Ativar notificacao quando uma rodada branca for confirmada');
- const sound=button('Fogos com som','Ativar o som de fogos com toque');
+ const sound=button('Efeito Royal','Ativar ou desativar o áudio do Efeito Royal');
  const link=document.createElement('a');link.className='npro-play-badge npro-platform';link.hidden=true;link.target='_blank';link.rel='noopener noreferrer external';link.textContent='Abrir plataforma ↗';
  // NEXO_V169: restore the existing public platform control, below confirmed result.
  const linkRow=document.createElement('div');linkRow.className='nx169-platform-row';linkRow.hidden=true;linkRow.append(link);preview.after(linkRow);link.setAttribute('aria-label','Abrir plataforma em nova aba');
@@ -26,11 +26,11 @@ function ensureNode(){
  toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label','Opções do histórico, deslize lateralmente');
  board.insertBefore(toolbar,board.querySelector('.n67-controls')||board.firstChild);
  const menu=$('nx6-menu-open');if(menu?.parentElement)menu.before(theme);
- const grid=$('nx6-grid');const refresh=()=>{const rev=saved('reverse')==='1';grid?.classList.toggle('npro-reverse',rev);direction.textContent='Reverter direção';direction.title=rev?'Direita → esquerda':'Esquerda → direita';direction.setAttribute('aria-pressed',rev?'true':'false');const light=saved('light')==='1';document.body.classList.toggle('npro-light',light);theme.innerHTML=light?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 15.1A9 9 0 0 1 8.9 3.2 9 9 0 1 0 20.8 15.1Z"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>';theme.title=light?'Ativar modo escuro':'Ativar modo claro';theme.setAttribute('aria-label',theme.title);theme.setAttribute('aria-pressed',light?'true':'false');alert.textContent='Alerta de branco';alert.setAttribute('aria-pressed',state.alerts?'true':'false');sound.textContent='Fogos com som';sound.setAttribute('aria-pressed',state.sound?'true':'false');};
+ const grid=$('nx6-grid');const refresh=()=>{const rev=saved('reverse')==='1';grid?.classList.toggle('npro-reverse',rev);direction.textContent='Reverter direção';direction.title=rev?'Direita → esquerda':'Esquerda → direita';direction.setAttribute('aria-pressed',rev?'true':'false');const light=saved('light')==='1';document.body.classList.toggle('npro-light',light);theme.innerHTML=light?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 15.1A9 9 0 0 1 8.9 3.2 9 9 0 1 0 20.8 15.1Z"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>';theme.title=light?'Ativar modo escuro':'Ativar modo claro';theme.setAttribute('aria-label',theme.title);theme.setAttribute('aria-pressed',light?'true':'false');alert.textContent='Alerta de branco';alert.setAttribute('aria-pressed',state.alerts?'true':'false');sound.textContent='Efeito Royal';sound.setAttribute('aria-pressed',state.sound?'true':'false');};
  direction.onclick=()=>{saved('reverse',saved('reverse')==='1'?'0':'1');refresh();};
  theme.onclick=()=>{saved('light',saved('light')==='1'?'0':'1');refresh();};
- alert.onclick=async()=>{state.alerts=!state.alerts;saved('alerts',state.alerts?'1':'0');if(state.alerts){unlock();if('Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission();}catch{}}}refresh();};
- sound.onclick=()=>{state.sound=!state.sound;saved('sound',state.sound?'1':'0');if(state.sound){unlock();state.audio?.resume().then(()=>fireworkSound()).catch(()=>{});}else nx103StopSound();refresh();};
+ alert.onclick=async()=>{state.alerts=!state.alerts;saved('alerts',state.alerts?'1':'0');if(!state.alerts){state.muteCurrent=true;fireworks(document.querySelector('#n67-history .n67-preview'),false);nx103StopSound();}else if('Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission();}catch{}}refresh();};
+ sound.onclick=()=>{state.sound=!state.sound;saved('sound',state.sound?'1':'0');if(state.sound){unlock();state.audio?.resume().catch(()=>{});}else nx103StopSound();refresh();};
  state.alerts=saved('alerts')==='1';state.sound=saved('sound')==='1';document.addEventListener('pointerdown',()=>{if(state.sound)unlock();},{passive:true});refresh();
  // O link configurado vale para as paginas de cada jogo; evitando redirects forcados.
 }
@@ -80,7 +80,7 @@ function nx109FireworkPCM(rate,random=Math.random){
  return out;
 }
 function fireworkSound(){
- if(!state.sound||document.hidden)return;
+ if(!state.sound||!state.alerts||document.hidden)return;
  try{const ctx=state.audio;if(!ctx||ctx.state!=='running')return;nx103StopSound();
   const pcm=nx105FireworkPCM(ctx.sampleRate,Math.random,true),b=ctx.createBuffer(1,pcm.length,ctx.sampleRate);b.getChannelData(0).set(pcm);
   const master=ctx.createGain();master.gain.value=.63;master.connect(ctx.destination);
@@ -108,8 +108,42 @@ function fireworks(card,enabled){
  if(nx103WhiteEffect?.card===card)return;
  nx103WhiteEffect?.stop();
  const history=$('n67-history');if(!history||history.hidden)return;
- const holder=document.createElement('div');holder.className='nx103-fireworks nx106-full-fireworks';holder.setAttribute('aria-hidden','true');
- const canvas=document.createElement('canvas');holder.append(canvas);document.body.append(holder);
+ const holder=document.createElement('div');
+ holder.className='nx103-fireworks nx106-full-fireworks';
+ holder.setAttribute('aria-hidden','true');
+ holder.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;overflow:hidden;pointer-events:none;z-index:9999;background:transparent;';
+
+ const royalStyle=document.getElementById('nx103-royal-style');
+ if(!royalStyle){
+  const st=document.createElement('style');
+  st.id='nx103-royal-style';
+  st.textContent=`
+   .nx103-royal-overlay{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5;isolation:isolate}
+   .nx103-royal-crown{position:absolute;width:clamp(145px,25vw,260px);height:auto;left:50%;top:19%;transform:translateX(-50%);filter:drop-shadow(0 0 9px #ffc84d) drop-shadow(0 0 25px #e9a51b);animation:nxRoyalCrown 2.8s ease-in-out both}
+   .nx103-royal-halo{position:absolute;width:clamp(190px,35vw,340px);height:clamp(90px,18vw,170px);left:50%;top:22%;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse,rgba(255,202,83,.35),rgba(255,174,25,.10) 42%,transparent 72%);filter:blur(9px);animation:nxRoyalHalo 2.8s ease-out both}
+   .nx103-royal-meteor{position:absolute;top:-15%;width:3px;height:clamp(65px,13vh,125px);border-radius:50%;background:linear-gradient(to bottom,transparent,#fff9d9 30%,#ffd05a 70%,transparent);box-shadow:0 0 7px 2px #ffbd36,0 0 19px 5px rgba(255,176,30,.65);transform:rotate(42deg);opacity:0;animation:nxRoyalMeteor 2.5s linear both}
+   .nx103-royal-meteor:after{content:"";position:absolute;top:0;left:-3px;width:9px;height:9px;border-radius:50%;background:#fff7d5;box-shadow:0 0 12px 5px #ffc13d}
+   .nx103-royal-meteor:nth-child(3){left:8%;animation-delay:.05s}
+   .nx103-royal-meteor:nth-child(4){left:21%;animation-delay:.35s}
+   .nx103-royal-meteor:nth-child(5){left:37%;animation-delay:.15s}
+   .nx103-royal-meteor:nth-child(6){left:58%;animation-delay:.45s}
+   .nx103-royal-meteor:nth-child(7){left:75%;animation-delay:.2s}
+   .nx103-royal-meteor:nth-child(8){left:91%;animation-delay:.55s}
+   @keyframes nxRoyalMeteor{0%{opacity:0;transform:translate(90px,-100px) rotate(42deg)}12%{opacity:1}78%{opacity:.9}100%{opacity:0;transform:translate(-150px,115vh) rotate(42deg)}}
+   @keyframes nxRoyalCrown{0%{opacity:0;transform:translate(-50%,-24px) scale(.55)}18%{opacity:1;transform:translate(-50%,0) scale(1.06)}32%,78%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-8px) scale(.94)}}
+   @keyframes nxRoyalHalo{0%,100%{opacity:0;transform:translateX(-50%) scale(.65)}22%,72%{opacity:1;transform:translateX(-50%) scale(1.12)}}
+   @media(prefers-reduced-motion:reduce){.nx103-royal-meteor,.nx103-royal-crown,.nx103-royal-halo{animation:none;opacity:.8}}
+  `;
+  document.head.append(st);
+ }
+ const canvas=document.createElement('canvas');
+ holder.append(canvas);
+ const royal=document.createElement('div');
+ royal.className='nx103-royal-overlay';
+ royal.innerHTML='<div class="nx103-royal-halo"></div><svg class="nx103-royal-crown" viewBox="0 0 320 190" role="presentation" aria-hidden="true"><defs><linearGradient id="nxRoyalGold" x1="0" y1="0" x2="0.8" y2="1"><stop stop-color="#fff5bd"/><stop offset=".2" stop-color="#f9d66c"/><stop offset=".48" stop-color="#b87912"/><stop offset=".7" stop-color="#ffe89a"/><stop offset="1" stop-color="#8e5108"/></linearGradient><linearGradient id="nxRoyalFace" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff2ad"/><stop offset=".5" stop-color="#d99b22"/><stop offset="1" stop-color="#71400a"/></linearGradient><radialGradient id="nxRoyalGem"><stop stop-color="#fff"/><stop offset=".35" stop-color="#8eeaff"/><stop offset="1" stop-color="#0874a8"/></radialGradient></defs><path d="M42 55L91 91L128 22L160 83L194 22L229 91L278 55L263 137L57 137Z" fill="url(#nxRoyalGold)" stroke="#fff0a8" stroke-width="5" stroke-linejoin="round"/><path d="M57 137L263 137L278 158Q160 181 42 158Z" fill="url(#nxRoyalFace)" stroke="#f8d36d" stroke-width="5"/><path d="M42 55L57 137M91 91L101 137M128 22L139 137M160 83L160 137M194 22L181 137M229 91L219 137M278 55L263 137" fill="none" stroke="#fff1b0" stroke-width="3" opacity=".8"/><path d="M55 149Q160 168 265 149" fill="none" stroke="#fff4c4" stroke-width="4"/><g fill="#fff1b0" stroke="#a66a0d" stroke-width="2"><circle cx="42" cy="55" r="8"/><circle cx="91" cy="91" r="7"/><circle cx="128" cy="22" r="9"/><circle cx="160" cy="83" r="8"/><circle cx="194" cy="22" r="9"/><circle cx="229" cy="91" r="7"/><circle cx="278" cy="55" r="8"/></g><path d="M160 103l12 14-12 15-12-15Z" fill="url(#nxRoyalGem)" stroke="#e8ffff" stroke-width="2"/><path d="M102 119l8 9-8 9-8-9ZM218 119l8 9-8 9-8-9Z" fill="#e9faff" stroke="#fff" stroke-width="1.5"/></svg>';
+ for(let i=0;i<6;i++){const meteor=document.createElement('span');meteor.className='nx103-royal-meteor';royal.append(meteor);}
+ holder.append(royal);
+ document.body.append(holder);
  const ctx=canvas.getContext('2d');if(!ctx){holder.remove();return;}
  const colors=['#ffd16b','#fd7196','#8fd7ff','#bfa0ff','#8cf5cd','#ffffff'];
  let w=0,h=0,last=0,started=null,frame=0,particles=[],rockets=[],cycle=-1,fired=new Set(),stopped=false;
@@ -150,10 +184,10 @@ function watchWhite(){
    if(tile.dataset.nx104Scope==='archive'){fireworks(card,false);if(activeWhite)nx103StopSound();activeWhite=null;previous=null;previousGame=null;return;}
    if(!visible||!key||!stamp||/aguardando/i.test(stamp)){fireworks(card,false);if(activeWhite)nx103StopSound();activeWhite=null;previous=null;previousGame=null;return;}
    if(game!==previousGame){fireworks(card,false);nx103StopSound();previousGame=game;previous=null;activeWhite=null;}
-   if(key===previous){fireworks(card,white&&activeWhite===key);return;}
-   const isNew=previous!==null;previous=key;activeWhite=isNew&&white?key:null;
-   fireworks(card,white&&activeWhite===key);
-   if(isNew&&white&&!document.hidden){
+   if(key===previous){fireworks(card,state.alerts&&white&&activeWhite===key&&!state.muteCurrent);return;}
+   const isNew=previous!==null;previous=key;state.muteCurrent=false;activeWhite=isNew&&white&&state.alerts?key:null;
+   fireworks(card,state.alerts&&white&&activeWhite===key);
+   if(isNew&&white&&state.alerts&&!document.hidden){
     if(state.alerts&&'Notification' in window&&Notification.permission==='granted'){
      try{new Notification('⚪ Branco confirmado no NEXO',{body:stamp,icon:'/nexo-v130-icon-192.png',tag:'npro-white-'+Date.now()})}catch{}
     }
