@@ -144,16 +144,15 @@ function watchWhite(){
   queueMicrotask(()=>{
    busy=false;
    const visible=!!$('n67-history')&&!$('n67-history').hidden;
-   const gridWhite=visible&&!!grid.querySelector('.n67-stone-tile.n67-stone-white');
    const white=visible&&tile.classList.contains('n67-stone-white')&&/branco/i.test(label?.textContent||'');
    const stamp=(when.textContent||'').trim();
    const game=tile.dataset.nx103Game||'',key=tile.dataset.nx103Key||'';
    if(tile.dataset.nx104Scope==='archive'){fireworks(card,false);if(activeWhite)nx103StopSound();activeWhite=null;previous=null;previousGame=null;return;}
    if(!visible||!key||!stamp||/aguardando/i.test(stamp)){fireworks(card,false);if(activeWhite)nx103StopSound();activeWhite=null;previous=null;previousGame=null;return;}
    if(game!==previousGame){fireworks(card,false);nx103StopSound();previousGame=game;previous=null;activeWhite=null;}
-   if(key===previous){fireworks(card,(white&&activeWhite===key)||gridWhite);return;}
-   const isNew=previous!==null;previous=key;if(activeWhite&&!gridWhite){fireworks(card,false);nx103StopSound();}activeWhite=isNew&&white?key:null;
-   fireworks(card,(white&&activeWhite===key)||gridWhite);
+   if(key===previous){fireworks(card,white&&activeWhite===key);return;}
+   const isNew=previous!==null;previous=key;activeWhite=isNew&&white?key:null;
+   fireworks(card,white&&activeWhite===key);
    if(isNew&&white&&!document.hidden){
     if(state.alerts&&'Notification' in window&&Notification.permission==='granted'){
      try{new Notification('⚪ Branco confirmado no NEXO',{body:stamp,icon:'/nexo-v130-icon-192.png',tag:'npro-white-'+Date.now()})}catch{}
