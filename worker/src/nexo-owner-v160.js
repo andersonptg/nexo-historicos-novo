@@ -21,3 +21,9 @@ export async function ownerSession(req,env){
  const p=await readPin(env);if(p?.uid!==row.uid||p?.project!==env.NX159_PROJECT_ID)return null;
  return {id:row.token_hash,uid:row.uid,expires_at:row.expires,legacy:false,owner160:true};
 }
+
+// NEXO_PASSKEY_V175: read-only check; never creates or changes the owner pin.
+export async function isPinnedOwnerForPasskey(u,env){
+ if(!ownerConfigured(env)||!u||!u.verified||u.blocked||!sameEmail(u,env)||typeof u.uid!=='string')return false;
+ const pin=await readPin(env);return pin?.uid===u.uid&&pin?.project===env.NX159_PROJECT_ID;
+}

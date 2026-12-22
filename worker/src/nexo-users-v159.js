@@ -8,6 +8,9 @@ import {voiceV7} from './nexo-voice-v7.js';
 import {askNexoAtlas,cleanQuestion} from './nexo-ai-atlas-v2.js';
 import {brainV9} from './nexo-brain-v9.js';
 import {ownerMode,ownerConfigured,pinOwner,ownerSession,memberToken,memberDigest} from './nexo-owner-v160.js';
+// NEXO_PASSKEY_V175
+import {passkeyRoute175} from './nexo-passkey-v175.js';
+import {isPinnedOwnerForPasskey} from './nexo-owner-v160.js';
 const API='/api/membros-v159', ADM='/api/adm/membros-v159';
 const now=()=>Math.floor(Date.now()/1000), TTL=3600;
 const json=(v,status=200,headers={})=>new Response(JSON.stringify(v),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
@@ -28,6 +31,14 @@ async function identity(t,env){const p=claims(t);if(!validClaims(p,env.NX159_PRO
 export function profile(b){const name=typeof b.name==='string'?b.name.trim():'',username=typeof b.username==='string'?b.username.trim().toLowerCase():'';if(name.length<2||name.length>90||!/^[-a-z0-9_.]{3,24}$/.test(username)||b.agree!==true)return null;return {name,username};}
 async function session(req,env){const t=token(req);if(!t||!db(env))return null;return db(env).prepare('SELECT s.token_hash,s.uid,s.expires,u.name,u.username,u.email,u.created,u.verified,s.last_seen FROM nx159_sessions s JOIN nx159_users u ON u.uid=s.uid WHERE s.token_hash=? AND s.expires>? AND u.verified=1 AND u.blocked=0').bind(await digest(t),now()).first();}
 async function createProfile(b,u,env){const existing=await db(env).prepare('SELECT uid,blocked FROM nx159_users WHERE uid=?').bind(u.id).first();if(existing?.blocked)return err('Acesso indisponível',403);if(existing){await db(env).prepare('UPDATE nx159_users SET email=?,verified=? WHERE uid=?').bind(u.email,+u.verified,u.id).run();return null;}const p=profile(b);if(!p)return err('Complete nome, usuário e aceite de privacidade',422);try{await db(env).prepare('INSERT INTO nx159_users(uid,name,username,email,verified,created,blocked) VALUES(?,?,?,?,?,?,0)').bind(u.id,p.name,p.username,u.email,+u.verified,now()).run();}catch(e){if(String(e).includes('UNIQUE'))return err('Nome de usuário indisponível',409);throw e;}return null;}
+async function issuePasskey175(uid,owner,id,req,env){
+ const d=db(env),s=(owner?'o':'')+random(),t=now(),u=new URL(req.url);
+ const h=await digest(s);
+ const out=await d.batch([d.prepare('DELETE FROM nx159_sessions WHERE expires<=?').bind(t),d.prepare('INSERT INTO nx159_sessions(token_hash,uid,expires,last_seen) SELECT ?,u.uid,?,? FROM nx159_users u WHERE u.uid=? AND u.verified=1 AND u.blocked=0 AND EXISTS(SELECT 1 FROM nx175_passkeys k WHERE k.id=? AND k.uid=u.uid AND k.origin=? AND k.project=? AND k.owner=?)').bind(h,t+TTL,t,uid,id,u.origin,env.NX159_PROJECT_ID,+owner)]);
+ if(out[1]?.meta?.changes!==1)return err('Acesso indisponível.',403);
+ await d.prepare('UPDATE nx161_identity SET last_active=? WHERE uid=?').bind(t,uid).run().catch(()=>{});
+ return json({ok:true,credentialId:id},200,{'Set-Cookie':cookie(s,TTL)});
+}
 export async function membersRoute(req,env,url){const p=url.pathname,method=req.method;
  // Only these explicit GET readers are exposed. All ADM routes retain their owner gate.
  if(p==='/api/public/nexo-social-v1692'){if(method!=='GET')return err('Método inválido',405);return readProfile1692(env);}
@@ -59,6 +70,7 @@ export async function membersRoute(req,env,url){const p=url.pathname,method=req.
  if(p===ADM){if(method!=='GET')return err('Método inválido',405);if(!await readSession145(req,env))return err('Entre no ADM',401);if(!db(env))return err('Banco não configurado',503);const page=Math.max(0,Math.min(10000,Number.parseInt(url.searchParams.get('page')||'0',10)||0));const t=now(),d=db(env);const [summary,users,sections]=await Promise.all([d.prepare('SELECT COUNT(*) AS total,COALESCE(SUM(verified),0) AS verified,(SELECT COUNT(DISTINCT s.uid) FROM nx159_sessions s JOIN nx159_users u ON u.uid=s.uid WHERE s.last_seen>=? AND s.expires>? AND u.verified=1 AND u.blocked=0) AS online FROM nx159_users').bind(t-120,t).first(),d.prepare('SELECT u.uid,u.name,u.username,u.email,u.verified,u.created,u.blocked,MAX(COALESCE(MAX(s.last_seen),0),COALESCE((SELECT last_active FROM nx161_identity WHERE uid=u.uid),0),COALESCE((SELECT MAX(last_at) FROM nx159_visits WHERE uid=u.uid),0)) AS last_seen,CASE WHEN u.blocked=0 AND u.verified=1 THEN COALESCE(MAX(CASE WHEN s.last_seen>=? AND s.expires>? THEN 1 ELSE 0 END),0) ELSE 0 END AS online,(SELECT section FROM nx159_visits WHERE uid=u.uid ORDER BY last_at DESC,section LIMIT 1) AS last_section,(SELECT COALESCE(SUM(n),0) FROM nx159_visits WHERE uid=u.uid) AS visits FROM nx159_users u LEFT JOIN nx159_sessions s ON s.uid=u.uid GROUP BY u.uid ORDER BY online DESC,last_seen DESC,u.created DESC,u.uid LIMIT 50 OFFSET ?').bind(t-120,t,page*50).all(),d.prepare('SELECT section,SUM(n) AS clicks,COUNT(DISTINCT uid) AS unique_users FROM nx159_visits GROUP BY section').all()]);const records=users.results||[];const ids=records.map(u=>u.uid);const detail=ids.length?(await d.prepare('SELECT uid,section,n,last_at FROM nx159_visits WHERE uid IN ('+ids.map(()=>'?').join(',')+') ORDER BY last_at DESC').bind(...ids).all()).results:[];return json({ok:true,summary,users:records.map(u=>({...u,sections:detail.filter(v=>v.uid===u.uid).map(({section,n,last_at})=>({section,n,last_at}))})),sections:sections.results,page});}
  if(p===API||p.startsWith(API+'/')){if(!configured(env))return err('Cadastro ainda não configurado',503);if(method==='POST'&&req.headers.get('Origin')!==url.origin)return err('Origem inválida',403);
  if(p===API+'/config'&&method==='GET')return json({ok:true,config:config(env)});
+ if(p.startsWith(API+'/passkey-v175/'))return passkeyRoute175(req,env,url,{json,err,session,identity,claims,ownerSession,isPinnedOwner:isPinnedOwnerForPasskey,issue:issuePasskey175});
  // NEXO_ATLAS_SUPPORT_V2
  /* NEXO_BRAIN_V9 */ if(p===API+'/ai-brain-v9'){
   if(method!=='POST')return err('Método inválido',405);

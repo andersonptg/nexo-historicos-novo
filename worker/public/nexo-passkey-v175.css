@@ -1,0 +1,11 @@
+#nx175-device{border:1px solid #8d8cea!important;background:linear-gradient(120deg,#362058,#1a2944)!important;box-shadow:0 0 17px #8a6ef42b;color:#f8f5ff!important;white-space:normal!important;min-height:48px;line-height:1.35;text-align:center}
+#nx175-other,#nx175-manage{background:none;border:0;color:#c9b5ff;padding:10px 4px;display:block;width:100%;text-align:center;font-size:.87rem}
+#nx175-enroll{box-sizing:border-box;max-width:min(440px,calc(100vw - 24px));width:100%;max-height:calc(100dvh - 32px);overflow:auto;position:fixed;inset:0;margin:auto;background:#100f1b;color:#f9f6ff;border:1px solid #7460a4;border-radius:23px;padding:clamp(18px,4vw,30px);box-shadow:0 15px 68px #000a;z-index:2147483000}
+#nx175-enroll::backdrop{background:#04040bd9;backdrop-filter:blur(5px)}
+#nx175-enroll h2{font-size:1.35rem;line-height:1.2;margin:0 0 12px;text-align:center}
+#nx175-enroll p{font-size:.92rem;line-height:1.5;color:#c7c2d5;text-align:center}
+#nx175-enroll .nx175-note{font-size:.8rem;color:#a3a4b9}
+#nx175-enroll button{display:block;width:100%;text-align:center;white-space:normal;min-height:44px;margin:10px 0}
+#nx175-enroll .nx175-revoke{font-size:.86rem;color:#ffb9ca}
+#nx175-enroll .nx175-status{color:#bfeaff;min-height:1.2em;overflow-wrap:anywhere}
+#nx175-enroll [hidden],#nx175-device[hidden],#nx175-other[hidden],#nx175-manage[hidden]{display:none!important}
