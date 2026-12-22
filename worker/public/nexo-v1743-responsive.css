@@ -1,0 +1,108 @@
+/* NEXO V174.3 — responsive shell, viewport-driven (no device sniffing). */
+html body[data-nx174-page] {
+ --nx1743-space:clamp(10px,1.55vw,32px);
+ --nx1743-gap:clamp(7px,1vw,14px);
+ --nx1743-control:44px;
+ box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin-inline:0!important;
+}
+html body[data-nx174-page] :is(button,a,input,select,textarea) {box-sizing:border-box;max-inline-size:100%;}
+html body[data-nx174-page] :is(input:not([type=checkbox]):not([type=radio]),textarea,select) {min-inline-size:0;}
+/* Full-available-width history and home, with safe edge gutters; keep stone rendering untouched. */
+html body[data-nx174-page="history"] :is(.n67-main,.n67-board,#n67-start,#nx158-platforms,.n67-controls,.nx129-panel) {
+ width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;
+}
+html body[data-nx174-page="history"].n67 .n67-main {
+ margin-inline:auto!important;padding-left:max(var(--nx1743-space),env(safe-area-inset-left,0px))!important;
+ padding-right:max(var(--nx1743-space),env(safe-area-inset-right,0px))!important;
+}
+html body[data-nx174-page="history"] .n67-board {margin-inline:0!important;}
+html body[data-nx174-page="history"] .n67-top {width:100%!important;max-width:none!important;min-width:0!important;flex-wrap:wrap!important;}
+html body[data-nx174-page="history"] .n67-header-right {flex:1 1 220px!important;min-width:0!important;max-width:100%!important;justify-content:flex-end!important;}
+/* Real controls reflow rather than being clipped; hide rules from V174 continue to win. */
+html body[data-nx174-page="history"] .n67-top .nx110-actions:not([hidden]),
+html body[data-nx174-page="history"] .npro-toolbar:not([hidden]) {
+ display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:var(--nx1743-gap)!important;
+ width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important;
+ scroll-snap-type:none!important;justify-content:flex-start!important;
+}
+html body[data-nx174-page="history"] .n67-top .nx110-actions > :is(a,button):not([hidden]):not([data-nx174-duplicate]),
+html body[data-nx174-page="history"] .npro-toolbar > button:not([hidden]):not([data-nx174-duplicate]) {
+ flex:1 1 112px!important;min-width:0!important;max-width:100%!important;
+ min-height:var(--nx1743-control)!important;white-space:normal!important;overflow-wrap:anywhere!important;text-align:center;
+}
+html body[data-nx174-page="history"] .nx110-actions > :not(a):not(button) {
+ min-width:0!important;max-width:100%!important;
+}
+html body[data-nx174-page="history"] :is(.n67-controls,.nx129-datewrap,.nx129-hours) {
+ min-width:0!important;max-width:100%!important;gap:var(--nx1743-gap)!important;
+}
+html body[data-nx174-page="history"] :is(.nx129-datewrap,.nx129-hours) :is(input,select,button) {
+ min-width:0!important;max-width:100%!important;min-height:var(--nx1743-control)!important;
+}
+html body[data-nx174-page="history"] #nx158-platforms .nx158-grid {
+ width:100%!important;max-width:none!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr))!important;
+ gap:var(--nx1743-gap)!important;
+}
+/* App and management pages. Only outer shells expand, not arbitrary nested components. */
+html body:is([data-nx174-page="adm"],[data-nx174-page="white"],[data-nx174-page="brabet-white"],[data-nx174-page="brabet-colors"],[data-nx174-page="members"],[data-nx174-page="platform-admin"],[data-nx174-page="platform"],[data-nx174-page="manual"],[data-nx174-page="home"],[data-nx174-page="termux"])
+ > :is(main,.wrap,.container,#shell) {
+ box-sizing:border-box!important;width:100%!important;max-width:none!important;min-width:0!important;margin-inline:auto!important;
+}
+html body:is([data-nx174-page="adm"],[data-nx174-page="white"],[data-nx174-page="brabet-white"],[data-nx174-page="brabet-colors"],[data-nx174-page="members"],[data-nx174-page="platform-admin"],[data-nx174-page="termux"])
+ #shell > :is(main,.wrap,.container) {
+ width:100%!important;min-width:0!important;max-width:none!important;box-sizing:border-box!important;
+}
+html body:is([data-nx174-page="white"],[data-nx174-page="brabet-white"],[data-nx174-page="brabet-colors"]) :is(.grid#strategies,.grid#scores) {
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))!important;
+ gap:var(--nx1743-gap)!important;min-width:0!important;
+}
+html body:is([data-nx174-page="adm"],[data-nx174-page="white"],[data-nx174-page="brabet-white"],[data-nx174-page="brabet-colors"])
+ :is(.nx154-actions,.nx155-actions,.nx166-savebar,.nx169-field,.row) {
+ min-width:0!important;max-width:100%!important;flex-wrap:wrap!important;gap:var(--nx1743-gap)!important;
+}
+html body:is([data-nx174-page="adm"],[data-nx174-page="white"],[data-nx174-page="brabet-white"],[data-nx174-page="brabet-colors"])
+ :is(.nx154-actions,.nx155-actions,.nx166-savebar) > :is(button,a):not([hidden]):not([data-nx174-duplicate]) {
+ flex:1 1 138px!important;min-width:0!important;max-width:100%!important;min-height:var(--nx1743-control)!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;
+}
+html body[data-nx174-page] #v5-dock:not([hidden]) {
+ width:100%!important;max-width:100%!important;min-width:0!important;
+ box-sizing:border-box!important;padding-inline:max(8px,env(safe-area-inset-left,0px))!important;
+ gap:var(--nx1743-gap)!important;overflow-x:auto!important;overflow-y:hidden!important;flex-wrap:nowrap!important;
+}
+html body[data-nx174-page] #v5-dock .v5-dock-item {
+ flex:1 0 92px!important;width:auto!important;min-width:92px!important;max-width:none!important;
+}
+html body:is([data-nx174-page="white"],[data-nx174-page="brabet-white"],[data-nx174-page="brabet-colors"]) :is(.tabs,.bottom):not([hidden]) {
+ min-width:0!important;max-width:100%!important;gap:var(--nx1743-gap)!important;overflow-x:auto!important;
+}
+html body:is([data-nx174-page="white"],[data-nx174-page="brabet-white"],[data-nx174-page="brabet-colors"]) :is(.tabs,.bottom) > :is(a,button) {
+ flex:1 0 auto!important;min-height:var(--nx1743-control)!important;white-space:normal!important;
+ display:inline-flex;align-items:center;justify-content:center;text-align:center;
+}
+/* Auth remains comfortably readable, scales between phone and desktop. */
+html body[data-nx174-page="login"] main.auth {width:min(calc(100% - 2 * var(--nx1743-space)),540px)!important;max-width:100%!important;}
+html body[data-nx174-page="login"] main.auth :is(input:not([type=checkbox]):not([type=radio]),select,button) {max-width:100%!important;}
+/* Wide / tablet landscape and desktop: compact horizontal controls, use the extra width. */
+@media (min-width:900px), (orientation:landscape) and (min-width:740px) and (min-height:480px) {
+ html body[data-nx174-page="history"] .n67-top .nx110-actions > :is(a,button):not([hidden]):not([data-nx174-duplicate]),
+ html body[data-nx174-page="history"] .npro-toolbar > button:not([hidden]):not([data-nx174-duplicate]) {
+  flex:1 1 106px!important;min-width:0!important;max-width:none!important;
+ }
+ html body[data-nx174-page] #v5-dock .v5-dock-item {flex:1 0 102px!important;min-width:102px!important;}
+ html body:is([data-nx174-page="adm"],[data-nx174-page="white"],[data-nx174-page="brabet-white"],[data-nx174-page="brabet-colors"])
+ :is(.nx154-actions,.nx155-actions,.nx166-savebar) > :is(button,a):not([hidden]):not([data-nx174-duplicate]) {
+  flex:1 1 160px!important;
+ }
+}
+@media (max-width:420px) {
+ html body[data-nx174-page="history"] .n67-header-right {flex:1 1 100%!important;justify-content:space-between!important;}
+ html body[data-nx174-page="history"] .n67-top .nx110-actions > :is(a,button):not([hidden]):not([data-nx174-duplicate]),
+ html body[data-nx174-page="history"] .npro-toolbar > button:not([hidden]):not([data-nx174-duplicate]) {flex-basis:calc(50% - var(--nx1743-gap))!important;}
+}
+@media (orientation:landscape) and (max-height:480px) {
+ html body[data-nx174-page] {--nx1743-space:clamp(8px,1.25vw,18px);--nx1743-gap:6px;--nx1743-control:38px;}
+ html body[data-nx174-page="history"] .n67-top {padding-block:6px!important;}
+}
+/* Never resurrect hidden actions, tabs or V174 duplicate links. */
+html body[data-nx174-page] :is([hidden],[data-nx174-duplicate]) {display:none!important;}
