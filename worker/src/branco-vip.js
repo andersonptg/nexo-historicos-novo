@@ -306,7 +306,8 @@ export async function brancoVipSync(req,env,url,tokenOK){
  if(p==='/api/branco-vip/supervisor-v148'&&req.method==='POST'){
   const b=await req.json().catch(()=>null);
   if(!b||!['motor','guard','capture'].every(k=>typeof b[k]==='boolean'))return fail('Status invalido',400);
-  await put(env,ROOT+'supervisor-v148.json',{motor:b.motor,guard:b.guard,capture:b.capture,at:Math.floor(Date.now()/1000)});return j({ok:true});
+  /* NEXO_V173_BRANCO */ const v173=b.version===173;const revision=v173&&Number.isSafeInteger(b.appliedRevision)&&b.appliedRevision>=0?b.appliedRevision:null;
+  await put(env,ROOT+'supervisor-v148.json',{motor:b.motor,guard:b.guard,capture:b.capture,version:v173?173:148,appliedRevision:revision,captureEnabled:v173&&b.captureEnabled===true,pollOK:v173&&b.motor===true&&revision!==null&&b.pollOK===true,at:Math.floor(Date.now()/1000)});return j({ok:true});
  }
  // NEXO_BRANCO_PUXAR_V6: ingest token required by brancoVipSync.
  if(p==='/api/branco-vip/pull-report'&&req.method==='POST'){

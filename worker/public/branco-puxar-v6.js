@@ -1,14 +1,2 @@
-'use strict';
-// NEXO_BRANCO_PUXAR_V6 - no token in the browser.
-(()=>{
- const mediaTab=document.querySelector('#tab-media');if(!mediaTab)return;
- const section=document.createElement('div');section.className='strategy';
- section.innerHTML='<h3>⚪ Puxar figurinhas do bot Branco</h3><p>Envie ou encaminhe stickers/GIFs ao <b>@CLTLP_BOT</b>. O Termux recebe e salva no R2 exclusivo do Branco. A consulta nao acessa historico antigo ja consumido.</p><button type="button" id="brancoPullButton">Puxar do bot Branco</button> <button type="button" id="brancoPullRefresh">Atualizar capturas</button><p id="brancoPullState" aria-live="polite">Consultando...</p>';
- mediaTab.insertBefore(section,mediaTab.firstChild?.nextSibling||null);
- const state=document.getElementById('brancoPullState'),btn=document.getElementById('brancoPullButton');
- const api=async(method)=>{const r=await fetch('/api/adm/branco-vip/pull',{method,credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'}});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'HTTP '+r.status);return j;};
- async function refresh(){try{const j=await api('GET'),age=j.report?.at?Math.max(0,Math.floor(Date.now()/1000)-j.report.at):null;state.textContent='Biblioteca: '+j.mediaCount+' mídia(s). '+(age===null?'Sem confirmação recente do Termux.':'Motor: '+(age<90?'consultando Telegram':'sem confirmação recente')+' · há '+age+' segundos.')+' '+(j.report?.detail||'');}catch(e){state.textContent='Falha na consulta: '+e.message;}}
- btn.onclick=async()=>{btn.disabled=true;state.textContent='Solicitando consulta ao Termux...';try{await api('POST');state.textContent='Pedido salvo. O Termux consulta as mensagens disponíveis; toque em Atualizar capturas.';await refresh();}catch(e){state.textContent='Erro: '+e.message}finally{btn.disabled=false}};
- document.getElementById('brancoPullRefresh').onclick=refresh;
- refresh();
-})();
+/* NEXO V173 — biblioteca branca somente leitura de status; captura controlada no painel único. */
+(()=>{'use strict';const tab=document.querySelector('#tab-media');if(!tab)return;const section=document.createElement('div');section.className='strategy';const h=document.createElement('h3');h.textContent='Biblioteca · Branco Blitz';const p=document.createElement('p');p.textContent='O botão Captura fica no controle do Branco. Envie a mídia ao bot Branco cadastrado; não há segunda consulta nem confirmação por mensagem.';const status=document.createElement('p');status.setAttribute('role','status');section.append(h,p,status);tab.prepend(section);let busy=false;async function refresh(){if(busy||document.hidden)return;busy=true;try{const r=await fetch('/api/adm/branco-vip/pull',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(10000)});const j=await r.json();if(!r.ok||j.ok!==true)throw Error();status.textContent='Mídias na biblioteca: '+(Number(j.mediaCount)||0)+'. Consulta automática.';}catch{status.textContent='Biblioteca: aguardando conexão.';}finally{busy=false;}}refresh();setInterval(refresh,12000);document.addEventListener('visibilitychange',refresh);})();
