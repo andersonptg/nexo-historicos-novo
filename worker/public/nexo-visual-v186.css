@@ -1,0 +1,195 @@
+/* NEXO V186 — visual only. Existing control nodes, chronology and outcome values unchanged. */
+:root {
+  --nx186-branco: url('/nexo-v186-white.png?rev=b');
+  --nx186-logo: url('/nexo-v186-logo.png?rev=b');
+  --nx186-outline: #ac3d54;
+  --nx186-corner: none;
+}
+html[data-nx107]:not([data-nx107="none"]) {
+  --nx186-corner: var(--nx107-ornament,none);
+  --nx186-corner-width: 37%;
+  --nx186-corner-ratio: 1;
+  --nx186-corner-top: -14%;
+}
+html[data-nx107="natal"] {
+  --nx186-corner: url('/nexo-season-v107/premium/natal-v182-gorro.png');
+  --nx186-corner-width: 48%;
+  --nx186-corner-ratio: 264/188;
+  --nx186-corner-top: -16%;
+}
+html body :is(.n67-stone-tile.n67-stone-white,
+  .n67-latest-tile.n67-stone-white,
+  .nexo-blitz-v5-white,
+  .nexo-v7-white,
+  .nexo-blitz-white,
+  .v6-stone.white:not(:has(> .nexo-blitz-tile)),
+  .v12-ball.white:not(:has(.nexo-blitz-tile)),
+  .v17-stone.white:not(:has(.nexo-blitz-tile)),
+  .v11-stone.white:not(:has(.nexo-blitz-tile)),
+  .v11-stone-box.white:not(:has(.nexo-blitz-tile)),
+  .v12-stone-white:not(:has(.nexo-blitz-tile)),
+  .wh14-chip.white,
+  .wh14-whiteball,
+  .pattern-pill.white:not(:has(.nexo-blitz-tile)),
+  .nx153-stone.white,
+  .nxr-tile.nxr-white,
+  .nxv7-stone.white,
+  .nx108-demo-white,
+  .ball.white,
+  .nx1615-belt > .nx1615-stone:nth-child(15n+4),
+  .nx5-white .nx5-circle,
+  .nx151-stone[aria-label^="Pedra 0,"],
+  #stones .stone.white:not(:has(.nexo-blitz-tile)),
+  #pattern-palette [data-stone="white"]:not(:has(.nexo-blitz-tile)),
+  .builder-palette .stone.white:not(:has(.nexo-blitz-tile)),
+  .balls .stone.white > .circle:not(:has(.nexo-blitz-tile)),
+  .nexo-blitz-png:has(> img:is([src$="/blitz_branco_raio.png"],[src$="/blitz_cor_branco_sem_numero.png"],[src$="/pedras-v19/00.png"],[src$="/cor_white.png"]))):not(#n67-history,#n67-start,#shell) {
+  background:#fcfcfc var(--nx186-branco) center/67% auto no-repeat!important;
+  border:1px solid var(--nx186-outline)!important;
+  border-radius:12%!important;
+  box-sizing:border-box!important;
+  position:relative!important;
+  isolation:isolate;
+  overflow:visible!important;
+  color:transparent!important;
+  text-shadow:none!important;
+}
+html body :is(.n67-stone-tile.n67-stone-white,
+  .n67-latest-tile.n67-stone-white,
+  .nexo-blitz-v5-white,
+  .nexo-v7-white,
+  .nexo-blitz-white,
+  .v6-stone.white:not(:has(> .nexo-blitz-tile)),
+  .v12-ball.white:not(:has(.nexo-blitz-tile)),
+  .v17-stone.white:not(:has(.nexo-blitz-tile)),
+  .v11-stone.white:not(:has(.nexo-blitz-tile)),
+  .v11-stone-box.white:not(:has(.nexo-blitz-tile)),
+  .v12-stone-white:not(:has(.nexo-blitz-tile)),
+  .wh14-chip.white,
+  .wh14-whiteball,
+  .pattern-pill.white:not(:has(.nexo-blitz-tile)),
+  .nx153-stone.white,
+  .nxr-tile.nxr-white,
+  .nxv7-stone.white,
+  .nx108-demo-white,
+  .ball.white,
+  .nx1615-belt > .nx1615-stone:nth-child(15n+4),
+  .nx5-white .nx5-circle,
+  .nx151-stone[aria-label^="Pedra 0,"],
+  #stones .stone.white:not(:has(.nexo-blitz-tile)),
+  #pattern-palette [data-stone="white"]:not(:has(.nexo-blitz-tile)),
+  .builder-palette .stone.white:not(:has(.nexo-blitz-tile)),
+  .balls .stone.white > .circle:not(:has(.nexo-blitz-tile)),
+  .nexo-blitz-png:has(> img:is([src$="/blitz_branco_raio.png"],[src$="/blitz_cor_branco_sem_numero.png"],[src$="/pedras-v19/00.png"],[src$="/cor_white.png"]))):not(#n67-history,#n67-start,#shell)::after { content:none!important; display:none!important; }
+/* Hide legacy lightning, 0 and crown on the precise white face only. */
+html body :is(.n67-stone-tile.n67-stone-white,
+  .n67-latest-tile.n67-stone-white,
+  .nexo-blitz-v5-white,
+  .nexo-v7-white,
+  .nexo-blitz-white,
+  .v6-stone.white:not(:has(> .nexo-blitz-tile)),
+  .v12-ball.white:not(:has(.nexo-blitz-tile)),
+  .v17-stone.white:not(:has(.nexo-blitz-tile)),
+  .v11-stone.white:not(:has(.nexo-blitz-tile)),
+  .v11-stone-box.white:not(:has(.nexo-blitz-tile)),
+  .v12-stone-white:not(:has(.nexo-blitz-tile)),
+  .wh14-chip.white,
+  .wh14-whiteball,
+  .pattern-pill.white:not(:has(.nexo-blitz-tile)),
+  .nx153-stone.white,
+  .nxr-tile.nxr-white,
+  .nxv7-stone.white,
+  .nx108-demo-white,
+  .ball.white,
+  .nx1615-belt > .nx1615-stone:nth-child(15n+4),
+  .nx5-white .nx5-circle,
+  .nx151-stone[aria-label^="Pedra 0,"],
+  #stones .stone.white:not(:has(.nexo-blitz-tile)),
+  #pattern-palette [data-stone="white"]:not(:has(.nexo-blitz-tile)),
+  .builder-palette .stone.white:not(:has(.nexo-blitz-tile)),
+  .balls .stone.white > .circle:not(:has(.nexo-blitz-tile)),
+  .nexo-blitz-png:has(> img:is([src$="/blitz_branco_raio.png"],[src$="/blitz_cor_branco_sem_numero.png"],[src$="/pedras-v19/00.png"],[src$="/cor_white.png"]))):not(#n67-history,#n67-start,#shell) > :is(.n67-circle,.nxr-circle,.nxr-bolt,.nx153-stone-face,.v6-stone-face,.nexo-blitz-v5-bolt,.nexo-blitz-flash-badge,.nexo-v7-flash,svg,img),
+html body .nx153-stone.white > span {visibility:hidden!important;}
+/* Separate, noninteractive corner. Does not cover the central symbol. */
+html[data-nx107]:not([data-nx107="none"]) body :is(.n67-stone-tile.n67-stone-white,
+  .n67-latest-tile.n67-stone-white,
+  .nexo-blitz-v5-white,
+  .nexo-v7-white,
+  .nexo-blitz-white,
+  .v6-stone.white:not(:has(> .nexo-blitz-tile)),
+  .v12-ball.white:not(:has(.nexo-blitz-tile)),
+  .v17-stone.white:not(:has(.nexo-blitz-tile)),
+  .v11-stone.white:not(:has(.nexo-blitz-tile)),
+  .v11-stone-box.white:not(:has(.nexo-blitz-tile)),
+  .v12-stone-white:not(:has(.nexo-blitz-tile)),
+  .wh14-chip.white,
+  .wh14-whiteball,
+  .pattern-pill.white:not(:has(.nexo-blitz-tile)),
+  .nx153-stone.white,
+  .nxr-tile.nxr-white,
+  .nxv7-stone.white,
+  .nx108-demo-white,
+  .ball.white,
+  .nx1615-belt > .nx1615-stone:nth-child(15n+4),
+  .nx5-white .nx5-circle,
+  .nx151-stone[aria-label^="Pedra 0,"],
+  #stones .stone.white:not(:has(.nexo-blitz-tile)),
+  #pattern-palette [data-stone="white"]:not(:has(.nexo-blitz-tile)),
+  .builder-palette .stone.white:not(:has(.nexo-blitz-tile)),
+  .balls .stone.white > .circle:not(:has(.nexo-blitz-tile)),
+  .nexo-blitz-png:has(> img:is([src$="/blitz_branco_raio.png"],[src$="/blitz_cor_branco_sem_numero.png"],[src$="/pedras-v19/00.png"],[src$="/cor_white.png"]))):not(#n67-history,#n67-start,#shell)::before {
+  content:""!important;display:block!important;position:absolute!important;
+  inset:auto!important;top:var(--nx186-corner-top,-14%)!important;left:-2%!important;
+  width:var(--nx186-corner-width,37%)!important;
+  height:auto!important;aspect-ratio:var(--nx186-corner-ratio,1)!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+  background:var(--nx186-corner) center/contain no-repeat!important;
+  transform:rotate(-7deg)!important;opacity:1!important;
+  z-index:5!important;pointer-events:none!important;
+  filter:drop-shadow(0 1px 1px #0003);animation:none!important;
+}
+/* Legacy PNG faces used by some editors, without replacing the data source. */
+html body img:is([src$="/blitz_branco_raio.png"],[src$="/blitz_cor_branco_sem_numero.png"],[src$="/pedras-v19/00.png"],[src$="/cor_white.png"],[src$="/nexo-pro-white.png"],[src$="/nexo-brabet-branco-v1.png"]) {
+  content:var(--nx186-branco);background:#fcfcfc!important;
+  object-fit:contain!important;border:1px solid var(--nx186-outline)!important;
+  border-radius:12%!important;box-sizing:border-box!important;
+  padding:0!important;
+}
+/* Parent painters retain geometry; prevent clipping the decorative corner. */
+html body :is(.nexo-blitz-host,.nexo-v10-host,.circle.nexo-blitz-host,.v11-stone.nexo-blitz-host):has(:is(.nexo-blitz-v5-white,.nexo-v7-white,.nexo-blitz-white)) {overflow:visible!important;}
+/* Replace visible brand art, not the NEXO name, routes, metadata or navigation. */
+html body img:is([src$="/nexo-brand-v1-logo.png"],[src$="/nexo-v135-logo.png"],[src$="/nexo-v130-logo.png"],[src$="/nexo-pro-logo.png"]) {
+  content:var(--nx186-logo);object-fit:contain!important;
+  border-radius:7px;background:#08090c;filter:drop-shadow(0 0 4px #b3bac020)!important;
+}
+html body img:is([src$="/nexo-brand-v1-192.png"],[src$="/nexo-v135-icon-192.png"],[src$="/nexo-v130-icon-192.png"],[src$="/nexo-v1619-icon-192.png"]) {
+  content:var(--nx186-branco);object-fit:contain!important;
+  border-radius:20%;background:#fcfcfc;
+}
+/* Soft, slow smoke in existing brand wrappers; separate from the seasonal hat. */
+html body :is(#n67-brand,.compact-brand,.brand,.nx70-brand,.fv-brand,.logo):has(> :is(img:is([src$="/nexo-brand-v1-logo.png"],[src$="/nexo-v135-logo.png"],[src$="/nexo-v130-logo.png"],[src$="/nexo-pro-logo.png"]),img:is([src$="/nexo-brand-v1-192.png"],[src$="/nexo-v135-icon-192.png"],[src$="/nexo-v130-icon-192.png"],[src$="/nexo-v1619-icon-192.png"]))) {
+  position:relative;isolation:isolate;overflow:visible;
+}
+html body :is(#n67-brand,.compact-brand,.brand,.nx70-brand,.fv-brand,.logo):has(> :is(img:is([src$="/nexo-brand-v1-logo.png"],[src$="/nexo-v135-logo.png"],[src$="/nexo-v130-logo.png"],[src$="/nexo-pro-logo.png"]),img:is([src$="/nexo-brand-v1-192.png"],[src$="/nexo-v135-icon-192.png"],[src$="/nexo-v130-icon-192.png"],[src$="/nexo-v1619-icon-192.png"])))::before,
+#nx1742-splash .nx186-splash-logo::before {
+  content:"";position:absolute;inset:-7% -4%;border-radius:50%;
+  background:radial-gradient(ellipse at 22% 65%,#d3d9e039,transparent 48%),radial-gradient(ellipse at 78% 38%,#b3c3d12c,transparent 49%);
+  filter:blur(7px);pointer-events:none;opacity:.42;z-index:2;
+  animation:nx186-mist 10s ease-in-out infinite alternate;
+}
+@keyframes nx186-mist {from{transform:translate(-3%,5%) scale(.95);opacity:.23}to{transform:translate(3%,-6%) scale(1.04);opacity:.5}}
+/* The older Splash contains NEXO lettering baked into the user's photo.
+   The new emblem is placed above the artwork, preserving this site name and the photo. */
+#nx1742-splash .nx186-splash-logo {
+  display:block;position:absolute;left:50%;top:8%;transform:translateX(-50%);
+  width:min(52vw,260px,30vh);aspect-ratio:2/1;
+  z-index:2;pointer-events:none;isolation:isolate;
+  background:var(--nx186-logo) center/contain no-repeat;
+  border-radius:10px;
+}
+html[data-nx107="natal"] #nx1742-splash .nx186-splash-logo::after {
+  content:"";position:absolute;top:-12%;left:3%;width:25%;aspect-ratio:264/188;
+  background:var(--nx186-corner) center/contain no-repeat;pointer-events:none;z-index:3;
+}
+@media(orientation:landscape) {#nx1742-splash .nx186-splash-logo{top:3%;width:min(25vw,38vh,250px)}}
+@media(prefers-reduced-motion:reduce) {html body :is(#n67-brand,.compact-brand,.brand,.nx70-brand,.fv-brand,.logo)::before,#nx1742-splash .nx186-splash-logo::before{animation:none!important}}

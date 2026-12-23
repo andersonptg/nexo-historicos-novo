@@ -160,14 +160,7 @@ html[data-nx107=natal] :is(.brand:has(>img.nexo-brand-symbol),.nx70-brand:has(>i
   content:"";position:absolute;top:-5px;left:0;width:29px;aspect-ratio:264/188;
   background:var(--nx182-gorro) center/contain no-repeat;z-index:3;pointer-events:none!important;
 }
-/* Confirmed Double white result only. Works automatically when the latest
-   result class changes or new history nodes are appended. Not simulator keys. */
-html[data-nx107=natal] :is(#n67-latest-tile.n67-stone-white,#nx6-grid .n67-stone-tile.n67-stone-white) {position:relative!important}
-html[data-nx107=natal] :is(#n67-latest-tile.n67-stone-white,#nx6-grid .n67-stone-tile.n67-stone-white)::after {
-  content:"";position:absolute;top:-1%;left:27%;width:46%;height:34%;
-  background:var(--nx182-gorro) center/contain no-repeat;z-index:3;pointer-events:none!important;
-}
-html[data-nx107=natal] #n67-latest-tile.n67-stone-white::after {top:-3%;left:24%;width:52%;height:37%}
+/* V186: white tile artwork and seasonal corner now live in nexo-visual-v186.css. */
 @media(max-width:700px){
  html[data-nx107=natal] .nx182-flake:nth-child(n+25){display:none}
  html[data-nx107=natal] .nx107-banner::before,html[data-nx107=natal] .nx107-banner::after {opacity:.78}

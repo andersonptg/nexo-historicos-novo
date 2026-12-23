@@ -36,7 +36,9 @@ test('V182 existing manual mode only; no calendar, additional selector or write 
 test('V182 scoped art applies to correct class only, with pointer safety and reduced motion',()=>{
  const block=css.slice(css.indexOf('/* V182 NEXO Natal'));
  assert.match(block,/html\[data-nx107=natal\].*#n67-brand/);
- assert.match(block,/#n67-latest-tile\.n67-stone-white,#nx6-grid \.n67-stone-tile\.n67-stone-white/);
+ const white=readFileSync('worker/public/nexo-visual-v186.css','utf8');
+ assert.match(white,/\.n67-stone-tile\.n67-stone-white/);
+ assert.doesNotMatch(block,/\.n67-stone-white[^{}]*::after/);
  assert.match(block,/pointer-events:none!important/);
  assert.match(block,/prefers-reduced-motion:reduce/);
  assert.match(block,/animation:none!important/);
@@ -55,7 +57,7 @@ test('V182 themed pages use latest decoration once; no duplicate Christmas mode'
   const h=readFileSync('worker/public/'+p,'utf8');if(!h.includes('nexo-season-v107/season.js?'))continue;
   count++;assert.equal((h.match(/\/nexo-season-v107\/season\.js\?/g)||[]).length,1,p);
   assert.match(h,/\/nexo-season-v107\/season\.js\?v=109(?:&nx172=1)?&nx182=1"/,p);
-  assert.match(h,/\/nexo-season-v107\/season\.css\?v=109&nx182=1"/,p);
+  assert.match(h,/\/nexo-season-v107\/season\.css\?v=109&nx182=1&nx186=1"/,p);
  }
  assert.ok(count>=20);
 });
