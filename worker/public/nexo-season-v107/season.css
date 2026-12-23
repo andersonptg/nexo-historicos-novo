@@ -100,3 +100,79 @@ html[data-nx109-page=history] .nx108-landscape{inset:-8%}
 html[data-nx109-page=adm] .nx108-landscape{inset:-4%}
 html[data-nx109-page=members] .nx108-landscape{inset:-12%}
 html[data-nx109-page=platform] .nx108-landscape{inset:-6%}
+
+
+/* V182 NEXO Natal — a single existing seasonal mode. Every new rule is gated
+   by the confirmed global state. No game tile color, numerical label or click
+   behavior is replaced. PNG art is original and locally hosted. */
+html[data-nx107=natal] {
+  --nx182-gorro:url('/nexo-season-v107/premium/natal-v182-gorro.png');
+  --nx182-crystal1:url('/nexo-season-v107/premium/natal-v182-floco-1.png');
+  --nx182-crystal2:url('/nexo-season-v107/premium/natal-v182-floco-2.png');
+  --nx182-crystal3:url('/nexo-season-v107/premium/natal-v182-floco-3.png');
+}
+html[data-nx107=natal] .nx108-scene::after {z-index:1;background:linear-gradient(180deg,#0b10234d,transparent 34%,#11182b45)!important}
+html[data-nx107=natal] .nx182-snow {
+  position:absolute;inset:0;z-index:2;overflow:hidden;contain:strict;
+  pointer-events:none!important;user-select:none;isolation:isolate;
+}
+html[data-nx107=natal] .nx182-flake {
+  position:absolute;left:var(--nx182-x);top:-44px;display:block;
+  width:var(--nx182-size);height:var(--nx182-size);
+  background:var(--nx182-crystal) center/contain no-repeat;
+  opacity:0;pointer-events:none!important;
+  animation:nx182-snowfall var(--nx182-duration) var(--nx182-delay) linear infinite;
+}
+@keyframes nx182-snowfall {
+  0% {transform:translate3d(0,-10px,0) rotate(var(--nx182-rotation));opacity:0}
+  9% {opacity:var(--nx182-opacity)}
+  52% {transform:translate3d(var(--nx182-drift),55vh,0) rotate(calc(var(--nx182-rotation) + 72deg));opacity:var(--nx182-opacity)}
+  94% {opacity:var(--nx182-opacity)}
+  100% {transform:translate3d(calc(var(--nx182-drift) * .42),calc(100vh + 72px),0) rotate(calc(var(--nx182-rotation) + 148deg));opacity:0}
+}
+/* Replace the old festive caps with a refined icy frame, no additional banner. */
+html[data-nx107=natal] .nx107-banner {
+  border:1px solid #c6edffbd!important;
+  box-shadow:inset 0 0 0 1px #fff1,0 7px 26px #0006,0 0 15px #92d9ff25!important;
+  background:linear-gradient(90deg,#0c172a27,#0b1229b5 28%,#10182cc7 72%,#10172a25),var(--nx107-art) center 60%/cover no-repeat!important;
+}
+html[data-nx107=natal] .nx107-banner::before,
+html[data-nx107=natal] .nx107-banner::after {
+  content:"";position:absolute;top:50%;left:clamp(4px,2.4vw,28px);right:auto;
+  width:clamp(32px,7vw,74px);height:clamp(32px,7vw,74px);transform:translateY(-50%) rotate(-10deg);
+  background:var(--nx182-crystal1) center/contain no-repeat;opacity:.87;pointer-events:none!important;
+}
+html[data-nx107=natal] .nx107-banner::after {left:auto;right:clamp(4px,2.4vw,28px);transform:translateY(-50%) rotate(16deg);background-image:var(--nx182-crystal2)}
+html[data-nx107=natal] .nx107-title {color:#f5fbff;text-shadow:0 2px 10px #020b20,0 0 18px #c7e8ff66}
+html[data-nx107=natal] .nx107-kicker {color:#e8d2a2}
+html[data-nx107=natal] :is(.nx105-frost,.nx104-natal-trim,.nx105-greeting){display:none!important}
+html[data-nx107=natal] .nx107-fallback .nx107-banner::before,
+html[data-nx107=natal] .nx107-fallback .nx107-banner::after {width:25px;height:25px;opacity:.72}
+/* Hat is decorative, attached to the existing official logo, not a replacement.
+   The transparent asset deliberately drapes above the left N mark. */
+html[data-nx107=natal] :is(#n67-brand,.logo:has(>img.nexo-brand-full),.compact-brand:has(>img.nexo-brand-full),.brand:has(>img.nexo-brand-symbol),.nx70-brand:has(>img.nexo-brand-symbol),.fv-brand:has(>img.nexo-brand-symbol)) {position:relative!important;overflow:visible!important}
+html[data-nx107=natal] :is(#n67-brand,.logo:has(>img.nexo-brand-full),.compact-brand:has(>img.nexo-brand-full))::after {
+  content:"";position:absolute;top:-14%;left:10%;width:clamp(26px,21%,54px);aspect-ratio:264/188;
+  background:var(--nx182-gorro) center/contain no-repeat;z-index:3;pointer-events:none!important;
+  filter:drop-shadow(0 2px 1px #03061164);
+}
+html[data-nx107=natal] :is(.brand:has(>img.nexo-brand-symbol),.nx70-brand:has(>img.nexo-brand-symbol),.fv-brand:has(>img.nexo-brand-symbol))::after {
+  content:"";position:absolute;top:-5px;left:0;width:29px;aspect-ratio:264/188;
+  background:var(--nx182-gorro) center/contain no-repeat;z-index:3;pointer-events:none!important;
+}
+/* Confirmed Double white result only. Works automatically when the latest
+   result class changes or new history nodes are appended. Not simulator keys. */
+html[data-nx107=natal] :is(#n67-latest-tile.n67-stone-white,#nx6-grid .n67-stone-tile.n67-stone-white) {position:relative!important}
+html[data-nx107=natal] :is(#n67-latest-tile.n67-stone-white,#nx6-grid .n67-stone-tile.n67-stone-white)::after {
+  content:"";position:absolute;top:-1%;left:27%;width:46%;height:34%;
+  background:var(--nx182-gorro) center/contain no-repeat;z-index:3;pointer-events:none!important;
+}
+html[data-nx107=natal] #n67-latest-tile.n67-stone-white::after {top:-3%;left:24%;width:52%;height:37%}
+@media(max-width:700px){
+ html[data-nx107=natal] .nx182-flake:nth-child(n+25){display:none}
+ html[data-nx107=natal] .nx107-banner::before,html[data-nx107=natal] .nx107-banner::after {opacity:.78}
+}
+@media(prefers-reduced-motion:reduce){
+ html[data-nx107=natal] .nx182-flake {animation:none!important;top:var(--nx182-rest);opacity:calc(var(--nx182-opacity) * .65);transform:rotate(var(--nx182-rotation))}
+ html[data-nx107=natal] .nx182-flake:nth-child(n+13){display:none}
+}

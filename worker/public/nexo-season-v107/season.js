@@ -13,9 +13,27 @@ const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.classNam
 const img=(src,cls)=>{const e=make('img',cls);e.src=src;e.alt='';e.decoding='async';e.draggable=false;return e};
 function visible(el){return el&&!el.hidden&&el.getClientRects().length>0;}
 function banner(host){if(!host||host.querySelector(':scope > .nx107-banner'))return;const el=make('div','nx107-banner');el.setAttribute('role','region');el.setAttribute('aria-label','Tema comemorativo NEXO');el.append(make('span','nx107-kicker','NEXO • EDIÇÃO ESPECIAL'),make('strong','nx107-title',mode==='aniversario'?'Parabéns, Blitz!':catalog[mode].title));if(mode==='ano2027'){for(const side of ['left','right']){const f=make('span','nx109-silent-firework nx109-silent-'+side);f.setAttribute('aria-hidden','true');for(let i=0;i<40;i++){const spark=make('i');spark.style.setProperty('--a',`${i*9}deg`);spark.style.setProperty('--r',`${24+(i*19)%40}px`);spark.style.setProperty('--delay',`${(i%5)*.016}s`);f.append(spark);}el.append(f);}}host.prepend(el);}
-function frost(){if(mode!=='natal'&&mode!=='inverno')return;const q='#npro-toolbar > button,#n67-platform-cards .n67-platform-card,#nx158-platforms .nx158-tile,main.auth button.primary,main.auth button.secondary';for(const host of document.querySelectorAll(q)){if(host.querySelector(':scope > .nx105-frost'))continue;const d=make('span','nx105-frost');d.setAttribute('aria-hidden','true');host.classList.add('nx105-frost-host');host.append(d);}}
+function frost(){if(mode!=='inverno')return;const q='#npro-toolbar > button,#n67-platform-cards .n67-platform-card,#nx158-platforms .nx158-tile,main.auth button.primary,main.auth button.secondary';for(const host of document.querySelectorAll(q)){if(host.querySelector(':scope > .nx105-frost'))continue;const d=make('span','nx105-frost');d.setAttribute('aria-hidden','true');host.classList.add('nx105-frost-host');host.append(d);}}
 function decorate(){scheduled=false;syncPage();if(mode==='none'||!catalog)return;const home=document.getElementById('n67-start'),history=document.getElementById('n67-history'),auth=document.querySelector('main.auth');if(home||history||auth){[home,history,auth].filter(Boolean).forEach(banner);}else{const host=document.querySelector('main,[role=main]');if(host)banner(host);else if(!document.getElementById('nx107-fallback')){const f=make('div','nx107-fallback');f.id='nx107-fallback';document.body.append(f);banner(f);}}frost();}
 function clear(){document.querySelectorAll('.nx107-banner,.nx107-fallback,.nx105-frost,.nx104-natal-trim,.nx105-greeting,#nx104-snow,#nexo-natal-toggle').forEach(e=>e.remove());document.querySelectorAll('.nx105-frost-host').forEach(e=>e.classList.remove('nx105-frost-host'));overlay?.remove();overlay=null;document.querySelectorAll('.nx108-mascot,.nx107-ambient').forEach(e=>e.remove());}
+/* V182 — Christmas-only ice crystals, no automatic date activation. */
+function snow182(scene){
+ const layer=make('div','nx182-snow');layer.setAttribute('aria-hidden','true');
+ // Deterministic variation: bounded DOM, zero dependence on round updates.
+ for(let i=0;i<36;i++){
+  const flake=make('i','nx182-flake');flake.style.setProperty('--nx182-x',`${(i*37+7)%100}%`);
+  flake.style.setProperty('--nx182-size',`${10+(i*11)%25}px`);
+  flake.style.setProperty('--nx182-duration',`${17+(i*7)%16}s`);
+  flake.style.setProperty('--nx182-delay',`-${(i*13+3)%31}s`);
+  flake.style.setProperty('--nx182-drift',`${(i%2?1:-1)*(18+(i*17)%58)}px`);
+  flake.style.setProperty('--nx182-rotation',`${(i*47)%360}deg`);
+  flake.style.setProperty('--nx182-opacity',`${(.30+(i%7)*.075).toFixed(3)}`);
+  flake.style.setProperty('--nx182-rest',`${(i*29+10)%100}%`);
+  flake.style.setProperty('--nx182-crystal',`url("${BASE}premium/natal-v182-floco-${i%3+1}.png")`);
+  layer.append(flake);
+ }
+ scene.append(layer);
+}
 function scenicBackground(){
  if(mode==='none')return;
  overlay=make('div','nx108-scene');overlay.setAttribute('aria-hidden','true');
@@ -27,8 +45,9 @@ function scenicBackground(){
   overlay.append(bats);const ghost=img(BASE+'premium/ghost.svg','nx108-ghost');overlay.append(ghost);
  }
  if(['natal','inverno','halloween','verao'].includes(mode))overlay.append(make('div','nx108-haze'));
+ if(mode==='natal')snow182(overlay);
  document.body.prepend(overlay);
- if(['natal','pascoa','halloween','aniversario'].includes(mode)){const h=make('div','nx107-mascot nx108-mascot nx109-mascot');h.append(img(BASE+(mode==='halloween'?'premium/pumpkin.svg':mode+'-hero.svg'),'nx109-character'),make('span','nx109-emblem','N'));h.setAttribute('aria-hidden','true');document.body.append(h);}
+ if(['pascoa','halloween','aniversario'].includes(mode)){const h=make('div','nx107-mascot nx108-mascot nx109-mascot');h.append(img(BASE+(mode==='halloween'?'premium/pumpkin.svg':mode+'-hero.svg'),'nx109-character'),make('span','nx109-emblem','N'));h.setAttribute('aria-hidden','true');document.body.append(h);}
 }
 function apply(next){if(!catalog||!Object.hasOwn(catalog,next))return;if(root.dataset.nx107===next){if(next!=='none'&&!overlay?.isConnected)scenicBackground();decorate();return;}clear();mode=next;root.dataset.nx107=mode;document.body.classList.remove('nx104-natal','nx105-ano2027','nx105-natal');document.body.classList.toggle('nx105-natal',mode==='natal'||mode==='inverno');const t=catalog[mode];root.style.setProperty('--nx107-accent',t.accent);root.style.setProperty('--nx107-deep',t.deep);root.style.setProperty('--nx107-art',`url("${premium.has(mode)?art(mode):BASE+mode+'-banner.svg'}")`);root.style.setProperty('--nx107-ornament',`url("${BASE}${mode}-ornament.svg")`);root.style.setProperty('--nx108-scene',mode==='none'?'none':`url("${art(mode)}")`);if(mode!=='none'){decorate();scenicBackground();}const s=document.getElementById('nx107-launch');if(s){s.dataset.season=mode;s.querySelector('.nx107-launch-greeting').textContent=t.title;}}
 async function refresh(){if(busy||document.hidden||!catalog)return;busy=true;const ac=new AbortController(),to=setTimeout(()=>ac.abort(),5000);try{const r=await fetch(API,{cache:'no-store',credentials:'same-origin',signal:ac.signal});const j=await r.json();if(r.ok&&j.ok===true&&Object.hasOwn(catalog,j.mode)&&Number.isSafeInteger(j.revision)&&j.revision>=revision){revision=j.revision;apply(j.mode);}}catch{}finally{clearTimeout(to);busy=false;}}
