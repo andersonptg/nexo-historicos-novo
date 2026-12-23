@@ -160,7 +160,7 @@ html body :is(.nexo-blitz-host,.nexo-v10-host,.circle.nexo-blitz-host,.v11-stone
 /* Replace visible brand art, not the NEXO name, routes, metadata or navigation. */
 html body img:is([src$="/nexo-brand-v1-logo.png"],[src$="/nexo-v135-logo.png"],[src$="/nexo-v130-logo.png"],[src$="/nexo-pro-logo.png"]) {
   content:var(--nx186-logo);object-fit:contain!important;
-  border-radius:7px;background:#08090c;filter:drop-shadow(0 0 4px #b3bac020)!important;
+  border-radius:7px;background:transparent;filter:drop-shadow(0 0 4px #b3bac020)!important;
 }
 html body img:is([src$="/nexo-brand-v1-192.png"],[src$="/nexo-v135-icon-192.png"],[src$="/nexo-v130-icon-192.png"],[src$="/nexo-v1619-icon-192.png"]) {
   content:var(--nx186-branco);object-fit:contain!important;
@@ -193,3 +193,66 @@ html[data-nx107="natal"] #nx1742-splash .nx186-splash-logo::after {
 }
 @media(orientation:landscape) {#nx1742-splash .nx186-splash-logo{top:3%;width:min(25vw,38vh,250px)}}
 @media(prefers-reduced-motion:reduce) {html body :is(#n67-brand,.compact-brand,.brand,.nx70-brand,.fv-brand,.logo)::before,#nx1742-splash .nx186-splash-logo::before{animation:none!important}}
+
+/* NEXO V187 — cabeçalho transparente, contraste e abertura sem telas antigas. */
+html body {
+  --nx187-time:#e7eef8; --nx187-time-shadow:0 1px 3px #000b;
+  --nx187-logo:url('/nexo-v186-logo.png?rev=b');
+}
+html[data-nexo-theme="light"] body,html[data-theme="light"] body,
+html body:is(.npro-light,.light,.theme-light,[data-theme="light"]) {
+  --nx187-time:#30233f; --nx187-time-shadow:0 1px 2px #fff9;
+  --nx187-logo:url('/nexo-v187-logo-light.png?v=187');
+}
+/* The actual transparent PNG, with a dark wordmark only in light mode. */
+html body :is(#n67-brand,.n67-brand):has(img.nexo-brand-full),
+html body :is(#n67-brand,.n67-brand) img.nexo-brand-full,
+html body img:is([src$="/nexo-brand-v1-logo.png"],[src$="/nexo-v135-logo.png"],[src$="/nexo-v130-logo.png"],[src$="/nexo-pro-logo.png"]) {
+  background:transparent!important;background-image:none!important;border-color:transparent!important;
+  box-shadow:none!important;
+}
+html body :is(#n67-brand,.n67-brand) img.nexo-brand-full,
+html body img:is([src$="/nexo-brand-v1-logo.png"],[src$="/nexo-v135-logo.png"],[src$="/nexo-v130-logo.png"],[src$="/nexo-pro-logo.png"]) {
+  content:var(--nx187-logo)!important;object-fit:contain!important;
+  filter:none!important;border-radius:0!important;
+}
+/* Keep natural spacing. Only remove the dark/backplate from labels and the clock. */
+html body.n67[data-nx174-page="history"] #nx6-grid .n67-stone-time,
+html body.n67[data-nx174-page="history"] .n67-stone-time,
+html body.n67[data-nx174-page="history"][data-nx187-clean="1"] #nx6-clock.n67-clock {
+  background:transparent!important;background-image:none!important;border-color:transparent!important;
+  box-shadow:none!important;color:var(--nx187-time)!important;
+  text-shadow:var(--nx187-time-shadow)!important;opacity:1!important;
+  font-variant-numeric:tabular-nums;font-weight:700!important;
+}
+html body.n67[data-nx174-page="history"] #nx6-grid .n67-stone-time {
+  min-height:1.2em!important;line-height:1.25!important;
+  border-radius:0!important;letter-spacing:0!important;
+}
+html body.n67[data-nx174-page="history"] #n67-history :is(.n67-listhead,#nx6-visible) {
+  opacity:1!important;color:var(--nx187-time)!important;
+}
+/* Keep all legacy controls and their event listeners; compact by default. */
+html body[data-nx174-page="history"] #n67-history[data-nx187-filters="closed"] :is(
+  .n67-breadcrumb,.n67-history-heading,.n67-board-heading,#nx6-source,.n67-preview,
+  .n67-controls,.npro-toolbar,#nx137-mode,.nx150-density,.nx129-panel
+) { display:none!important; }
+html body[data-nx174-page="history"] #n67-history .nx187-quick {
+  display:flex!important;justify-content:flex-end;align-items:center;
+  padding:4px 10px;min-height:34px;gap:8px;
+}
+html body[data-nx174-page="history"] #nx187-options {
+  color:var(--nx187-time)!important;background:transparent!important;
+  border:1px solid color-mix(in srgb,var(--nx187-time) 24%,transparent)!important;
+  box-shadow:none!important;border-radius:9px;padding:7px 11px;
+  font:650 12px/1.25 system-ui,sans-serif;min-height:36px;cursor:pointer;
+}
+html body[data-nx174-page="history"] #nx187-options:focus-visible {
+  outline:2px solid currentColor!important;outline-offset:2px;
+}
+html body[data-nx174-page="history"] #n67-history[data-nx187-filters="closed"] .n67-board {
+  margin-top:0!important;padding-top:4px!important;
+}
+html body[data-nx174-page="history"] #n67-history[data-nx187-filters="closed"] .nx169-platform-row {
+  margin-block:3px 7px!important;
+}
