@@ -98,6 +98,17 @@ function tokensAt(index,family,len,offset=0,limit=len){
  for(let j=offset;j<Math.min(len,offset+limit);j++)out.push(family.kind==='numbers'?'n:'+index.vals[start+j]:codeColor[index.vals[start+j]]);
  return out;
 }
+// V189B: retain the concrete historical stones, not invented numbers for color masks.
+function realNumbers(index,pos,len,offset=0,limit=100){
+ const out=[];
+ for(let j=offset;j<Math.min(len,offset+limit);j++)out.push(numeric(index,pos+j));
+ return out;
+}
+function earliest(index,family){
+ let first=Infinity;
+ for(const p of positions(index,family))if(p<first)first=p;
+ return first;
+}
 function detailCounts(index,family,len){
  const byNumber=Array(15).fill(0);let missing=0;
  for(const pos of positions(index,family)){
@@ -179,7 +190,8 @@ class Weekly189{
  }
  row(f,len){
   const idx=this.indexFor(f),id=f.kind+':'+f.index+':'+len,tokens=tokensAt(idx,f,len,0,Math.min(18,len));
-  return {id,kind:f.kind,length:len,tokens,count:f.count,moreTokens:len>18,...detailCounts(idx,f,len)};
+  const firstPos=earliest(idx,f),sample=realNumbers(idx,firstPos,len),sampleRules=tokensAt(idx,f,len,0,100);
+  return {id,kind:f.kind,length:len,tokens,count:f.count,moreTokens:len>18,sample,sampleRules,sampleDate:idx.rows[idx.refs[firstPos]][2],...detailCounts(idx,f,len)};
  }
  page(offset=0,limit=12){
   offset=Math.max(0,Math.floor(offset));limit=Math.min(30,Math.max(1,Math.floor(limit)));const items=[];let skip=offset;
@@ -194,9 +206,9 @@ class Weekly189{
   offset=Math.max(0,Math.floor(offset));limit=Math.min(50,Math.max(1,Math.floor(limit)));tokenOffset=Math.max(0,Math.floor(tokenOffset));
   const entries=starts.slice(offset,offset+limit).map(pos=>{
    const first=index.rows[index.refs[pos]],last=index.rows[index.refs[pos+len-1]],nr=index.refs[pos+len],next=nr>=0?index.rows[nr]:null;
-   return {firstSeq:first[0],lastSeq:last[0],start:first[2],end:last[2],next:next?{seq:next[0],number:next[1],minute_epoch:next[2]}:null};
+   return {firstSeq:first[0],lastSeq:last[0],start:first[2],end:last[2],numbers:realNumbers(index,pos,len,tokenOffset),next:next?{seq:next[0],number:next[1],minute_epoch:next[2]}:null};
   });
-  return {...this.row(f,len),tokenOffset,tokenChunk:tokensAt(index,f,len,tokenOffset,100),offset,limit,entries};
+  return {...this.row(f,len),tokenOffset,tokenChunk:tokensAt(index,f,len,tokenOffset,100),sampleChunk:realNumbers(index,starts[0],len,tokenOffset),offset,limit,entries};
  }
 }
 core.Weekly189=Weekly189;core.parseWeeklyTokens=parseTokens;core.weeklySuffix=suffixArray;

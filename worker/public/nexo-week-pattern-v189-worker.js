@@ -1,6 +1,6 @@
 /* Search runs away from the ADM UI thread; no network writes, no signals. */
 'use strict';
-importScripts('/nexo-v17-pattern-core.js?v=17.0.0&nx189=1');
+importScripts('/nexo-v17-pattern-core.js?v=17.0.0&nx189=1&rev=b');
 let engine=null;
 self.onmessage=({data:m})=>{
  try{

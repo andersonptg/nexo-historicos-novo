@@ -13,10 +13,24 @@ const date=t=>t==null?'—':time.format(new Date(t*1000));
 function stone(t,game){
  const n=String(t).startsWith('n:')?Number(String(t).slice(2)):null;
  const c=n===null?t:n===0?'white':n<=7?'red':'black';
- const s=el('span','nx189-stone nx189-'+c+(c==='red'&&game==='brabet-double'?' nx189-brabet':''),c==='white'?'' : n===null?(c==='black'?'•':'•'):String(n));
+ const s=el('span','nx189-stone nx189-'+c+(c==='red'&&game==='brabet-double'?' nx189-brabet':''));
+ if(c==='white'){if(n===0)s.append(el('span','nx189-zero','0'));}
+ else s.append(el('span','nx189-stone-ring',n===null?'':String(n)));
  s.title=n===null?stoneNames[c]:String(n)+' · '+stoneNames[c];s.setAttribute('aria-label',s.title);return s;
 }
-function strip(tokens,game,more=false){const x=el('div','nx189-strip');x.setAttribute('aria-label','Sequência em ordem cronológica');for(const t of tokens)x.append(stone(t,game));if(more)x.append(el('span','nx189-muted','…'));return x;}
+function numberedStrip(numbers,rules,game){
+ const x=el('div','nx189-strip');x.setAttribute('aria-label','Pedras reais em ordem cronológica');
+ for(let i=0;i<numbers.length;i++){
+  const tile=stone('n:'+numbers[i],game);
+  if(rules[i]&&!rules[i].startsWith('n:')&&rules[i]!=='white'){
+   tile.classList.add('nx189-color-match');tile.title+=' · correspondência por cor';tile.setAttribute('aria-label',tile.title);
+  }
+  x.append(tile);
+ }
+ return x;
+}
+const rangeLabel=(start,count,total)=>'Pedras '+fmt.format(start+1)+'–'+fmt.format(start+count)+' de '+fmt.format(total);
+const variableRules=rules=>rules.some(r=>!r.startsWith('n:')&&r!=='white');
 function init(){
  const page=$('page-padroes');if(!page||$('nx189-week'))return;
  const main=el('div','nx189-week');main.id='nx189-week';
@@ -36,7 +50,7 @@ function init(){
  const pager=el('div','nx189-pager');pager.append(prev,next);prev.disabled=next.disabled=true;
  const warning=el('p','nx189-warning');warning.hidden=true;
  const dialog=el('dialog','nx189-detail');dialog.addEventListener('cancel',()=>{selected=null;});dialog.addEventListener('close',()=>{selected=null;});
- const detailHead=el('div','nx189-detail-head');detailHead.append(el('h2','','Pedras seguintes'),btn('Fechar',()=>dialog.close()));
+ const detailHead=el('div','nx189-detail-head');detailHead.append(el('h2','','Padrão completo'),btn('Fechar',()=>dialog.close()));
  const detailBody=el('div','nx189-detail-body');dialog.append(detailHead,detailBody);
  main.append(form,coverage,status,head,warning,results,pager,dialog,el('p','nx189-muted','Estatística retrospectiva: frequências observadas não preveem a próxima rodada. Nenhum sinal é criado.'));
  page.insertBefore(main,page.firstElementChild?.nextSibling||null);
@@ -48,7 +62,7 @@ function init(){
  function stop(){if(worker)worker.terminate();worker=null;job=++serial;}
  function fail(msg){stop();key='';lock(false);status.textContent=msg;results.replaceChildren();summary.textContent='Padrões encontrados';warning.hidden=true;total=offset=0;pg.textContent='';lock(false);}
  function startWorker(rows){
-  stop();worker=new Worker('/nexo-week-pattern-v189-worker.js?v=189');worker.onmessage=({data:m})=>{
+  stop();worker=new Worker('/nexo-week-pattern-v189-worker.js?v=189&rev=b');worker.onmessage=({data:m})=>{
    if(m.id!==job)return;
    if(m.action==='progress'){status.textContent='Analisando combinações mistas · '+fmt.format(m.visited)+' grupos examinados';return;}
    if(m.action==='error'){fail(m.error);return;}
@@ -93,8 +107,12 @@ function init(){
    const card=el('article','nx189-panel nx189-pattern'),top=el('div','nx189-pattern-head');
    top.append(el('span','nx189-tag',kindNames[p.kind]+' · '+fmt.format(p.length)+' pedra(s)'),el('strong','',fmt.format(p.count)+' ocorrências'));
    const tail=el('div','nx189-pattern-tail');
-   tail.append(el('span','nx189-muted',fmt.format(p.confirmed)+' seguintes confirmadas'+(p.missing?' · '+fmt.format(p.missing)+' sem próxima confirmada':'')),btn('Ver pedras seguintes',()=>open(p.id)));
-   card.append(top,strip(p.tokens,game.value,p.moreTokens),tail);results.append(card);
+   tail.append(el('span','nx189-muted',fmt.format(p.confirmed)+' seguintes confirmadas'+(p.missing?' · '+fmt.format(p.missing)+' sem próxima confirmada':'')),btn('Ver padrão completo e próximas pedras',()=>open(p.id)));
+   const sampleCaption=el('p','nx189-muted',p.kind==='numbers'?'Sequência de números':'Sequência real de exemplo · '+date(p.sampleDate)+' · números podem variar conforme a regra');
+   card.append(top,sampleCaption,numberedStrip(p.sample,p.sampleRules,game.value));
+   if(p.length>p.sample.length)card.append(el('p','nx189-muted',rangeLabel(0,p.sample.length,p.length)+' · abra os detalhes para ver todas.'));
+   if(variableRules(p.sampleRules))card.append(el('p','nx189-muted','Borda tracejada: apenas a cor precisa coincidir.'));
+   card.append(tail);results.append(card);
   }
   if(!m.items.length)results.append(el('p','nx189-panel','Nenhuma recorrência com os filtros selecionados.'));
   status.textContent='Análise concluída · '+date(Math.floor(Date.now()/1000));
@@ -104,8 +122,10 @@ function init(){
  function detailRequest(o,t){if(selected)send({action:'detail',pattern:selected,offset:o,tokenOffset:t});}
  function renderDetail(p){
   detailBody.replaceChildren(el('p','nx189-muted',kindNames[p.kind]+' · '+fmt.format(p.length)+' pedras · '+fmt.format(p.count)+' ocorrências'));
-  detailBody.append(strip(p.tokenChunk,game.value,p.tokenOffset+p.tokenChunk.length<p.length));
+  detailBody.append(el('h3','','Sequência real de exemplo'),numberedStrip(p.sampleChunk,p.tokenChunk,game.value));
+  if(variableRules(p.tokenChunk))detailBody.append(el('p','nx189-muted','Borda tracejada: correspondência por cor, não por número. Os números são resultados reais.'));
   if(p.length>100){
+   detailBody.append(el('p','nx189-muted',rangeLabel(p.tokenOffset,p.sampleChunk.length,p.length)+' · o mesmo trecho é exibido em todas as ocorrências abaixo.'));
    const tokensNav=el('div','nx189-pager'),a=btn('Pedras anteriores',()=>detailRequest(p.offset,Math.max(0,p.tokenOffset-100))),b=btn('Mais pedras',()=>detailRequest(p.offset,p.tokenOffset+100));
    a.disabled=p.tokenOffset===0;b.disabled=p.tokenOffset+100>=p.length;tokensNav.append(a,b);detailBody.append(tokensNav);
   }
@@ -114,17 +134,19 @@ function init(){
   function bar(token,n){
    const r=el('div','nx189-bar-row'),m=el('meter');m.min=0;m.max=Math.max(1,p.confirmed);m.value=n;
    const ratio=p.confirmed?(100*n/p.confirmed).toLocaleString('pt-BR',{maximumFractionDigits:1}):'0';
-   r.append(stone(token,game.value),m,el('strong','',fmt.format(n)+' · '+ratio+'%'));return r;
+   const label=token==='red'?(game.value==='brabet-double'?'Vermelho':'Laranja'):stoneNames[token];
+   r.append(stone(token,game.value),m,el('strong','',(label?label+' · ':'')+fmt.format(n)+' · '+ratio+'%'));return r;
   }
   for(const c of ['white','red','black'])charts.append(bar(c,p.byColor[c]));
   detailBody.append(charts,el('h3','','Por número'));
   const numbers=el('div','nx189-distribution');for(let n=0;n<=14;n++)numbers.append(bar('n:'+n,p.byNumber[n]));detailBody.append(numbers,el('h3','','Todas as ocorrências'));
   const events=el('div','nx189-events');
   for(const e of p.entries){
-   const item=el('div','nx189-event'),info=el('div');info.append(el('strong','',date(e.end)),el('p','nx189-muted','Início '+date(e.start)+' · seq. '+e.firstSeq+'–'+e.lastSeq));
-   const after=el('div','nx189-event-after');
+   const item=el('div','nx189-event nx189-occurrence'),info=el('div');info.append(el('strong','','Formado em '+date(e.end)),el('p','nx189-muted','Início '+date(e.start)+' · seq. '+e.firstSeq+'–'+e.lastSeq));
+   const after=el('div','nx189-event-after nx189-next');
+   after.append(el('span','nx189-muted','Pedra seguinte'));
    if(e.next)after.append(stone('n:'+e.next.number,game.value),el('span','',date(e.next.minute_epoch)));else after.append(el('span','nx189-muted','Sem próxima confirmada'));
-   item.append(info,after);events.append(item);
+   item.append(info,numberedStrip(e.numbers,p.tokenChunk,game.value),after);events.append(item);
   }
   const nav=el('div','nx189-pager'),a=btn('Anterior',()=>detailRequest(Math.max(0,p.offset-20),p.tokenOffset)),b=btn('Próxima',()=>detailRequest(p.offset+20,p.tokenOffset));
   a.disabled=p.offset===0;b.disabled=p.offset+20>=p.count;nav.append(a,el('span','nx189-muted',fmt.format(p.offset+1)+'–'+fmt.format(p.offset+p.entries.length)),b);

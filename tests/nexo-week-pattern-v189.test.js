@@ -82,3 +82,32 @@ test('ADM uses existing page, authenticated route, same dock and one script',()=
  const item={dataset:{v5Page:'padroes'},lastElementChild:{textContent:'Padrões'}};
  assert.equal(dock.module.exports.ensurePatterns({querySelectorAll:()=>[item]}, {},{location:{pathname:'/adm.html',hash:'#padroes'}}),item);
 });
+
+test('V189B: color matches retain each complete actual numbered occurrence and real next stone',()=>{
+ const e=new Weekly189(make([4,8,1,0,2,9,7,5,3,10,6,0],[4,8]));
+ const [pattern]=found(e,'colors',{length:3}).filter(p=>p.tokens.join(',')==='red,black,red');
+ assert.equal(pattern.count,3);assert.deepEqual(pattern.sample,[4,8,1]);
+ const d=plain(e.detail(pattern.id));
+ assert.deepEqual(d.sampleChunk,[4,8,1]);
+ assert.deepEqual(d.entries.map(x=>x.numbers),[[4,8,1],[2,9,7],[3,10,6]]);
+ assert.deepEqual(d.entries.map(x=>x.next.number),[0,5,0]);
+});
+test('V189B: even patterns longer than 100 stones expose every real number, no fabricated or duplicate stones',()=>{
+ const motif=Array.from({length:213},(_,i)=>i%15);
+ const e=new Weekly189(make([...motif,7,...motif,9],[214]));
+ const p=found(e,'numbers',{length:213}).find(x=>x.sample[0]===0);
+ assert.equal(p.length,213);assert.equal(p.sample.length,100);
+ const chunks=[0,100,200].map(i=>plain(e.detail(p.id,0,20,i)));
+ assert.deepEqual(chunks.flatMap(d=>d.sampleChunk),motif);
+ for(let i=0;i<2;i++)assert.deepEqual(chunks.flatMap(d=>d.entries[i].numbers),motif);
+ assert.equal(chunks[2].entries[0].next.number,7);
+ assert.equal(chunks[2].entries[1].next.number,9);
+});
+test('V189B: keep V169.2 authenticated route order and display real stones in cards and occurrence details',()=>{
+ const route=readFileSync(new URL('../worker/src/adm.js',import.meta.url),'utf8'),ui=src('nexo-week-pattern-v189-ui.js'),css=src('nexo-week-pattern-v189.css');
+ assert.match(route,/if\(!await authenticated\(req,env\)\)return err\([^\n]+\);\s*if\(path==='\/api\/adm\/nexo-pro-public\/edit'\)/);
+ assert.match(ui,/numberedStrip\(p.sample,p.sampleRules,game.value\)/);
+ assert.match(ui,/numberedStrip\(e.numbers,p.tokenChunk,game.value\)/);
+ assert.match(ui,/nx189-stone-ring/);assert.match(css,/nx189-stone-ring\{[^}]*border-radius:50%/);assert.match(ui,/nx189-zero/);
+ assert.match(src('adm.html'),/nexo-week-pattern-v189-ui.js\?v=189&rev=b/);
+});
