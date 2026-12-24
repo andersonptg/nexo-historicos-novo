@@ -1,0 +1,49 @@
+/* V199: visual layer is behind the interface, not a screen overlay. */
+body.nx199-festival-layer { isolation:isolate; }
+#nx199-fireworks {
+ position:fixed!important;inset:0!important;width:100%!important;height:100%!important;
+ z-index:-1!important;pointer-events:none!important;user-select:none!important;
+ opacity:.88;contain:strict;overflow:hidden;
+}
+body.npro-light #nx199-fireworks { opacity:.43; }
+@media(prefers-reduced-motion:reduce){#nx199-fireworks{display:none!important;}}
+/* Small, independently usable playback control, clear of bottom navigation. */
+#nx199-music-control {
+ position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(max(0px,env(safe-area-inset-bottom)) + 100px);
+ z-index:46;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ padding:9px 13px;color:#f6f5ff;background:#111522ed;border:1px solid #a9b1c45c;
+ box-shadow:0 4px 18px #0004;border-radius:999px;font:600 12px/1.2 system-ui,sans-serif;
+ cursor:pointer;max-width:calc(100vw - 24px);white-space:nowrap;
+}
+#nx199-music-control[hidden]{display:none!important}
+#nx199-music-control:focus-visible{outline:2px solid #ffe4ba;outline-offset:3px;}
+#nx199-music-control svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+#nx199-music-control[aria-pressed=true]{color:#c6f8df;border-color:#77d5ad80}
+body.npro-light #nx199-music-control{background:#ffffffed;color:#252638;border-color:#9293a4;}
+@media(max-width:480px){#nx199-music-control{bottom:calc(max(0px,env(safe-area-inset-bottom)) + 88px);padding:9px 11px;}}
+/* Existing Temas owner dialog, not a second options panel. */
+#nx105-season-dialog .nx199-effect-group{display:grid;gap:8px;margin-block:16px 10px;}
+#nx105-season-dialog .nx199-effect-group h3{margin:0 0 3px;font-size:14px;letter-spacing:.01em;color:inherit;}
+#nx105-season-dialog label.nx199-admin-effect{
+ display:flex!important;align-items:center;justify-content:space-between;gap:16px;
+ margin:0;padding:12px;border:1px solid #8a91a338;border-radius:12px;background:#777b9412;
+ color:inherit;cursor:pointer;
+}
+#nx105-season-dialog .nx199-effect-copy{display:grid;gap:4px;min-width:0;}
+#nx105-season-dialog .nx199-effect-copy strong{font-size:14px;font-weight:650;}
+#nx105-season-dialog .nx199-effect-copy small{font-size:12px;line-height:1.4;opacity:.84;font-weight:400;}
+#nx105-season-dialog input[role=switch]{
+ appearance:none!important;position:relative;flex:0 0 46px;width:46px!important;height:26px!important;
+ padding:0!important;margin:0!important;background:#69708070;border:1px solid #9fa8ba80;border-radius:999px;
+ cursor:pointer;transition:background .15s;
+}
+#nx105-season-dialog input[role=switch]::before{
+ content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;background:#fff;border-radius:50%;
+ box-shadow:0 1px 4px #0004;transition:transform .15s;
+}
+#nx105-season-dialog input[role=switch]:checked{background:#17835e;border-color:#5de7a5;}
+#nx105-season-dialog input[role=switch]:checked::before{transform:translateX(20px);}
+#nx105-season-dialog input[role=switch]:disabled{opacity:.52;cursor:wait;}
+#nx105-season-dialog input[role=switch]:focus-visible{outline:2px solid #a691ff;outline-offset:3px;}
+#nx105-season-dialog{max-height:calc(100dvh - 24px);overflow:auto;}
+@media(prefers-reduced-motion:reduce){#nx105-season-dialog input[role=switch],#nx105-season-dialog input[role=switch]::before{transition:none;}}
