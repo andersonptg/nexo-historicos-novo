@@ -15,6 +15,7 @@ SUPPORT_EMAIL = ""
 TERMS_URL = ""
 PRIVACY_URL = ""
 GUARD_ENABLED = "false"
+EMAIL_ENABLED = "false"
 NEXO_URL = "https://nexo-historicos-novo.nexopro.workers.dev"
 [[d1_databases]]
 binding = "DB"

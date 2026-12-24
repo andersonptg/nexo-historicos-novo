@@ -6,11 +6,11 @@ test('V191: central de vendas tem um único acesso e mantém os módulos ADM',()
  const html=read('worker/public/adm.html');
  assert.equal((html.match(/id="nx191-vendas"/g)||[]).length,1);
  assert.match(html,/id="page-geral"[^>]*>\s*<div id="nx191-vendas"/);
- assert.match(html,/href="https:\/\/nexo-vendas\.nexopro\.workers\.dev\/#admin"/);
+ assert.match(html,/href="https:\/\/nexo-vendas\.nexopro\.workers\.dev\/adm\/"/);
  assert.match(html,/nexo-vendas-adm-v191\.css\?v=191/);
  for(const id of ['login','login-form','logout','nav','page-geral','page-estrategias','strategy-list']) assert.ok(html.includes('id="'+id+'"'),id);
  assert.match(html,/nexo-adm-modulos-v190\.js/);
- assert.match(read('apps/nexo-vendas/public/index.html'),/https:\/\/nexo-historicos-novo\.nexopro\.workers\.dev\/adm\.html/);
+ assert.match(read('apps/nexo-vendas/public/adm/index.html'),/https:\/\/nexo-historicos-novo\.nexopro\.workers\.dev\/adm\.html/);
 });
 test('V191: banco, Worker e deployment são exclusivos de vendas',()=>{
  const conf=read('apps/nexo-vendas/wrangler.example.toml');

@@ -6,7 +6,7 @@ import {price,email,mpDecision,infDecision,hmac,mpSignature,sign,verify,validate
 import worker,{settle,active,updateTelegram,cron} from '../src/worker.js';
 const origin='https://nexo-vendas.example.com';
 function env(){
- const db=new DatabaseSync(':memory:');db.exec(readFileSync(new URL('../migrations/0001.sql',import.meta.url),'utf8'));
+ const db=new DatabaseSync(':memory:');db.exec(readFileSync(new URL('../migrations/0001.sql',import.meta.url),'utf8'));db.exec(readFileSync(new URL('../migrations/0002_v192.sql',import.meta.url),'utf8'));
  const prepare=s=>{const st=db.prepare(s);const bind=(...args)=>({first:async()=>st.get(...args)||null,all:async()=>({results:st.all(...args)}),run:async()=>({meta:st.run(...args)})});return{bind}};
  return {DB:{prepare,batch:async(a)=>{db.exec('BEGIN');try{const r=[];for(const x of a)r.push(await x.run());db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}},db,PUBLIC_URL:origin,SESSION_SECRET:'x'.repeat(40),ADMIN_PASSWORD:'a'.repeat(24),SALES_ENABLED:'false',COMMERCE_APPROVED:'true',SELLER_NAME:'Vendedor teste',SUPPORT_EMAIL:'suporte@example.invalid',TERMS_URL:origin+'/termos',PRIVACY_URL:origin+'/privacidade',GUARD_ENABLED:'false',TG_BOT_TOKEN:'test-token',TG_WEBHOOK_SECRET:'testhook',TG_CLIENT_ID:'1234',TG_CLIENT_SECRET:'client-secret',MP_ACCESS_TOKEN:'test-mp',MP_WEBHOOK_SECRET:'test-signature',MP_COLLECTOR_ID:'123',INFINITE_HANDLE:'example',INFINITE_API_KEY:'test',INFINITE_WEBHOOK_SECRET:'z'.repeat(40),ASSETS:{fetch:()=>new Response('ok')}};
 }
@@ -37,3 +37,64 @@ try{const path='/api/webhooks/infinite/'+e.INFINITE_WEBHOOK_SECRET,d={order_nsu:
 test('checkout Mercado Pago usa BRL e referência imutável; webhook confirmado e contestação revogam',async()=>{const e=env();group(e);e.SALES_ENABLED='true';e.db.prepare('INSERT INTO products VALUES(?,?,?,?,?,?,?,?,?,?,?)').run('p','VIP','Grupo',8999,5000,null,1,30,'["g1"]','mp',1);let reqBody,reference,paymentStatus='approved';const orig=globalThis.fetch;globalThis.fetch=async(url,opt)=>{const m=url.split('/').pop();if(m==='preferences'){reqBody=JSON.parse(opt.body);reference=reqBody.external_reference;return new Response(JSON.stringify({init_point:'https://www.mercadopago.com.br/checkout/xyz'}))}if(m==='999')return new Response(JSON.stringify({id:999,status:paymentStatus,collector_id:123,currency_id:'BRL',live_mode:true,transaction_amount:50,external_reference:reference}));const result=m==='getChat'?{type:'supergroup'}:m==='getMe'?{id:1}:m==='getChatMember'?{status:'administrator',can_invite_users:true,can_restrict_members:true}:true;return new Response(JSON.stringify({ok:true,result}))};
 try{const r=await post(e,'/api/orders',{product:'p',amount:1,email:'cliente@example.invalid',consent:true},{Cookie:await cookie(e,'client',{id:'42',name:'Test'})});assert.equal(r.status,200);assert.equal(reqBody.items[0].unit_price,50);assert.equal(reqBody.items[0].currency_id,'BRL');const ts='1798062286123',rid='req',sig=await hmac(e.MP_WEBHOOK_SECRET,'id:999;request-id:req;ts:'+ts+';');const hdr={'x-request-id':rid,'x-signature':'ts='+ts+',v1='+sig};assert.equal((await post(e,'/api/webhooks/mp?data.id=999',{},hdr)).status,200);assert.equal(await active(e,'g1','42'),true);paymentStatus='charged_back';assert.equal((await post(e,'/api/webhooks/mp?data.id=999',{},hdr)).status,200);assert.equal(await active(e,'g1','42'),false)}finally{globalThis.fetch=orig}});
 test('revogar compra anterior não deixa prazo não pago acumulado',async()=>{const e=env();group(e);await settle(e,order(e,'a'),'11');await settle(e,order(e,'b'),'12');const before=e.db.prepare("SELECT expires FROM entitlements WHERE order_id='b'").get().expires;e.db.exec('UPDATE orders SET notified=1');const r=await post(e,'/api/admin/revoke',{id:'a',confirm:true,reason:'Estorno confirmado'},{Cookie:await cookie(e,'admin')});assert.equal(r.status,200);const after=e.db.prepare("SELECT expires FROM entitlements WHERE order_id='b'").get().expires;assert.equal(before-after,30*86400);assert.equal(await active(e,'g1','42'),true)});
+
+test('V192 importa grupos sem ativar guardião e preserva grupos existentes, deduplica robôs e guarda só ID de referência',async()=>{
+ const e=env();group(e);const h={Cookie:await cookie(e,'admin')};
+ const data={confirm:true,owner:'42',groups:[{chat_id:'-1001234567890',name:'Não sobrescrever',robots:['BLITZ Branco','BLITZ Cores']},{chat_id:'-1009876543210',name:'VIP Novo',robots:['BRABET Cores']}]};
+ assert.equal((await post(e,'/api/admin/import-groups',data)).status,401);
+ assert.equal((await post(e,'/api/admin/import-groups',data,h)).status,200);
+ assert.equal((await post(e,'/api/admin/import-groups',data,h)).status,200);
+ assert.equal(e.db.prepare('SELECT COUNT(*) n FROM groups').get().n,2);
+ assert.equal(e.db.prepare('SELECT COUNT(*) n FROM signal_links').get().n,3);
+ assert.equal(e.db.prepare("SELECT name FROM groups WHERE id='g1'").get().name,'VIP Branco');
+ const fresh=e.db.prepare("SELECT * FROM groups WHERE chat_id='-1009876543210'").get();assert.equal(fresh.enabled,0);assert.equal(fresh.guard,0);
+ assert.equal(e.db.prepare('SELECT telegram_id FROM owner_reference').get().telegram_id,'42');
+ assert.equal(await active(e,'g1','42'),false);
+});
+test('V192 cortesia do ADM não finge compra, dá acesso e revogação não remove compra paga',async()=>{
+ const e=env();group(e);const h={Cookie:await cookie(e,'admin')},c={Cookie:await cookie(e,'client',{id:'42',name:'Cliente'})};
+ const g={group:'g1',telegram_id:'42',reason:'Convidado',confirm:true};
+ assert.equal((await post(e,'/api/admin/manual',g)).status,401);
+ assert.equal((await post(e,'/api/admin/manual',g,h)).status,200);
+ assert.equal(await active(e,'g1','42'),false);
+ assert.equal((await (await req(e,'/api/orders',{headers:c})).json()).access[0].expires,0);
+ await settle(e,order(e),'2');
+ assert.equal((await post(e,'/api/admin/manual',{...g,revoke:true},h)).status,200);
+ assert.equal(await active(e,'g1','42'),true);
+});
+test('V192 só adição direta de ADM humano com permissão gera cortesia automática',async()=>{
+ const e=env();group(e);let calls=[];const orig=globalThis.fetch;
+ globalThis.fetch=async(url,opt)=>{calls.push(url.split('/').pop());let body=JSON.parse(opt.body);return new Response(JSON.stringify({ok:true,result:body.user_id===2?{status:'administrator',can_invite_users:true}:{status:'member'}}))};
+ const event=(user,actor,extra={})=>({chat_member:{chat:{id:-1001234567890},old_chat_member:{status:'left',user:{id:user}},new_chat_member:{status:'member',user:{id:user}},from:{id:actor,is_bot:false},...extra}});
+ try{
+  await updateTelegram(e,event(55,2));await updateTelegram(e,event(56,3));await updateTelegram(e,event(57,2,{invite_link:{invite_link:'https://t.me/+test'}}));await updateTelegram(e,event(58,2,{from:{id:2,is_bot:true}}));
+  assert.deepEqual(e.db.prepare('SELECT telegram_id FROM manual_access').all().map(x=>x.telegram_id),['55']);
+  assert.equal(calls.length,2);
+  e.GUARD_ENABLED='true';calls=[];await updateTelegram(e,event(55,2));assert.ok(!calls.includes('banChatMember'));
+ }finally{globalThis.fetch=orig}
+});
+test('V192 e-mail somente depois de pagamento confirmado, link de acesso sem convite compartilhável e envio idempotente',async()=>{
+ const e=env();group(e);e.EMAIL_ENABLED='true';e.RESEND_API_KEY='fake';e.EMAIL_FROM='vendas@example.invalid';let calls=[];
+ const orig=globalThis.fetch;globalThis.fetch=async(url,opt)=>{assert.equal(url,'https://api.resend.com/emails');calls.push({headers:opt.headers,body:JSON.parse(opt.body)});return new Response(JSON.stringify({id:'accepted-1'}))};
+ try{const o=order(e);await cron(e);assert.equal(calls.length,0);await settle(e,o,'123');await settle(e,o,'123');assert.equal(calls.length,1);assert.equal(calls[0].headers['Idempotency-Key'],'nexo-paid-o1');assert.deepEqual(calls[0].body.to,['demo@example.invalid']);assert.match(calls[0].body.text,/#acesso/);assert.ok(!calls[0].body.text.includes('t.me'));assert.equal(e.db.prepare('SELECT state FROM email_notices').get().state,'accepted')}finally{globalThis.fetch=orig}
+});
+test('V192 falha de e-mail deixa pagamento e acesso intactos, com reenvio controlado',async()=>{
+ const e=env();group(e);e.EMAIL_ENABLED='true';e.RESEND_API_KEY='fake';e.EMAIL_FROM='vendas@example.invalid';
+ const orig=globalThis.fetch;globalThis.fetch=async()=>new Response('{}',{status:503});
+ try{await settle(e,order(e),'12');assert.equal(await active(e,'g1','42'),true);const x=e.db.prepare('SELECT * FROM email_notices').get();assert.equal(x.state,'pending');assert.equal(x.attempts,1);assert.ok(x.next_attempt>now())}finally{globalThis.fetch=orig}
+});
+
+test('V193 sessão do ADM tem caminho exclusivo e logout do membro não encerra sessão administrativa',async()=>{
+ const e=env();
+ const login=await post(e,'/api/admin/login',{password:e.ADMIN_PASSWORD});
+ assert.equal(login.status,200);const cookies=login.headers.getSetCookie();assert.match(cookies[0],/Path=\/api\/admin; HttpOnly; Secure; SameSite=Lax/);
+ assert.match(cookies[1],/Path=\/;.*Max-Age=0/);
+ const h={Cookie:cookies[0].split(';')[0]};
+ assert.deepEqual(await (await req(e,'/api/me',{headers:h})).json(),{client:null});
+ assert.deepEqual(await (await req(e,'/api/admin/me',{headers:h})).json(),{admin:true});
+ assert.deepEqual(await (await req(e,'/api/admin/me')).json(),{admin:false});
+ assert.equal((await req(e,'/api/admin/data')).status,401);
+ const logout=await post(e,'/api/logout',{},h);assert.match(logout.headers.get('Set-Cookie'),/^nx_client=/);assert.ok(!logout.headers.get('Set-Cookie').includes('nx_admin'));
+ const a=await post(e,'/api/admin/logout',{},h);assert.ok(a.headers.getSetCookie().every(x=>x.startsWith('nx_admin=')));
+ assert.equal((await req(e,'/adm')).headers.get('Location'),'/adm/');
+});

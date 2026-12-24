@@ -44,7 +44,7 @@ def prepare(client=api):
             # Retry of partial setup: refuse unrelated pre-existing tables.
             reply=client('/d1/database/'+str(UUID(item['uuid']))+'/query',{'sql':"SELECT name FROM sqlite_master WHERE type='table'"})
             rows=reply['result'][0]['results']
-            allowed={'groups','products','orders','entitlements','invites','members','audit','results','limits','d1_migrations','sqlite_sequence','_cf_KV'}
+            allowed={'groups','products','orders','entitlements','invites','members','audit','results','limits','signal_links','owner_reference','manual_access','email_notices','d1_migrations','sqlite_sequence','_cf_KV'}
             if any(x.get('name') not in allowed for x in rows):raise RuntimeError('Banco existente com tabelas não reconhecidas')
     if item.get('name')!=NAME:raise RuntimeError('Banco retornado não corresponde')
     dbid=str(UUID(item['uuid']))

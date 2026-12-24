@@ -11,7 +11,7 @@ const policyUrl=s=>{try{const u=new URL(s);return u.protocol==='https:'&&!u.user
 const live=e=>e.SALES_ENABLED==='true'&&e.COMMERCE_APPROVED==='true'&&Boolean(e.SELLER_NAME&&email(e.SUPPORT_EMAIL)&&policyUrl(e.TERMS_URL)&&policyUrl(e.PRIVACY_URL));
 const guard=e=>e.GUARD_ENABLED==='true';
 function readyProvider(e,p){return p==='mp'?Boolean(e.MP_ACCESS_TOKEN&&e.MP_COLLECTOR_ID&&e.MP_WEBHOOK_SECRET):Boolean(e.INFINITE_API_KEY&&e.INFINITE_HANDLE&&e.INFINITE_WEBHOOK_SECRET?.length>=24)}
-const cookie=(name,value,age)=>name+'='+encodeURIComponent(value)+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+age;
+const cookie=(name,value,age,path='/')=>name+'='+encodeURIComponent(value)+'; Path='+path+'; HttpOnly; Secure; SameSite=Lax; Max-Age='+age;
 const fromCookie=(r,n)=>{try{return decodeURIComponent((r.headers.get('Cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(n+'='))?.slice(n.length+1)||'')}catch{return ''}};
 const session=(r,e,type)=>config(e)?verify(secret(e),fromCookie(r,'nx_'+type),type):null;
 function response(data,status=200,headers={}){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}})}
@@ -26,9 +26,24 @@ const safeUrl=(s,domains)=>{try{const u=new URL(s);return u.protocol==='https:'&
 const listIds=s=>JSON.parse(s);
 async function limited(e,key,limit,seconds){const t=now();const x=await one(e,'INSERT INTO limits(key,hits,expires) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET hits=CASE WHEN expires<=? THEN 1 ELSE hits+1 END,expires=CASE WHEN expires<=? THEN excluded.expires ELSE expires END RETURNING hits',key,t+seconds,t,t);return x.hits>limit}
 async function active(e,g,u){return Boolean(await one(e,"SELECT 1 AS ok FROM entitlements x JOIN orders o ON o.id=x.order_id WHERE x.group_id=? AND x.telegram_id=? AND x.expires>? AND o.status='paid' LIMIT 1",g,u,now()))}
+async function authorized(e,g,u){return await active(e,g,u)||Boolean(await one(e,'SELECT 1 AS ok FROM manual_access WHERE group_id=? AND telegram_id=?',g,u))}
+const ROBOTS=new Set(['BLITZ Cores','BLITZ Branco','BRABET Cores','BRABET Branco']);
+const emailReady=e=>e.EMAIL_ENABLED==='true'&&Boolean(e.RESEND_API_KEY&&email(e.EMAIL_FROM));
+async function notifyEmail(e,id){
+ if(!emailReady(e))return;
+ const t=now(),o=await one(e,"SELECT * FROM orders WHERE id=? AND status='paid'",id);if(!o||!email(o.email))return;
+ const claim=await one(e,"UPDATE email_notices SET attempts=attempts+1,first_attempt=CASE WHEN first_attempt=0 THEN ? ELSE first_attempt END,next_attempt=? WHERE order_id=? AND state='pending' AND next_attempt<=? AND attempts<6 AND (first_attempt=0 OR first_attempt>?) RETURNING attempts",t,t+600,id,t,t-82800);if(!claim)return;
+ try{
+  const result=await api('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+e.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'nexo-paid-'+o.id},body:JSON.stringify({from:'NEXO Vendas <'+e.EMAIL_FROM+'>',to:[o.email],subject:'NEXO | Pagamento confirmado — seu acesso VIP',text:'Seu pagamento NEXO foi confirmado. Para acessar os grupos, abra '+e.PUBLIC_URL+'/#acesso e entre com a mesma conta Telegram usada na compra. Gere seu convite individual. Se você não reconhece esta compra, ignore esta mensagem.'+(email(e.SUPPORT_EMAIL)?' Suporte: '+e.SUPPORT_EMAIL:'')})});
+  if(typeof result.id!=='string'||!result.id)throw Error('Envio não confirmado');
+  await run(e,"UPDATE email_notices SET state='accepted',provider_id=? WHERE order_id=?",result.id,id);
+ }catch{
+  await run(e,"UPDATE email_notices SET next_attempt=?,state=CASE WHEN attempts>=6 THEN 'review' ELSE 'pending' END WHERE order_id=?",now()+Math.min(3600,300*2**claim.attempts),id);
+ }
+}
 async function allowedGroup(e,row){if(!row?.enabled)throw Error('Grupo indisponível');const c=await tg(e,'getChat',{chat_id:row.chat_id});if(!['supergroup','channel'].includes(c.type)||c.username||c.active_usernames?.length)throw Error('Grupo deve ser privado e do tipo supergrupo/canal');const bot=await tg(e,'getMe',{});const m=await tg(e,'getChatMember',{chat_id:row.chat_id,user_id:bot.id});if(!isAdmin(m)||!m.can_invite_users||!m.can_restrict_members)throw Error('Bot precisa administrar convites e membros');return c}
 async function invitation(e,g,u){
- if(!await active(e,g.id,u))throw Error('Acesso não ativo');
+ if(!await authorized(e,g.id,u))throw Error('Acesso não ativo');
  await allowedGroup(e,g);
  const existing=await one(e,'SELECT url FROM invites WHERE group_id=? AND telegram_id=? AND used=0 AND expires>? AND url IS NOT NULL ORDER BY expires DESC LIMIT 1',g.id,u,now()+30);
  if(existing)return existing.url;
@@ -63,8 +78,10 @@ async function settle(e,o,pid){
  for(const gid of listIds(o.group_ids))statements.push(q(e,`INSERT OR IGNORE INTO entitlements(order_id,group_id,telegram_id,expires)
  SELECT o.id,?,o.telegram_id,MAX(?,COALESCE((SELECT MAX(x.expires) FROM entitlements x JOIN orders prev ON prev.id=x.order_id WHERE x.telegram_id=o.telegram_id AND x.group_id=? AND prev.status='paid'),0))+o.days*86400
  FROM orders o WHERE o.id=? AND o.status='paid' AND o.payment_id=?`,gid,t,gid,o.id,pid));
+ statements.push(q(e,"INSERT OR IGNORE INTO email_notices(order_id) SELECT id FROM orders WHERE id=? AND status='paid' AND payment_id=?",o.id,pid));
  await e.DB.batch(statements);
  await audit(e,'pagamento_confirmado',o.id);
+ await notifyEmail(e,o.id);
 }
 async function revoke(e,o,reason){
  const batch=[q(e,"UPDATE orders SET status='revoked',review=? WHERE id=? AND status='paid'",reason,o.id)];
@@ -96,8 +113,10 @@ async function confirmInfinite(e,d){
 }
 async function removeUnauthorized(e,g,user){
  const before=await tg(e,'getChatMember',{chat_id:g.chat_id,user_id:Number(user)});
- if(isAdmin(before)||!isMember(before)||await active(e,g.id,user))return;
+ if(isAdmin(before)||!isMember(before)||await authorized(e,g.id,user))return;
  if(!guard(e)||!g.guard||!g.enabled)return;
+ await allowedGroup(e,g);
+ if(await authorized(e,g.id,user))return;
  // This operation only affects an observed, non-admin member without an entitlement.
  await tg(e,'banChatMember',{chat_id:g.chat_id,user_id:Number(user)});
  await tg(e,'unbanChatMember',{chat_id:g.chat_id,user_id:Number(user),only_if_banned:true});
@@ -110,7 +129,7 @@ async function updateTelegram(e,v){
   const g=await one(e,'SELECT * FROM groups WHERE chat_id=? AND enabled=1',String(j.chat.id));if(!g)return;
   const user=String(j.from.id),url=j.invite_link?.invite_link;
   const link=url?await one(e,'SELECT * FROM invites WHERE url=? AND group_id=?',url,g.id):null;
-  const permit=link&&link.telegram_id===user&&!link.used&&link.expires>now()&&await active(e,g.id,user);
+  const permit=link&&link.telegram_id===user&&!link.used&&link.expires>now()&&await authorized(e,g.id,user);
   if(permit){
    await tg(e,'approveChatJoinRequest',{chat_id:g.chat_id,user_id:Number(user)});
    await run(e,'UPDATE invites SET used=1 WHERE id=?',link.id);
@@ -125,6 +144,15 @@ async function updateTelegram(e,v){
  if(m){
   const g=await one(e,'SELECT * FROM groups WHERE chat_id=? AND enabled=1',String(m.chat.id));if(!g)return;
   const u=String(m.new_chat_member.user.id),joined=isMember(m.new_chat_member)?1:0;
+  const actor=String(m.from?.id||'');
+  // Only a genuine direct human-admin addition is an exemption. Never an invite, bot action, or self-join.
+  if(joined&&m.old_chat_member&&!isMember(m.old_chat_member)&&!isAdmin(m.new_chat_member)&&ids(actor)&&actor!==u&&m.from.is_bot===false&&!m.invite_link&&!m.via_join_request&&!m.via_chat_folder_invite_link&&!await active(e,g.id,u)){
+   const by=await tg(e,'getChatMember',{chat_id:g.chat_id,user_id:Number(actor)});
+   if(isAdmin(by)&&(by.status==='creator'||by.can_invite_users)){
+    await run(e,'INSERT OR IGNORE INTO manual_access(group_id,telegram_id,granted_by,reason,granted_at) VALUES(?,?,?,?,?)',g.id,u,actor,'Adicionado diretamente por ADM Telegram',now());
+    await audit(e,'cortesia_adm_telegram',g.id+':'+u);
+   }
+  }
   await run(e,'INSERT INTO members(group_id,telegram_id,joined,updated) VALUES(?,?,?,?) ON CONFLICT(group_id,telegram_id) DO UPDATE SET joined=excluded.joined,updated=excluded.updated',g.id,u,joined,now());
   if(joined&&!isAdmin(m.new_chat_member)&&guard(e)&&g.guard)await removeUnauthorized(e,g,u)
  }
@@ -132,13 +160,16 @@ async function updateTelegram(e,v){
 }
 async function cron(e){
  await run(e,'DELETE FROM limits WHERE expires<?',now());
+ await run(e,"UPDATE email_notices SET state='review' WHERE state='pending' AND first_attempt>0 AND first_attempt<=?",now()-82800);
+ if(emailReady(e))for(const x of await all(e,"SELECT n.order_id FROM email_notices n JOIN orders o ON o.id=n.order_id WHERE n.state='pending' AND n.next_attempt<=? AND o.status='paid' ORDER BY n.next_attempt LIMIT 10",now()))await notifyEmail(e,x.order_id);
  for(const o of await all(e,"SELECT * FROM orders WHERE status='paid' AND notified=0 ORDER BY paid_at LIMIT 10"))await notify(e,o);
- if(guard(e))for(const m of await all(e,`SELECT m.telegram_id,g.* FROM members m JOIN groups g ON g.id=m.group_id WHERE m.joined=1 AND g.guard=1 AND g.enabled=1 AND NOT EXISTS(SELECT 1 FROM entitlements x JOIN orders o ON o.id=x.order_id WHERE x.group_id=g.id AND x.telegram_id=m.telegram_id AND x.expires>? AND o.status='paid') ORDER BY m.updated LIMIT 30`,now())){
+ if(guard(e))for(const m of await all(e,`SELECT m.telegram_id,g.* FROM members m JOIN groups g ON g.id=m.group_id WHERE m.joined=1 AND g.guard=1 AND g.enabled=1 AND NOT EXISTS(SELECT 1 FROM entitlements x JOIN orders o ON o.id=x.order_id WHERE x.group_id=g.id AND x.telegram_id=m.telegram_id AND x.expires>? AND o.status='paid') AND NOT EXISTS(SELECT 1 FROM manual_access a WHERE a.group_id=g.id AND a.telegram_id=m.telegram_id) ORDER BY m.updated LIMIT 30`,now())){
   try{await removeUnauthorized(e,m,m.telegram_id);await run(e,'UPDATE members SET updated=? WHERE group_id=? AND telegram_id=?',now(),m.id,m.telegram_id)}catch{await audit(e,'revisao_guardiao',m.id+':'+m.telegram_id)}
  }
 }
 async function handler(r,e,ctx){
  const u=new URL(r.url),p=u.pathname,method=r.method;
+ if(p==='/adm'&&method==='GET')return redirect('/adm/');
  if(!p.startsWith('/api/')){const res=await e.ASSETS.fetch(r);const h=new Headers(res.headers);h.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");h.set('Referrer-Policy','no-referrer');h.set('X-Content-Type-Options','nosniff');return new Response(res.body,{status:res.status,headers:h})}
  if(!config(e))return fail('Configuração inicial pendente.',503);
  if(u.origin!==e.PUBLIC_URL)return fail('Host não autorizado',403);
@@ -162,14 +193,16 @@ async function handler(r,e,ctx){
   const keys=await api('https://oauth.telegram.org/.well-known/jwks.json');const user=await validateTelegramJwt(reply.id_token,e.TG_CLIENT_ID,keys);if(!user)return fail('Identidade Telegram não confirmada',401);
   const headers=new Headers({Location:'/#comprar','Cache-Control':'no-store'});headers.append('Set-Cookie',cookie('nx_client',await sign(secret(e),{type:'client',...user,exp:now()+8*3600}),8*3600));headers.append('Set-Cookie',cookie('nx_oauth','',0));return new Response(null,{status:303,headers})
  }
- if(p==='/api/me'&&method==='GET'){const c=await session(r,e,'client');return response({client:c?{id:c.id,name:c.name}:null,admin:Boolean(await session(r,e,'admin'))})}
+ if(p==='/api/me'&&method==='GET'){const c=await session(r,e,'client');return response({client:c?{id:c.id,name:c.name}:null})}
+ if(p==='/api/admin/me'&&method==='GET')return response({admin:Boolean(await session(r,e,'admin'))});
+ if(p==='/api/admin/logout'&&method==='POST'){const h=new Headers({'Content-Type':'application/json','Cache-Control':'no-store'});h.append('Set-Cookie',cookie('nx_admin','',0,'/api/admin'));h.append('Set-Cookie',cookie('nx_admin','',0));return new Response('{"ok":true}',{headers:h})}
  if(p==='/api/admin/login'&&method==='POST'){
   if(!e.ADMIN_PASSWORD||e.ADMIN_PASSWORD.length<20)return fail('Administrador não configurado',503);
   if(await limited(e,'admin:'+String(r.headers.get('CF-Connecting-IP')||'local'),6,900))return fail('Tente novamente em 15 minutos',429);
   const b=await body(r);if(typeof b.password!=='string'||b.password.length>256||!eq(b64(await sha256(b.password)),b64(await sha256(e.ADMIN_PASSWORD))))return fail('Credenciais inválidas',401);
-  return response({ok:true},200,{'Set-Cookie':cookie('nx_admin',await sign(secret(e),{type:'admin',exp:now()+4*3600}),4*3600)})
+  const h=new Headers({'Content-Type':'application/json','Cache-Control':'no-store'});h.append('Set-Cookie',cookie('nx_admin',await sign(secret(e),{type:'admin',exp:now()+4*3600}),4*3600,'/api/admin'));h.append('Set-Cookie',cookie('nx_admin','',0));return new Response('{"ok":true}',{headers:h})
  }
- if(p==='/api/logout'&&method==='POST'){const h=new Headers({'Content-Type':'application/json','Cache-Control':'no-store'});h.append('Set-Cookie',cookie('nx_admin','',0));h.append('Set-Cookie',cookie('nx_client','',0));return new Response('{"ok":true}',{headers:h})}
+ if(p==='/api/logout'&&method==='POST'){const h=new Headers({'Content-Type':'application/json','Cache-Control':'no-store'});h.append('Set-Cookie',cookie('nx_client','',0));return new Response('{"ok":true}',{headers:h})}
  if(p==='/api/webhooks/mp'&&method==='POST'){
   if(!readyProvider(e,'mp')||!await mpSignature(e.MP_WEBHOOK_SECRET,r.headers,u))return fail('Notificação inválida',401);
   await confirmMP(e,u.searchParams.get('data.id'));return response({ok:true})
@@ -205,7 +238,8 @@ async function handler(r,e,ctx){
  if(p==='/api/orders'&&method==='GET'){
   const c=await session(r,e,'client');if(!c)return fail('Conecte a conta Telegram',401);
   const os=await all(e,'SELECT id,title,amount,status,created,paid_at,checkout_url,provider FROM orders WHERE telegram_id=? ORDER BY created DESC LIMIT 100',c.id);
-  const access=await all(e,`SELECT g.id,g.name,MAX(x.expires) AS expires FROM entitlements x JOIN orders o ON o.id=x.order_id JOIN groups g ON g.id=x.group_id WHERE x.telegram_id=? AND x.expires>? AND o.status='paid' AND g.enabled=1 GROUP BY g.id,g.name`,c.id,now());return response({orders:os,access})
+  const access=await all(e,`SELECT g.id,g.name,MAX(x.expires) AS expires FROM entitlements x JOIN orders o ON o.id=x.order_id JOIN groups g ON g.id=x.group_id WHERE x.telegram_id=? AND x.expires>? AND o.status='paid' AND g.enabled=1 GROUP BY g.id,g.name`,c.id,now());const manual=await all(e,'SELECT g.id,g.name,0 AS expires FROM groups g JOIN manual_access a ON a.group_id=g.id WHERE a.telegram_id=? AND g.enabled=1',c.id);
+  return response({orders:os,access:[...access,...manual.filter(m=>!access.some(a=>a.id===m.id))]})
  }
  if(p==='/api/orders/check'&&method==='POST'){
   const c=await session(r,e,'client');if(!c)return fail('Conecte a conta Telegram',401);
@@ -218,17 +252,41 @@ async function handler(r,e,ctx){
  if(p==='/api/invite'&&method==='POST'){
   const c=await session(r,e,'client');if(!c)return fail('Conecte a conta Telegram',401);
   if(await limited(e,'invite:'+c.id,12,900))return fail('Aguarde antes de gerar outro convite',429);
-  const b=await body(r),g=await one(e,'SELECT * FROM groups WHERE id=?',String(b.group));if(!g||!await active(e,g.id,c.id))return fail('Acesso não ativo',403);
+  const b=await body(r),g=await one(e,'SELECT * FROM groups WHERE id=?',String(b.group));if(!g||!await authorized(e,g.id,c.id))return fail('Acesso não ativo',403);
   return response({url:await invitation(e,g,c.id)})
  }
  if(p.startsWith('/api/admin/')){
   if(!await session(r,e,'admin'))return fail('Acesso restrito',401);
   if(p==='/api/admin/data'&&method==='GET'){
    const orders=await all(e,'SELECT id,title,email,telegram_id,telegram_name,amount,status,provider,created,paid_at,review FROM orders ORDER BY created DESC LIMIT 200');
-   return response({products:await all(e,'SELECT * FROM products ORDER BY title'),groups:await all(e,'SELECT * FROM groups ORDER BY name'),orders,summary:await one(e,"SELECT COUNT(CASE WHEN status='paid' THEN 1 END) AS sales,COALESCE(SUM(CASE WHEN status='paid' THEN amount END),0) AS gross,COUNT(CASE WHEN status='pending' THEN 1 END) AS pending FROM orders"),active:await one(e,"SELECT COUNT(DISTINCT x.telegram_id) AS total FROM entitlements x JOIN orders o ON o.id=x.order_id WHERE o.status='paid' AND x.expires>?",now()),results:await all(e,'SELECT * FROM results ORDER BY created DESC LIMIT 100'),audit:await all(e,'SELECT * FROM audit ORDER BY id DESC LIMIT 40'),config:{sales:live(e),guard:guard(e),telegram:Boolean(e.TG_BOT_TOKEN&&e.TG_WEBHOOK_SECRET&&e.TG_CLIENT_ID&&e.TG_CLIENT_SECRET),mp:readyProvider(e,'mp'),infinite:readyProvider(e,'infinite')}})
+   return response({products:await all(e,'SELECT * FROM products ORDER BY title'),groups:await all(e,'SELECT * FROM groups ORDER BY name'),links:await all(e,'SELECT * FROM signal_links'),owner:await one(e,'SELECT telegram_id FROM owner_reference WHERE id=1'),manual:await all(e,'SELECT * FROM manual_access ORDER BY granted_at DESC LIMIT 300'),emails:await all(e,'SELECT order_id,state,attempts FROM email_notices ORDER BY rowid DESC LIMIT 200'),orders,summary:await one(e,"SELECT COUNT(CASE WHEN status='paid' THEN 1 END) AS sales,COALESCE(SUM(CASE WHEN status='paid' THEN amount END),0) AS gross,COUNT(CASE WHEN status='pending' THEN 1 END) AS pending FROM orders"),active:await one(e,"SELECT COUNT(DISTINCT x.telegram_id) AS total FROM entitlements x JOIN orders o ON o.id=x.order_id WHERE o.status='paid' AND x.expires>?",now()),results:await all(e,'SELECT * FROM results ORDER BY created DESC LIMIT 100'),audit:await all(e,'SELECT * FROM audit ORDER BY id DESC LIMIT 40'),config:{sales:live(e),guard:guard(e),email:emailReady(e),telegram:Boolean(e.TG_BOT_TOKEN&&e.TG_WEBHOOK_SECRET&&e.TG_CLIENT_ID&&e.TG_CLIENT_SECRET),mp:readyProvider(e,'mp'),infinite:readyProvider(e,'infinite')}})
   }
   if(method!=='POST')return fail('Rota inexistente',404);
   const b=await body(r);
+  if(p==='/api/admin/import-groups'){
+   if(b.confirm!==true||!Array.isArray(b.groups)||b.groups.length>80)return fail('Confirme a importação de até 80 grupos');
+   const items=[];
+   for(const g of b.groups){
+    if(!chat(String(g.chat_id))||!Array.isArray(g.robots))return fail('Grupo inválido');
+    const robots=[...new Set(g.robots)];if(!robots.length||robots.some(x=>!ROBOTS.has(x)))return fail('Robô desconhecido');
+    items.push({chat_id:String(g.chat_id),name:str(g.name,80),robots});
+   }
+   if(b.owner&&!ids(String(b.owner)))return fail('ID de referência inválido');
+   for(const g of items){
+    await run(e,'INSERT OR IGNORE INTO groups(id,name,chat_id,enabled,guard) VALUES(?,?,?,0,0)',uuid(),g.name,g.chat_id);
+    const row=await one(e,'SELECT id FROM groups WHERE chat_id=?',g.chat_id);
+    for(const robot of g.robots)await run(e,'INSERT OR IGNORE INTO signal_links(group_id,robot) VALUES(?,?)',row.id,robot);
+   }
+   if(b.owner)await run(e,'INSERT INTO owner_reference(id,telegram_id,updated) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET telegram_id=excluded.telegram_id,updated=excluded.updated',String(b.owner),now());
+   await audit(e,'grupos_nexo_importados',String(items.length));return response({ok:true,total:items.length});
+  }
+  if(p==='/api/admin/manual'){
+   const g=await one(e,'SELECT id FROM groups WHERE id=?',String(b.group));const u=String(b.telegram_id);
+   if(!g||!ids(u)||b.confirm!==true)return fail('Grupo, ID e confirmação obrigatórios');
+   if(b.revoke===true){await run(e,'DELETE FROM manual_access WHERE group_id=? AND telegram_id=?',g.id,u);await audit(e,'cortesia_revogada',g.id+':'+u)}
+   else {await run(e,'INSERT INTO manual_access(group_id,telegram_id,granted_by,reason,granted_at) VALUES(?,?,?,?,?) ON CONFLICT(group_id,telegram_id) DO UPDATE SET reason=excluded.reason,granted_at=excluded.granted_at,granted_by=excluded.granted_by',g.id,u,'ADM site',str(b.reason,160),now());await audit(e,'cortesia_adm_site',g.id+':'+u)}
+   return response({ok:true});
+  }
   if(p==='/api/admin/group'){
    const id=b.id||uuid(),name=str(b.name,80),chatId=String(b.chat_id);if(!chat(chatId))return fail('ID de supergrupo/canal privado inválido');
    const old=await one(e,'SELECT * FROM groups WHERE id=?',id);if(old&&old.chat_id!==chatId)return fail('Não mude o ID de um grupo existente; crie outro');

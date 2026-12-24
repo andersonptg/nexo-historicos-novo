@@ -71,13 +71,15 @@ jobs:
           INFINITE_API_KEY: ${{ secrets.VENDAS_INFINITE_API_KEY }}
           INFINITE_HANDLE: ${{ secrets.VENDAS_INFINITE_HANDLE }}
           INFINITE_WEBHOOK_SECRET: ${{ secrets.VENDAS_INFINITE_WEBHOOK_SECRET }}
+          RESEND_API_KEY: ${{ secrets.VENDAS_RESEND_API_KEY }}
+          EMAIL_FROM: ${{ secrets.VENDAS_EMAIL_FROM }}
         run: |
           umask 077
           tmp=$(mktemp)
           trap 'rm -f "$tmp"' EXIT
           python - "$tmp" <<'PY'
           import json,os,sys
-          keys='SESSION_SECRET ADMIN_PASSWORD TG_BOT_TOKEN TG_CLIENT_ID TG_CLIENT_SECRET TG_WEBHOOK_SECRET MP_ACCESS_TOKEN MP_COLLECTOR_ID MP_WEBHOOK_SECRET INFINITE_API_KEY INFINITE_HANDLE INFINITE_WEBHOOK_SECRET'.split()
+          keys='SESSION_SECRET ADMIN_PASSWORD TG_BOT_TOKEN TG_CLIENT_ID TG_CLIENT_SECRET TG_WEBHOOK_SECRET MP_ACCESS_TOKEN MP_COLLECTOR_ID MP_WEBHOOK_SECRET INFINITE_API_KEY INFINITE_HANDLE INFINITE_WEBHOOK_SECRET RESEND_API_KEY EMAIL_FROM'.split()
           with open(sys.argv[1],'w') as f: json.dump({k:os.environ[k] for k in keys if os.environ.get(k)},f)
           PY
           npx wrangler secret bulk "$tmp" --name nexo-vendas --config ./wrangler.toml
