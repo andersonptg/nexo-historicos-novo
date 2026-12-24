@@ -169,3 +169,31 @@ test('V197 provedores também não seguem redirecionamentos com credenciais',asy
   assert.ok(calls>=1);assert.equal(calls,1);assert.notEqual(e.db.prepare("SELECT status FROM orders WHERE id='o1'").get().status,'paid');
  }finally{globalThis.fetch=orig}
 });
+
+test('V198 editor único grava foto JPEG, descrição e preço atomicamente sem tocar convites',async()=>{
+ const e=env();group(e);const h={Cookie:await cookie(e,'admin')};
+ const photo='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAASACADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDyaiiiuE/QAooooAKKKKACiiigD//Z';
+ const saved={id:'g1',name:'VIP Branco atualizado',description:'Descrição VIP',listed:true,photo,plan:{title:'Mensal VIP',regular:8999,promo:5000,promo_on:true,days:30,provider:'mp',enabled:true}};
+ assert.equal((await post(e,'/api/admin/group-offer',saved)).status,401);
+ const r=await post(e,'/api/admin/group-offer',saved,h);assert.equal(r.status,200);const j=await r.json();assert.equal(j.has_photo,true);
+ assert.equal(e.db.prepare('SELECT enabled FROM groups').get().enabled,1);assert.equal(e.db.prepare('SELECT guard FROM groups').get().guard,1);
+ const pub=await (await req(e,'/api/public')).json();assert.equal(pub.groups[0].plans[0].amount,5000);assert.equal(pub.groups[0].plans[0].available,false);
+ const img=await req(e,pub.groups[0].photo);assert.equal(img.headers.get('Content-Type'),'image/jpeg');assert.deepEqual(new Uint8Array(await img.arrayBuffer()),Uint8Array.from(atob(photo.split(',')[1]),c=>c.charCodeAt(0)));
+ const prior=e.db.prepare('SELECT * FROM group_cards').get();assert.equal((await post(e,'/api/admin/group-offer',{...saved,name:'Não gravar',photo:null,plan:{...saved.plan,regular:1}},h)).status,400);assert.deepEqual(e.db.prepare('SELECT * FROM group_cards').get(),prior);
+ const repeat=await post(e,'/api/admin/group-offer',saved,h);assert.equal(repeat.status,200);assert.equal(e.db.prepare('SELECT COUNT(*) n FROM products').get().n,1);
+ assert.equal((await post(e,'/api/admin/group-offer',{...saved,listed:false},h)).status,200);const hidden=await (await req(e,'/api/public')).json();assert.equal(hidden.groups.length,0);assert.equal(hidden.products.length,0);
+});
+test('V198 sandbox Mercado Pago não cria pedido real nem libera acesso; conta recebedora precisa conferir',async()=>{
+ const e=env();group(e);e.MP_TEST_TOKEN='test-sandbox';const h={Cookie:await cookie(e,'admin')};const orig=globalThis.fetch;let good=true;
+ globalThis.fetch=async(url,opt)=>{if(url.endsWith('/users/me'))return new Response(JSON.stringify({id:good?123:999}));assert.equal(opt.headers.Authorization,'Bearer test-sandbox');return new Response(JSON.stringify({sandbox_init_point:'https://sandbox.mercadopago.com.br/test'}))};
+ try{let r=await post(e,'/api/admin/payment-check',{provider:'mp',test:true},h);assert.equal(r.status,200);assert.equal((await r.json()).test,true);assert.equal(e.db.prepare('SELECT COUNT(*) n FROM orders').get().n,0);r=await post(e,'/api/admin/payment-check',{provider:'mp'},h);assert.equal(r.status,200);good=false;assert.equal((await post(e,'/api/admin/payment-check',{provider:'mp'},h)).status,409)}
+ finally{globalThis.fetch=orig}
+});
+test('V198 produção exige aprovação específica por provedor e login Telegram',async()=>{
+ const e=env();group(e);e.db.prepare('INSERT INTO products VALUES(?,?,?,?,?,?,?,?,?,?,?)').run('p','VIP Branco','Acesso',5000,null,null,0,30,'["g1"]','mp',1);
+ e.COMMERCE_CONFIG_JSON=JSON.stringify({enabled:true,providers:['infinite'],seller:'Vendedor',support:'support@example.invalid',terms:origin+'/termos',privacy:origin+'/privacidade'});
+ let d=await (await req(e,'/api/public')).json();assert.equal(d.products[0].available,false);
+ e.COMMERCE_CONFIG_JSON=JSON.stringify({enabled:true,providers:['mp'],seller:'Vendedor',support:'support@example.invalid',terms:origin+'/termos',privacy:origin+'/privacidade'});
+ d=await (await req(e,'/api/public')).json();assert.equal(d.products[0].available,true);
+ e.TG_CLIENT_SECRET='';d=await (await req(e,'/api/public')).json();assert.equal(d.products[0].available,false);
+});

@@ -35,7 +35,7 @@ document.addEventListener('click',async e=>{const n=e.target.closest('button');i
  if(n.dataset.page){go(n.dataset.page);return}if(n.id==='logout'){await api('/logout',{});me=await api('/me');go('loja');return}
  const a=n.dataset.action,id=n.dataset.id;if(!a)return;try{notice();
  if(a==='view-groups'){go('grupos')}else if(a==='choose'){selected=id;go('comprar')}else if(a==='plans')$('#plans')?.scrollIntoView({behavior:'smooth'});
- else if(a==='connect')location.href='/api/auth/telegram';
+ else if(a==='connect'){try{sessionStorage.setItem('nexo-vip-plan',selected);sessionStorage.setItem('nexo-vip-return',page())}catch{}location.href='/api/auth/telegram';}
  else if(a==='close')n.closest('dialog').close();
  else if(a==='refresh')render();
  else if(a==='invite'){const r=await api('/invite',{group:id});location.href=r.url}
@@ -43,7 +43,7 @@ document.addEventListener('click',async e=>{const n=e.target.closest('button');i
  }catch(err){notice(err.message)}});
 document.addEventListener('change',e=>{if(e.target.id==='choose-product'){selected=e.target.value;checkout()}});
 document.addEventListener('submit',async e=>{if(e.target.id!=='checkout-form')return;e.preventDefault();if(busy)return;busy=true;const f=e.target,b=Object.fromEntries(new FormData(f)),submit=f.querySelector('button:not([type])');if(submit)submit.disabled=true;try{notice();if(b.email!==b.email_confirm)throw Error('Os e-mails digitados não coincidem.');const r=await api('/orders',{product:b.product,email:b.email,consent:!!b.consent});location.href=r.url}catch(err){notice(err.message)}finally{busy=false;if(submit)submit.disabled=false}});
-async function init(){if(location.hash==='#admin'){location.replace('/adm/');return}try{me=await api('/me');const par=new URLSearchParams(location.search);if(par.has('order')&&me.client){try{await api('/orders/check',{order:par.get('order'),payment_id:par.get('payment_id'),transaction_nsu:par.get('transaction_nsu'),slug:par.get('slug')})}catch{}history.replaceState(null,'',location.pathname+'#acesso')}await render()}catch(err){notice(err.message)}}
+async function init(){try{selected=sessionStorage.getItem('nexo-vip-plan')||selected;if(location.hash==='#comprar'&&sessionStorage.getItem('nexo-vip-return')==='acesso'){history.replaceState(null,'',location.pathname+'#acesso')}sessionStorage.removeItem('nexo-vip-return')}catch{}if(location.hash==='#admin'){location.replace('/adm/');return}try{me=await api('/me');const par=new URLSearchParams(location.search);if(par.has('order')&&me.client){try{await api('/orders/check',{order:par.get('order'),payment_id:par.get('payment_id'),transaction_nsu:par.get('transaction_nsu'),slug:par.get('slug')})}catch{}history.replaceState(null,'',location.pathname+'#acesso')}await render()}catch(err){notice(err.message)}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&page()==='grupos')render()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&page()==='grupos')render()});
 window.addEventListener('hashchange',()=>{if(location.hash==='#admin')location.replace('/adm/');else render()});init();

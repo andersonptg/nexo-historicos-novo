@@ -8,7 +8,13 @@ const audit=(e,event,detail)=>run(e,'INSERT INTO audit(at,event,detail) VALUES(?
 const secret=e=>e.SESSION_SECRET||'';
 const config=e=>secret(e).length>=32&&/^https:\/\/[^/]+$/.test(e.PUBLIC_URL||'');
 const policyUrl=s=>{try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null}catch{return null}};
-const live=e=>e.SALES_ENABLED==='true'&&e.COMMERCE_APPROVED==='true'&&Boolean(e.SELLER_NAME&&email(e.SUPPORT_EMAIL)&&policyUrl(e.TERMS_URL)&&policyUrl(e.PRIVACY_URL));
+function commerce(e){
+ const old={enabled:e.SALES_ENABLED==='true'&&e.COMMERCE_APPROVED==='true',providers:['mp','infinite'],seller:e.SELLER_NAME||'',support:e.SUPPORT_EMAIL||'',terms:e.TERMS_URL||'',privacy:e.PRIVACY_URL||''};
+ if(!e.COMMERCE_CONFIG_JSON)return old;
+ try{const c=JSON.parse(e.COMMERCE_CONFIG_JSON);return {enabled:c.enabled===true,providers:Array.isArray(c.providers)?c.providers.filter(x=>['mp','infinite'].includes(x)):[],seller:String(c.seller||'').slice(0,120),support:String(c.support||''),terms:String(c.terms||''),privacy:String(c.privacy||'')}}catch{return {...old,enabled:false,providers:[]}}
+}
+const live=e=>{const c=commerce(e);return c.enabled&&c.providers.length>0&&Boolean(c.seller&&email(c.support)&&policyUrl(c.terms)&&policyUrl(c.privacy)&&e.TG_CLIENT_ID&&e.TG_CLIENT_SECRET&&e.TG_BOT_TOKEN&&e.TG_WEBHOOK_SECRET)};
+const liveProvider=(e,p)=>live(e)&&commerce(e).providers.includes(p)&&readyProvider(e,p);
 const guard=e=>e.GUARD_ENABLED==='true';
 function readyProvider(e,p){return p==='mp'?Boolean(e.MP_ACCESS_TOKEN&&e.MP_COLLECTOR_ID&&e.MP_WEBHOOK_SECRET):Boolean(e.INFINITE_API_KEY&&e.INFINITE_HANDLE&&e.INFINITE_WEBHOOK_SECRET?.length>=24)}
 const cookie=(name,value,age,path='/')=>name+'='+encodeURIComponent(value)+'; Path='+path+'; HttpOnly; Secure; SameSite=Lax; Max-Age='+age;
@@ -79,7 +85,20 @@ async function connection(e,g){
  }
 }
 async function paidActive(e,g){return Boolean(await one(e,"SELECT 1 AS ok FROM entitlements x JOIN orders o ON o.id=x.order_id WHERE x.group_id=? AND x.expires>? AND o.status='paid' LIMIT 1",g,now()))}
+function jpegPhoto(value){
+ const prefix='data:image/jpeg;base64,';
+ if(typeof value!=='string'||!value.startsWith(prefix)||value.length>90000||!/^[A-Za-z0-9+/]+={0,2}$/.test(value.slice(prefix.length)))throw Error('Imagem JPEG inválida');
+ const raw=value.slice(prefix.length),b=Uint8Array.from(atob(raw),c=>c.charCodeAt(0));
+ if(b.length<20||b.length>65000||b[0]!==255||b[1]!==216||b.at(-2)!==255||b.at(-1)!==217)throw Error('Imagem JPEG inválida');
+ let i=2,w=0,h=0;while(i+3<b.length){if(b[i++]!==255)throw Error('JPEG inválido');while(b[i]===255)i++;const m=b[i++];if(m===218)break;
+  const n=b[i]*256+b[i+1];if(n<2||i+n>b.length)throw Error('JPEG inválido');
+  if([192,193,194].includes(m)){if(n<8)throw Error('JPEG inválido');h=b[i+3]*256+b[i+4];w=b[i+5]*256+b[i+6];}
+  i+=n;
+ }
+ if(!w||!h||w>1200||h>1200)throw Error('Dimensões da capa inválidas');return 'jpeg:'+raw;
+}
 function photoData(value){
+ if(typeof value==='string'&&value.startsWith('data:image/jpeg;base64,'))return jpegPhoto(value);
  if(typeof value!=='string'||!/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(value)||value.length>140000)throw Error('Imagem inválida');
  const bytes=atob(value.slice(23));if(bytes.length<20||bytes.length>102400||bytes.slice(0,4)!=='RIFF'||bytes.slice(8,12)!=='WEBP'||!['VP8 ','VP8L','VP8X'].includes(bytes.slice(12,16)))throw Error('Imagem WebP inválida');
  const len=bytes.charCodeAt(4)+bytes.charCodeAt(5)*256+bytes.charCodeAt(6)*65536+bytes.charCodeAt(7)*16777216;
@@ -90,7 +109,7 @@ function photoData(value){
  else if(kind==='VP8 '&&u(23)===157&&u(24)===1&&u(25)===42){width=(u(26)|u(27)<<8)&16383;height=(u(28)|u(29)<<8)&16383}
  if(!width||!height||width>1200||height>1200)throw Error('Dimensões da capa inválidas');return value.slice(23)
 }
-function imageResponse(b64){const binary=atob(b64);return new Response(Uint8Array.from(binary,c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/webp','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}})}
+function imageResponse(b64){const jpeg=b64.startsWith('jpeg:'),binary=atob(jpeg?b64.slice(5):b64);return new Response(Uint8Array.from(binary,c=>c.charCodeAt(0)),{headers:{'Content-Type':jpeg?'image/jpeg':'image/webp','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}})}
 async function invitation(e,g,u){
  if(!await authorized(e,g.id,u))throw Error('Acesso não ativo');
  await allowedGroup(e,g);
@@ -225,11 +244,11 @@ async function handler(r,e,ctx){
  if(!p.startsWith('/api/webhooks/')&&method==='POST'&&r.headers.get('Origin')!==e.PUBLIC_URL)return fail('Origem inválida',403);
  if(p==='/api/public'&&method==='GET'){
   const rows=await all(e,'SELECT * FROM products WHERE enabled=1 ORDER BY title');
-  const products=[];for(const x of rows){const gs=await Promise.all(listIds(x.group_ids).map(g=>one(e,'SELECT name,enabled FROM groups WHERE id=?',g)));if(gs.some(g=>!g?.enabled))continue;
-   products.push({id:x.id,title:x.title,description:x.description,regular:x.regular,amount:price(x),days:x.days,groups:gs.map(g=>g.name),provider:x.provider,available:live(e)&&readyProvider(e,x.provider)})}
+  const products=[];for(const x of rows){const gs=await Promise.all(listIds(x.group_ids).map(g=>one(e,'SELECT g.name,g.enabled,c.listed FROM groups g LEFT JOIN group_cards c ON c.group_id=g.id WHERE g.id=?',g)));if(gs.some(g=>!g?.enabled||g.listed===0))continue;
+   products.push({id:x.id,title:x.title,description:x.description,regular:x.regular,amount:price(x),days:x.days,groups:gs.map(g=>g.name),provider:x.provider,available:liveProvider(e,x.provider)})}
   const cards=await all(e,'SELECT g.id,g.name,g.enabled,c.description,c.updated,CASE WHEN c.photo_b64 IS NULL THEN 0 ELSE 1 END AS has_photo FROM group_cards c JOIN groups g ON g.id=c.group_id WHERE c.listed=1 ORDER BY g.name');
   const groups=cards.map(g=>({id:g.id,name:g.name,description:g.description,photo:g.has_photo?'/api/group-photo/'+encodeURIComponent(g.id)+'?v='+g.updated:null,plans:rows.filter(x=>listIds(x.group_ids).includes(g.id)).map(x=>products.find(p=>p.id===x.id)).filter(Boolean).map(({id,title,amount,days,available})=>({id,title,amount,days,available}))}));
-  return response({products,groups,results:await all(e,'SELECT title,from_day,to_day,wins,losses,source,note,created FROM results WHERE published=1 ORDER BY to_day DESC LIMIT 20'),nexo:policyUrl(e.NEXO_URL)||'',seller:{name:e.SELLER_NAME||'',support:e.SUPPORT_EMAIL||'',terms:policyUrl(e.TERMS_URL),privacy:policyUrl(e.PRIVACY_URL)}})
+  return response({products,groups,results:await all(e,'SELECT title,from_day,to_day,wins,losses,source,note,created FROM results WHERE published=1 ORDER BY to_day DESC LIMIT 20'),nexo:policyUrl(e.NEXO_URL)||'',seller:{name:commerce(e).seller,support:commerce(e).support,terms:policyUrl(commerce(e).terms),privacy:policyUrl(commerce(e).privacy)}})
  }
  if(p.startsWith('/api/group-photo/')&&method==='GET'){
   const id=decodeURIComponent(p.slice('/api/group-photo/'.length));const row=await one(e,'SELECT photo_b64 FROM group_cards WHERE group_id=? AND listed=1',id);
@@ -275,8 +294,8 @@ async function handler(r,e,ctx){
   if(!live(e))return fail('Vendas ainda não ativadas',503);
   if(await limited(e,'order:'+c.id,5,600))return fail('Aguarde antes de criar outro pedido',429);
   const b=await body(r);if(!email(b.email)||b.consent!==true)return fail('Informe e-mail válido e aceite as condições');
-  const x=await one(e,'SELECT * FROM products WHERE id=? AND enabled=1',String(b.product));if(!x||!readyProvider(e,x.provider))return fail('Oferta indisponível',409);
-  const gs=listIds(x.group_ids);for(const gid of gs){const g=await one(e,'SELECT * FROM groups WHERE id=?',gid);await allowedGroup(e,g)}
+  const x=await one(e,'SELECT * FROM products WHERE id=? AND enabled=1',String(b.product));if(!x||!liveProvider(e,x.provider))return fail('Oferta indisponível',409);
+  const gs=listIds(x.group_ids);for(const gid of gs){const g=await one(e,'SELECT g.*,c.listed FROM groups g LEFT JOIN group_cards c ON c.group_id=g.id WHERE g.id=?',gid);if(g?.listed===0)return fail('Oferta indisponível',409);await allowedGroup(e,g)}
   const id=uuid(),amount=price(x),t=now();
   await run(e,'INSERT INTO orders(id,product_id,title,email,telegram_id,telegram_name,amount,days,group_ids,provider,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)',id,x.id,x.title,b.email.trim().toLowerCase(),c.id,c.name,amount,x.days,x.group_ids,x.provider,t);
   let link;const back=e.PUBLIC_URL+'/?order='+id;
@@ -314,16 +333,57 @@ async function handler(r,e,ctx){
   if(!await session(r,e,'admin'))return fail('Acesso restrito',401);
   if(p==='/api/admin/data'&&method==='GET'){
    const orders=await all(e,'SELECT id,title,email,telegram_id,telegram_name,amount,status,provider,created,paid_at,review FROM orders ORDER BY created DESC LIMIT 200');
-   return response({products:await all(e,'SELECT * FROM products ORDER BY title'),groups:await all(e,'SELECT g.*,COALESCE(c.listed,0) AS listed,COALESCE(c.description,\'\') AS card_description,COALESCE(c.updated,0) AS card_updated,CASE WHEN c.photo_b64 IS NULL THEN 0 ELSE 1 END AS has_photo FROM groups g LEFT JOIN group_cards c ON c.group_id=g.id ORDER BY g.name'),links:await all(e,'SELECT * FROM signal_links'),owner:await one(e,'SELECT telegram_id FROM owner_reference WHERE id=1'),manual:await all(e,'SELECT * FROM manual_access ORDER BY granted_at DESC LIMIT 300'),emails:await all(e,'SELECT order_id,state,attempts FROM email_notices ORDER BY rowid DESC LIMIT 200'),orders,summary:await one(e,"SELECT COUNT(CASE WHEN status='paid' THEN 1 END) AS sales,COALESCE(SUM(CASE WHEN status='paid' THEN amount END),0) AS gross,COUNT(CASE WHEN status='pending' THEN 1 END) AS pending FROM orders"),active:await one(e,"SELECT COUNT(DISTINCT x.telegram_id) AS total FROM entitlements x JOIN orders o ON o.id=x.order_id WHERE o.status='paid' AND x.expires>?",now()),results:await all(e,'SELECT * FROM results ORDER BY created DESC LIMIT 100'),audit:await all(e,'SELECT * FROM audit ORDER BY id DESC LIMIT 40'),config:{sales:live(e),guard:guard(e),email:emailReady(e),guardBot:Boolean(e.TG_BOT_TOKEN&&e.TG_WEBHOOK_SECRET),telegram:Boolean(e.TG_BOT_TOKEN&&e.TG_WEBHOOK_SECRET&&e.TG_CLIENT_ID&&e.TG_CLIENT_SECRET),mp:readyProvider(e,'mp'),infinite:readyProvider(e,'infinite')}})
+   return response({products:await all(e,'SELECT * FROM products ORDER BY title'),groups:await all(e,'SELECT g.*,COALESCE(c.listed,0) AS listed,COALESCE(c.description,\'\') AS card_description,COALESCE(c.updated,0) AS card_updated,CASE WHEN c.photo_b64 IS NULL THEN 0 ELSE 1 END AS has_photo FROM groups g LEFT JOIN group_cards c ON c.group_id=g.id ORDER BY g.name'),links:await all(e,'SELECT * FROM signal_links'),owner:await one(e,'SELECT telegram_id FROM owner_reference WHERE id=1'),manual:await all(e,'SELECT * FROM manual_access ORDER BY granted_at DESC LIMIT 300'),emails:await all(e,'SELECT order_id,state,attempts FROM email_notices ORDER BY rowid DESC LIMIT 200'),orders,summary:await one(e,"SELECT COUNT(CASE WHEN status='paid' THEN 1 END) AS sales,COALESCE(SUM(CASE WHEN status='paid' THEN amount END),0) AS gross,COUNT(CASE WHEN status='pending' THEN 1 END) AS pending FROM orders"),active:await one(e,"SELECT COUNT(DISTINCT x.telegram_id) AS total FROM entitlements x JOIN orders o ON o.id=x.order_id WHERE o.status='paid' AND x.expires>?",now()),results:await all(e,'SELECT * FROM results ORDER BY created DESC LIMIT 100'),audit:await all(e,'SELECT * FROM audit ORDER BY id DESC LIMIT 40'),config:{sales:live(e),guard:guard(e),email:emailReady(e),guardBot:Boolean(e.TG_BOT_TOKEN&&e.TG_WEBHOOK_SECRET),telegram:Boolean(e.TG_BOT_TOKEN&&e.TG_WEBHOOK_SECRET&&e.TG_CLIENT_ID&&e.TG_CLIENT_SECRET),mp:readyProvider(e,'mp'),mpTest:Boolean(e.MP_TEST_TOKEN),infinite:readyProvider(e,'infinite'),approvedProviders:commerce(e).providers}})
   }
   if(p.startsWith('/api/admin/group-photo/')&&method==='GET'){const id=decodeURIComponent(p.slice('/api/admin/group-photo/'.length));const row=await one(e,'SELECT photo_b64 FROM group_cards WHERE group_id=?',id);return row?.photo_b64?imageResponse(row.photo_b64):fail('Imagem não encontrada',404)}
   if(method!=='POST')return fail('Rota inexistente',404);
-  const b=await body(r,p==='/api/admin/group-card'?145000:25000);
+  const b=await body(r,['/api/admin/group-card','/api/admin/group-offer'].includes(p)?145000:25000);
   if(p==='/api/admin/group-connection'){
    const g=await one(e,'SELECT * FROM groups WHERE id=?',String(b.id));if(!g)return fail('Grupo não encontrado',404);
    if(b.enabled===true){const status=await connection(e,g);if(!status.ok)return fail(status.reason,409);await run(e,'UPDATE groups SET enabled=1 WHERE id=?',g.id);await audit(e,'grupo_conectado',g.id);return response({ok:true,enabled:true})}
    if(b.enabled===false){if(await paidActive(e,g.id))return fail('Há assinantes ativos. Oculte a vitrine em vez de desativar convites.',409);await run(e,'UPDATE groups SET enabled=0 WHERE id=?',g.id);await audit(e,'grupo_pausado',g.id);return response({ok:true,enabled:false})}
    const check=await connection(e,g);return response(check);
+  }
+  if(p==='/api/admin/group-offer'){
+   const g=await one(e,'SELECT * FROM groups WHERE id=?',String(b.id));if(!g)return fail('Grupo não encontrado',404);
+   const old=await one(e,'SELECT * FROM group_cards WHERE group_id=?',g.id);
+   const name=str(b.name,80),description=String(b.description??'').trim();
+   if(description.length>240)return fail('Descrição de até 240 caracteres');
+   let photo=old?.photo_b64||null;
+   try{if(b.photo!==undefined)photo=b.photo===null?null:photoData(b.photo)}catch{return fail('Foto inválida. Selecione novamente uma imagem JPG, PNG ou WebP.')}
+   const updated=Math.max(Date.now(),Number(old?.updated||0)+1),listed=b.listed===true?1:0;
+   const stm=[q(e,'UPDATE groups SET name=? WHERE id=?',name,g.id),q(e,'INSERT INTO group_cards(group_id,listed,description,photo_b64,updated) VALUES(?,?,?,?,?) ON CONFLICT(group_id) DO UPDATE SET listed=excluded.listed,description=excluded.description,photo_b64=excluded.photo_b64,updated=excluded.updated',g.id,listed,description,photo,updated)];
+   let productId=null;
+   if(b.plan!==undefined){
+    const p=b.plan;if(!p||typeof p!=='object')return fail('Plano inválido');
+    productId=String(p.id||'vip-'+g.id);
+    if(productId.length>120)return fail('Plano inválido');
+    const prior=await one(e,'SELECT * FROM products WHERE id=?',productId);
+    if(prior){const ids=listIds(prior.group_ids);if(ids.length!==1||ids[0]!==g.id)return fail('Plano vinculado a outros grupos; edite em Planos combinados.',409)}
+    else if(productId!=='vip-'+g.id)return fail('Plano não encontrado',404);
+    const title=str(p.title,100),regular=num(p.regular,100,10000000),promo=p.promo==null?null:num(p.promo,100,regular),days=num(p.days,1,3650);
+    if(!['mp','infinite'].includes(p.provider)||p.promo_on&&!promo)return fail('Oferta inválida');
+    const end=p.promo_end==null?null:num(p.promo_end,1,4102444800);
+    stm.push(q(e,'INSERT INTO products(id,title,description,regular,promo,promo_end,promo_on,days,group_ids,provider,enabled) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,regular=excluded.regular,promo=excluded.promo,promo_end=excluded.promo_end,promo_on=excluded.promo_on,days=excluded.days,provider=excluded.provider,enabled=excluded.enabled',productId,title,description||title,regular,promo,end,p.promo_on?1:0,days,JSON.stringify([g.id]),p.provider,p.enabled?1:0));
+   }
+   stm.push(q(e,'INSERT INTO audit(at,event,detail) VALUES(?,?,?)',now(),'vip_configurado',g.id));
+   await e.DB.batch(stm);
+   return response({ok:true,has_photo:Boolean(photo),updated,product_id:productId});
+  }
+  if(p==='/api/admin/payment-check'){
+   if(b.provider!=='mp')return fail('Selecione Mercado Pago');
+   if(b.test===true){
+    if(!e.MP_TEST_TOKEN)return fail('Credencial de teste não cadastrada',409);
+    const id='nexo-test-'+uuid();
+    const pref=await mp({...e,MP_ACCESS_TOKEN:e.MP_TEST_TOKEN},'/checkout/preferences',{method:'POST',headers:{'X-Idempotency-Key':id},body:JSON.stringify({items:[{id:'test',title:'Teste de integração NEXO (sem acesso VIP)',currency_id:'BRL',quantity:1,unit_price:1}],external_reference:id})});
+    const url=safeUrl(pref.sandbox_init_point,['mercadopago.com.br','mercadopago.com']);
+    if(!url)return fail('Provedor não retornou um checkout de teste',409);
+    return response({ok:true,url,test:true});
+   }
+   if(!readyProvider(e,'mp'))return fail('Credenciais de produção pendentes',409);
+   const account=await mp(e,'/users/me',{method:'GET'});
+   if(String(account.id)!==String(e.MP_COLLECTOR_ID))return fail('Conta recebedora não corresponde à credencial cadastrada',409);
+   return response({ok:true,account:'••••'+String(account.id).slice(-4)});
   }
   if(p==='/api/admin/group-card'){
    const g=await one(e,'SELECT id FROM groups WHERE id=?',String(b.id));if(!g)return fail('Grupo não encontrado',404);

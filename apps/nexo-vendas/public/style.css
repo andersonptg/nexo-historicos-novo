@@ -28,3 +28,14 @@
 .group-toggle.on .toggle-dot{background:var(--mint)}
 .cover-preview{width:100%;aspect-ratio:16/9;object-fit:cover;border:1px solid var(--line);border-radius:10px}
 @media(max-width:740px){.group-card-body{padding:15px}.admin-groups{grid-template-columns:1fr}.group-toggle{min-width:104px}.section-head .primary{max-width:100%}}
+
+/* V198 unified VIP editor */
+.cover-editor{display:grid;gap:10px;padding:12px;border:1px solid var(--line,#3c3b43);border-radius:14px}
+.cover-editor .cover-preview{width:100%;aspect-ratio:16/9;object-fit:contain;background:#17171c}
+.cover-pick{padding:12px;display:grid;gap:8px;border:1px solid var(--line,#3c3b43);border-radius:12px;font-weight:600}
+.cover-pick input{width:100%;max-width:100%}
+.vip-plan-fields{min-width:0;margin:0;padding:12px;border:1px solid var(--line,#3c3b43);border-radius:12px}
+.vip-plan-fields:disabled{opacity:.6}
+.vip-price-summary{display:grid;gap:6px;padding:10px 0}
+details.panel>summary{cursor:pointer;font-weight:700}
+details.panel>.grid{margin-top:12px}
