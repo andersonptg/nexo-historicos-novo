@@ -20,6 +20,10 @@ def now():return int(time.time())
 def schema(db):
  db.execute('CREATE TABLE IF NOT EXISTS photo_v63(seq INTEGER,chat TEXT,minute INTEGER,created INTEGER,entry_created INTEGER,reply INTEGER,bot TEXT,state TEXT,PRIMARY KEY(seq,chat))')
  db.execute('CREATE TABLE IF NOT EXISTS photo_v98_cache(seq INTEGER,chat TEXT,png BLOB,retry_at INTEGER DEFAULT 0,PRIMARY KEY(seq,chat))')
+ if 'visual_version' not in [r[1] for r in db.execute('PRAGMA table_info(photo_v98_cache)')]:
+  try:db.execute('ALTER TABLE photo_v98_cache ADD COLUMN visual_version INTEGER NOT NULL DEFAULT 0')
+  except sqlite3.OperationalError:
+   if 'visual_version' not in [r[1] for r in db.execute('PRAGMA table_info(photo_v98_cache)')]:raise
 def identity(cfg):return hashlib.sha256(str(cfg.get('botToken') or '').encode()).hexdigest()
 def enqueue(db,cfg,w,white,chat):
  if not cfg.get('config',{}).get('captureEnabled') or not white or int(white.get('number',-1))!=0:return
@@ -41,7 +45,9 @@ def triplet(path,game,seq,minute):
  return rows
 def eligible(cfg,job,m):
  c=cfg.get('config',{})
- return c.get('enabled') is True and c.get('captureEnabled') is True and identity(cfg)==job['bot'] and job['chat'] in m.v62.destinations(cfg,m.recipients(cfg),job['entry_created'])
+ targets=m.recipients(cfg)
+ if hasattr(m,'v62'):targets=m.v62.destinations(cfg,targets,job['entry_created'])
+ return c.get('enabled') is True and c.get('captureEnabled') is True and identity(cfg)==job['bot'] and job['chat'] in targets
 def setstate(db,j,s):
  with db:db.execute('UPDATE photo_v63 SET state=? WHERE seq=? AND chat=?',(s,j['seq'],j['chat']))
 def retry_delay(exc):
@@ -73,7 +79,7 @@ def cycle(m,game,api):
   cfg=m.remote(api+'/sync')
   for j in jobs:
    if not eligible(cfg,j,m):report(game,j['seq'],'destino ou captura nao autorizado');setstate(db,j,'cancelled');continue
-   cached=db.execute('SELECT png FROM photo_v98_cache WHERE seq=? AND chat=?',(j['seq'],j['chat'])).fetchone()
+   cached=db.execute('SELECT png FROM photo_v98_cache WHERE seq=? AND chat=? AND visual_version=188',(j['seq'],j['chat'])).fetchone()
    render_started=time.monotonic()
    try:
     if cached and cached['png'] is not None:image=bytes(cached['png'])
@@ -81,10 +87,10 @@ def cycle(m,game,api):
      rows=triplet(m.ORIGINAL,game,j['seq'],j['minute'])
      if not rows:report(game,j['seq'],'aguardando exatamente a proxima pedra');continue
      result=m.remote(api+'/photo-v63',{'seq':j['seq'],'minute':j['minute'],'rows':rows})
-     if result.get('seq')!=j['seq']:raise ValueError('seq')
+     if result.get('seq')!=j['seq'] or result.get('visualVersion')!=188:raise ValueError('captura V188 ainda nao publicada')
      image=base64.b64decode(result['photo'],validate=True)
      if not image.startswith(b'\x89PNG\r\n\x1a\n') or len(image)>4000000:raise ValueError('PNG')
-     with db:db.execute('INSERT OR REPLACE INTO photo_v98_cache VALUES(?,?,?,0)',(j['seq'],j['chat'],image))
+     with db:db.execute('INSERT OR REPLACE INTO photo_v98_cache(seq,chat,png,retry_at,visual_version) VALUES(?,?,?,0,188)',(j['seq'],j['chat'],image))
    except Exception as e:
     report(game,j['seq'],'renderizador/fonte: '+error_label(e));continue
    rendered_s=time.monotonic()-render_started
@@ -101,7 +107,7 @@ def cycle(m,game,api):
     from nexo_brabet_capture import telegram_send_photo
     with tempfile.TemporaryDirectory() as td:
      p=Path(td)/'historico.png';p.write_bytes(image)
-     c=fresh['config'];ok=telegram_send_photo(fresh['botToken'],j['chat'],p,str(c.get('captureCaption') or '')[:900],j['reply'] if c.get('replyToEntry') else None)
+     c=fresh['config'];ok=telegram_send_photo(fresh['botToken'],j['chat'],p,str(c.get('captureCaption') or ('GREEN BRABET · histórico confirmado' if game=='brabet-double' else ''))[:900],j['reply'] if c.get('replyToEntry') else None)
     setstate(db,j,'sent' if ok else 'uncertain')
     print(game,'captura',j['seq'],'entregue' if ok else 'incerta','| fila_s',max(0,now()-j['created']),'| render_s',round(rendered_s,2),'| sync_s',round(sync_s,2),'| telegram_s',round(time.monotonic()-send_started,2),flush=True)
     try:m.remote(api+'/capture-status',{'running':True,'last':'Captura real enviada' if ok else 'Entrega incerta'})

@@ -1,3 +1,4 @@
+import {liveCapturePage} from './nexo-live-capture-v188.js';
 // NEXO_V158_PLATAFORMAS
 import {voiceModelV1025} from "./nexo-voice-model-v1025.js";
 import {platformsPublic} from "./plataformas-v158.js";
@@ -311,6 +312,8 @@ export default {
  async fetch(request,env){
   const url=new URL(request.url);const path=url.pathname;
   try{
+   if(path==='/api/public/capture-version-v188'&&request.method==='GET')return out({ok:true,visualVersion:188});
+   const nx188Capture=await liveCapturePage(request,env,url);if(nx188Capture)return nx188Capture;
    if(path.startsWith("/api/nexo-voice-model-v1026/"))return await voiceModelV1025(request,url);
    const nx159Reply=await membersRoute(request,env,url);if(nx159Reply)return nx159Reply;
    const nx105Season=await seasonPublic(request,env,url);if(nx105Season)return nx105Season;

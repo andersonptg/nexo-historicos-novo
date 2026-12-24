@@ -1,0 +1,10 @@
+/* Crop geometry only; colors, borders, logos and transparent hours come from the actual site CSS. */
+html,body.n67 {margin:0!important;padding:0!important;min-height:0!important;overflow:visible!important;}
+body.n67 #n67-history {margin:0!important;padding:0!important;display:block!important;width:auto!important;}
+html body.n67 #nx188-capture {box-sizing:border-box!important;display:block!important;width:600px!important;max-width:none!important;margin:0!important;padding:28px 16px 18px!important;overflow:visible!important;position:relative!important;}
+html body.n67 #nx188-capture[data-mode="single"] {width:300px!important;}
+html body.n67 #nx188-capture #nx6-grid {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important;margin:0!important;padding:0!important;overflow:visible!important;}
+html body.n67 #nx188-capture[data-mode="single"] #nx6-grid {grid-template-columns:minmax(0,1fr)!important;}
+html body.n67 #nx188-capture .n67-stone {display:flex!important;flex-direction:column!important;align-items:center!important;gap:8px!important;}
+html body.n67 #nx188-capture .n67-stone-tile {max-width:none!important;width:100%!important;height:auto!important;aspect-ratio:1!important;font-size:44px!important;transform:none!important;animation:none!important;}
+html body.n67 #nx188-capture .n67-stone-time {font-size:23px!important;line-height:1.25!important;}

@@ -1,3 +1,4 @@
+import {captureLive} from './nexo-live-capture-v188.js';
 // NEXO_V96_CORES_FAST
 // NEXO_CAPTURA_409_V81
 // NEXO_BLITZ_DESTINOS_V79
@@ -46,21 +47,7 @@ export function renderMarkup(r,css,white){
 }
 async function screenshot(env,r){
  if(!valid(r))throw Error('Rodada inválida');
- if(typeof env.NEXO_COLORS_BROWSER?.quickAction!=='function')throw Error('Browser Run não disponível');
- const meta=captureMeta(r.gameId||r.game_id||'blitz-double');
- const css=await (await asset(env,'nexo-registro-v4.css')).text();let white='';
- if(wheelAround(r.number).includes(0)){
-  const img=new Uint8Array(await (await asset(env,meta.whiteAsset)).arrayBuffer());
-  if(img.length<8||img[0]!==137||img[1]!==80||img.length>2000000)throw Error('Imagem original do Branco inválida');
-  white='data:image/png;base64,'+base64(img);
- }
- const row={...r,gameId:meta.gameId};
- const res=await env.NEXO_COLORS_BROWSER.quickAction('screenshot',{html:renderMarkup(row,css,white),selector:'#nxr-panel',viewport:{width:720,height:720,deviceScaleFactor:2},screenshotOptions:{type:'png'}});
- if(!res.ok)throw Error('Browser Run HTTP '+res.status);
- const bytes=new Uint8Array(await res.arrayBuffer());
- if(bytes.length<100||bytes[0]!==137||bytes[1]!==80||bytes[2]!==78||bytes[3]!==71)throw Error('Captura não retornou PNG');
- const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);if(view.getUint32(16)<1200||view.getUint32(20)<300)throw Error('Captura fora das dimensões esperadas');
- return bytes;
+ return captureLive(env,'blitz-double',[r]);
 }
 const json=(o,status=200)=>new Response(JSON.stringify(o),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
 export async function captureAdmin(req,env,path,latest){
@@ -98,7 +85,7 @@ export async function captureResult(env,evt,{groups,sent,send,reply}){
  }
  if(!pending.length){if(delayed)return 'retry';await put(env,STATUS,{seq:evt.seq,state:'duplicate',at:fresh()});return;}
  let bytes;
- try{const old=await env.R2.get(stem+'.png');bytes=old?new Uint8Array(await old.arrayBuffer()):await screenshot(env,evt);if(!old)await env.R2.put(stem+'.png',bytes,{httpMetadata:{contentType:'image/png'}});}
+ try{const old=await env.R2.get(stem+'.v188.png');bytes=old?new Uint8Array(await old.arrayBuffer()):await screenshot(env,evt);if(!old)await env.R2.put(stem+'.v188.png',bytes,{httpMetadata:{contentType:'image/png'}});}
  catch(e){await put(env,STATUS,{seq:evt.seq,state:'capture_failed',at:fresh(),detail:String(e.message).slice(0,150)});return 'retry';}
  const results=await Promise.all(pending.map(async chat=>{
   if(fresh()-evt.at>RETRY_AGE||!(await get(env,CONFIG,{})).enabled)return 'skipped';

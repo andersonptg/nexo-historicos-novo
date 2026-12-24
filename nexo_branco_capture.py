@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Isolated Branco VIP capture observer. No Cores engine modifications."""
-import argparse, io, json, os, signal, sys, time, urllib.request, urllib.error, urllib.parse
+import argparse, base64, io, json, os, signal, sys, time, urllib.request, urllib.error, urllib.parse
 from pathlib import Path
 from datetime import datetime
 
@@ -34,14 +34,14 @@ def ingest_token():
 
 
 def get_json(path,protected=False):
-    headers={'Accept':'application/json','Cache-Control':'no-cache'}
+    headers={'Accept':'application/json','Cache-Control':'no-cache','User-Agent':'NEXO-Branco-Termux/1.0'}
     if protected:headers['Authorization']='Bearer '+ingest_token()
     req=urllib.request.Request(site()+path,headers=headers)
     with urllib.request.urlopen(req,timeout=18) as resp:return json.load(resp)
 
 
 def post_json(path,data,protected=True):
-    h={'Content-Type':'application/json'}
+    h={'Content-Type':'application/json','User-Agent':'NEXO-Branco-Termux/1.0'}
     if protected:h['Authorization']='Bearer '+ingest_token()
     req=urllib.request.Request(site()+path,data=json.dumps(data).encode(),headers=h,method='POST')
     with urllib.request.urlopen(req,timeout=20) as resp:return json.load(resp)
@@ -109,6 +109,8 @@ def telegram_send_photo(token,chat_id,photo,caption):
     with urllib.request.urlopen(req,timeout=45) as resp:return json.load(resp).get('ok',False)
 
 
+import nexo_v62_private as v62 # NEXO_V62_BRANCOS
+
 def destinations(info):
     targets=[]
     owner=str(info.get('ownerId') or '')
@@ -116,7 +118,7 @@ def destinations(info):
     for group in info.get('groups',[]):
         if group.get('selected') and group.get('admin') and str(group.get('id')) not in targets:
             targets.append(str(group['id']))
-    return targets
+    return v62.destinations(info,targets)
 
 
 def saved():
@@ -148,9 +150,16 @@ def cycle():
             # Wait for next round. Do not send an incomplete triplet.
             continue
         file=OUT/f'branco_{seq}.png'
-        create_image(triplet,file)
-        targets=destinations(cfg)
-        if not targets:return 'sem destinos selecionados no Branco VIP'
+        # Production always obtains a browser screenshot of the real NEXO page.
+        result=post_json('/api/branco-vip/photo-v63',{'seq':seq,'minute':int(triplet[1]['minute_epoch']),'rows':triplet})
+        if result.get('seq')!=seq or result.get('visualVersion')!=188:raise ValueError('Captura V188 indisponivel')
+        image=base64.b64decode(result['photo'],validate=True)
+        if not image.startswith(b'\x89PNG\r\n\x1a\n') or not 100<=len(image)<=4000000:raise ValueError('PNG invalido')
+        file.write_bytes(image)
+        targets=v62.destinations(cfg,destinations(cfg),at//1000)
+        if not targets:
+            if cfg.get('config',{}).get('privateOnly') and (v62.state(cfg)['paused'] or at//1000<v62.state(cfg)['since']):continue
+            return 'sem destinos selecionados no Branco VIP'
         done=set(history.get(ident,[]))
         for chat in targets:
             if chat in done:continue
