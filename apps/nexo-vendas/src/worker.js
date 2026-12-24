@@ -18,7 +18,8 @@ function response(data,status=200,headers={}){return new Response(JSON.stringify
 const fail=(message,status=400)=>response({error:message},status);
 const redirect=(to,headers={})=>new Response(null,{status:303,headers:{Location:to,'Cache-Control':'no-store',...headers}});
 async function body(r,max=25000){if(!r.headers.get('Content-Type')?.includes('application/json'))throw Error('JSON obrigatório');const n=Number(r.headers.get('Content-Length')||0);if(n>max)throw Error('Solicitação muito grande');const text=await r.text();if(text.length>max)throw Error('Solicitação muito grande');return JSON.parse(text)}
-async function api(url,opt={}){const r=await fetch(url,{...opt,redirect:'error',signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Falha na integração externa: '+r.status);return r.json()}
+// Compatibility date 2026-12-01: manual returns redirects without following them. Non-2xx is always rejected.
+async function api(url,opt={}){const r=await fetch(url,{...opt,redirect:'manual',signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Falha na integração externa: '+r.status);return r.json()}
 class TelegramError extends Error{
  constructor(method,code){super('Telegram '+method+': '+code);this.method=method;this.code=code}
 }
@@ -30,7 +31,7 @@ const tg=async(e,m,data)=>{
  const timer=setTimeout(()=>{expired=true;controller.abort()},12000);
  try{
   let r;
-  try{r=await fetch('https://api.telegram.org/bot'+token+'/'+m,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(data),redirect:'error',signal:controller.signal})}
+  try{r=await fetch('https://api.telegram.org/bot'+token+'/'+m,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(data),redirect:'manual',signal:controller.signal})}
   catch{throw new TelegramError(m,expired?'tempo limite':'falha de rede')}
   if(!r.ok)throw new TelegramError(m,'HTTP '+r.status);
   let j;

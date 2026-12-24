@@ -143,3 +143,29 @@ test('V196 diagnóstico indica etapa e HTTP sem expor token, nunca liga se Teleg
   globalThis.fetch=async()=>new Response('invalid json');d=await (await post(e,'/api/admin/group-connection',{id:'g1'},h)).json();assert.equal(d.reason,'Telegram getMe: resposta inválida');
  }finally{globalThis.fetch=orig}
 });
+
+test('V197 compatibilidade Cloudflare: todas as consultas Telegram usam manual e rejeitam redirecionamento',async()=>{
+ const e=env();group(e);e.db.exec('UPDATE groups SET enabled=0');const h={Cookie:await cookie(e,'admin')};const orig=globalThis.fetch;
+ let calls=[];
+ try{
+  globalThis.fetch=async(url,opt)=>{
+   assert.equal(opt.redirect,'manual');const m=url.split('/').pop();calls.push(m);
+   const result=m==='getMe'?{id:1}:m==='getChat'?{type:'supergroup'}:m==='getChatMember'?{status:'administrator',can_invite_users:true,can_restrict_members:true}:{url:origin+'/api/webhooks/telegram',allowed_updates:['chat_join_request','chat_member']};
+   return new Response(JSON.stringify({ok:true,result}));
+  };
+  let r=await post(e,'/api/admin/group-connection',{id:'g1',enabled:true},h);assert.equal(r.status,200);assert.deepEqual(calls,['getMe','getChat','getChatMember','getWebhookInfo']);
+  e.db.exec('UPDATE groups SET enabled=0');calls=[];
+  globalThis.fetch=async(url,opt)=>{assert.equal(opt.redirect,'manual');calls.push(url.split('/').pop());return new Response(null,{status:302,headers:{Location:'https://example.invalid/redirect'}})};
+  r=await post(e,'/api/admin/group-connection',{id:'g1',enabled:true},h);assert.equal(r.status,409);
+  assert.equal((await r.json()).error,'Telegram getMe: HTTP 302');assert.deepEqual(calls,['getMe']);assert.equal(e.db.prepare('SELECT enabled FROM groups').get().enabled,0);
+ }finally{globalThis.fetch=orig}
+});
+test('V197 provedores também não seguem redirecionamentos com credenciais',async()=>{
+ const e=env();order(e,'o1','infinite');const orig=globalThis.fetch;let calls=0;
+ try{
+  globalThis.fetch=async(url,opt)=>{calls++;assert.equal(opt.redirect,'manual');return new Response(null,{status:302,headers:{Location:'https://example.invalid/redirect'}})};
+  const h={Cookie:await cookie(e,'client',{id:'42',name:'Test'})};
+  const r=await post(e,'/api/orders/check',{order:'o1',payment_id:'123',transaction_nsu:'nsu',slug:'slug'},h);
+  assert.ok(calls>=1);assert.equal(calls,1);assert.notEqual(e.db.prepare("SELECT status FROM orders WHERE id='o1'").get().status,'paid');
+ }finally{globalThis.fetch=orig}
+});
