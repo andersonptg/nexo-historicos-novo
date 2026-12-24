@@ -17,7 +17,7 @@ function fake(){
  const env={NEXO_V1_INGEST_TOKEN:secret,R2:{get:async key=>records.has(key)?{json:async()=>records.get(key)}:null},ASSETS:{fetch:async req=>{assert.equal(new URL(req.url).pathname,'/historicos.html');return new Response(page);}}};
  env.NEXO_COLORS_BROWSER={quickAction:async (type,options)=>{
   assert.equal(type,'screenshot');assert.equal(options.selector,signatureSelector);assert.equal(options.waitForSelector.selector,signatureSelector);assert.equal('html' in options,false);
-  assert.ok(options.url.startsWith('https://nexo-historicos-novo.lipesanderson.workers.dev/historicos.html?'));
+  assert.ok(options.url.startsWith('https://nexo-historicos-novo.nexopro.workers.dev/historicos.html?'));
   assert.ok(!options.url.includes(secret));
   const url=new URL(options.url),r=await liveCapturePage(new Request(url),env,url);
   assert.equal(r.status,200);const html=await r.text();

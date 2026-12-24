@@ -7,7 +7,7 @@ from datetime import datetime
 HOME=Path.home(); BASE=HOME/'nexo_novo_v1'
 DATA=HOME/'nexo_v1_dados'; ROOT=DATA/'branco_capture_v2'; PID=ROOT/'observer.pid'
 LOG=ROOT/'observer.log'; CACHE=ROOT/'processed.json'; OUT=ROOT/'images'
-DEFAULT_SITE='https://nexo-historicos-novo.lipesanderson.workers.dev'
+DEFAULT_SITE='https://nexo-historicos-novo.nexopro.workers.dev'
 
 
 def bootstrap():
@@ -21,6 +21,7 @@ def site():
         if p.is_file():
             candidate=p.read_text().strip()
             if candidate.startswith('https://') and candidate.endswith('.workers.dev'):
+                if candidate.rstrip('/') == 'https://nexo-historicos-novo.lipesanderson.workers.dev':return DEFAULT_SITE
                 return candidate.rstrip('/')
     return DEFAULT_SITE
 

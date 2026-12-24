@@ -2,7 +2,7 @@
    The capture view uses the history's actual shared stone DOM and current CSS.
    Short-lived signed URLs authorize only specific confirmed results; no secrets or user sessions in the page. */
 import {seasonPublic} from './nexo-season-v105-server.js';
-const ORIGIN='https://nexo-historicos-novo.lipesanderson.workers.dev';
+const ORIGIN='https://nexo-historicos-novo.nexopro.workers.dev';
 const PATH='/historicos.html', WINDOW=1800, TTL=90;
 const now=()=>Math.floor(Date.now()/1000);
 const keys={'blitz-double':'nexo-v1/games/blitz-double/latest.json','brabet-double':'nexo-cloud-v5/games/brabet-double/history.json'};

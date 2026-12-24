@@ -312,7 +312,7 @@ export default {
  async fetch(request,env){
   const url=new URL(request.url);const path=url.pathname;
   try{
-   if(path==='/api/public/capture-version-v188'&&request.method==='GET')return out({ok:true,visualVersion:188});
+   if(path==='/api/public/capture-version-v188'&&request.method==='GET')return out({ok:true,visualVersion:188,revision:'188c'});
    const nx188Capture=await liveCapturePage(request,env,url);if(nx188Capture)return nx188Capture;
    if(path.startsWith("/api/nexo-voice-model-v1026/"))return await voiceModelV1025(request,url);
    const nx159Reply=await membersRoute(request,env,url);if(nx159Reply)return nx159Reply;
