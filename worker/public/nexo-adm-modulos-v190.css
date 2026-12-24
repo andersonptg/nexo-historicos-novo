@@ -1,0 +1,19 @@
+/* V190 — module navigation reuses the existing secondary menu. */
+html body #nexo-cores-menu.nx190-module-menu{position:static!important;inset:auto!important;max-width:none!important;width:100%!important;margin:0 0 16px!important;padding:13px!important;display:grid!important;gap:10px!important;z-index:auto!important;background:var(--nx190-bg,#111c2d)!important;border:1px solid var(--nx190-border,#384c68)!important;border-radius:14px!important;color:var(--nx190-text,#eaf2ff)!important;box-shadow:none!important;transform:none!important;}
+html body #nexo-cores-menu.nx190-module-menu[hidden]{display:none!important;}
+.nx190-module-title{font-size:1rem;margin:0!important;color:inherit;}
+.nx190-subnav,.nx190-quick,.nx190-module-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-width:0;}
+html body .nx190-tab,html body .nx190-shortcut{display:flex;align-items:center;justify-content:center;min-height:43px;min-width:0;white-space:normal;text-align:center;border:1px solid var(--nx190-border,#3b5270);border-radius:10px;background:var(--nx190-surface,#16283c);color:var(--nx190-text,#eaf2ff);font:650 .82rem/1.25 system-ui,sans-serif;padding:8px;text-decoration:none;box-shadow:none;cursor:pointer;}
+html body .nx190-tab.nx190-active{border-color:#7abefa!important;box-shadow:inset 0 0 0 1px #7abefa;background:var(--nx190-selected,#233f5d)!important;}
+.nx190-tg-top{display:grid;gap:14px;min-width:0;margin:10px 0 16px;}
+.nx190-tg-top .cards{margin:0!important;}
+.nx190-tg-panel{scroll-margin-top:20px!important;min-width:0;margin:0!important;}
+.nx190-tg-panel .actions{flex-wrap:wrap;}
+.nx190-tg-panel #bot-activate,.nx190-tg-panel #bot-deactivate{min-height:46px;flex:1 1 140px;font-weight:750;}
+.nx190-info{font-size:.85rem;color:var(--nx190-muted,#a6b8d0);line-height:1.45;margin:7px 0;}
+.nx190-home-modules{display:grid;gap:10px;margin:12px 0}
+.nx190-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+html body #tabs.nx190-white-tabs{display:flex!important;flex-wrap:wrap!important;gap:7px!important;align-items:stretch!important;}
+html body #tabs.nx190-white-tabs button[data-tab]{min-height:42px;flex:1 1 120px;white-space:normal;}
+html:is([data-theme=light],[data-nexo-theme=light]) body,body:is(.npro-light,.light,.theme-light,[data-theme=light]){--nx190-bg:#f8fbff;--nx190-surface:#edf4ff;--nx190-selected:#d4e7ff;--nx190-text:#172842;--nx190-border:#b8c7df;--nx190-muted:#495c76}
+@media(max-width:500px){.nx190-subnav,.nx190-quick{grid-template-columns:repeat(2,minmax(0,1fr))}.nx190-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
