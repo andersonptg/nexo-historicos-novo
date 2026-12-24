@@ -1,0 +1,8 @@
+/* Only loaded by the four administrative pages. Existing controls stay intact. */
+#v5-dock.nx194-sales-dock{grid-template-columns:repeat(var(--nx194-count,8),minmax(66px,1fr))!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:thin;overscroll-behavior-x:contain}
+#nx194-sales-dock-item{min-width:66px;white-space:nowrap;touch-action:manipulation}
+#nx194-sales-dock-item .nx194-sales-icon{display:grid!important;place-items:center;background:radial-gradient(circle,#47dba633,#47dba608);border:1px solid #4ad7a36b;border-radius:12px;color:#52e0aa}
+#nx194-sales-dock-item .nx194-bag{position:relative;display:block;width:46%;height:40%;border:2px solid currentColor;border-radius:4px;box-shadow:0 0 10px #34d39940}
+#nx194-sales-dock-item .nx194-bag::before{content:"";position:absolute;width:50%;height:55%;left:25%;top:-50%;border:2px solid currentColor;border-bottom:0;border-radius:6px 6px 0 0}
+#nx194-sales-dock-item:focus-visible{outline:2px solid #52e0aa;outline-offset:-2px}
+@media(min-width:900px){#v5-dock.nx194-sales-dock{grid-template-columns:repeat(var(--nx194-count,8),minmax(0,1fr))!important}}

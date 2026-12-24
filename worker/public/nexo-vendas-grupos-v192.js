@@ -16,27 +16,62 @@ function normalize(rows,owners){
 }
 function start(w){
  const d=w.document;
+ const get=async path=>{const res=await w.fetch(path,{credentials:'same-origin',cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);const x=await res.json();if(x.ok===false)throw Error('ADM indisponível');return x};
+ const collect=async()=>{const results=await Promise.allSettled(routes.map(async([robot,path])=>({robot,data:await get(path)})));const owners=await Promise.allSettled(ownerRoutes.map(get));const payload=normalize(results.filter(x=>x.status==='fulfilled').map(x=>x.value),owners.filter(x=>x.status==='fulfilled').map(x=>x.value));return {payload,failures:results.filter(x=>x.status==='rejected').length}};
+ let win=null,payload=null,ready=false,syncing=false,auth=false,validating=false,bridgeDone=false;
+ let msg=null,area=null,copy=null,button=null;
+ const report=v=>{if(msg)msg.textContent=v};
+ function send(){if(win&&ready&&payload)win.postMessage({type:'NX192_GROUPS',payload},SALES)}
+ function sizeDock(){const dock=d.getElementById('v5-dock');if(!dock)return;const count=dock.querySelectorAll('.v5-dock-item').length;if(dock.style.getPropertyValue('--nx194-count')!==String(count))dock.style.setProperty('--nx194-count',String(count))}
+ function mountDock(){
+  const dock=d.getElementById('v5-dock');if(!dock)return;
+  const prior=d.getElementById('nx194-sales-dock-item');
+  if(!auth){if(prior)prior.remove();dock.classList.remove('nx194-sales-dock');return}
+  if(!prior){
+   const a=d.createElement('a');a.id='nx194-sales-dock-item';a.className='v5-dock-item';a.href=SALES+'/adm/';a.setAttribute('aria-label','Vendas VIP — administração');
+   const icon=d.createElement('span');icon.className='v5-dock-icon nx194-sales-icon';icon.setAttribute('aria-hidden','true');icon.dataset.neonV7='1';const bag=d.createElement('span');bag.className='nx194-bag';icon.append(bag);
+   const label=d.createElement('span');label.textContent='Vendas VIP';a.append(icon,label);
+   a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();void launch()});
+   const first=dock.querySelector('.v5-dock-item');dock.insertBefore(a,first?.nextSibling||null);
+  }
+  dock.classList.add('nx194-sales-dock');sizeDock();
+ }
+ async function checkAuth(){if(validating)return;validating=true;try{auth=(await get('/api/adm/me')).ok===true}catch{auth=false}finally{validating=false;mountDock()}}
+ async function launch(){
+  if(syncing)return;syncing=true;payload=null;ready=false;if(button)button.disabled=true;if(area){area.hidden=true;copy.hidden=true}report('Consultando os quatro robôs…');
+  win=w.open(SALES+'/adm/','nexo-vendas-v192');
+  try{
+   const result=await collect();payload=result.payload;
+   if(area&&payload.groups.length){area.value=JSON.stringify(payload);area.hidden=copy.hidden=false}
+   report(payload.groups.length+' grupos encontrados. '+result.failures+' robôs não responderam. Selecione somente os VIP.');
+   if(win)send();else if(area){report('A janela foi bloqueada. Copie os dados ou permita abertura da nova aba.')}else w.location.href=SALES+'/adm/';
+  }catch{report('Não foi possível consultar os grupos.')}finally{syncing=false;if(button)button.disabled=false}
+ }
+ w.addEventListener('message',async e=>{
+  if(e.origin!==SALES)return;
+  if(e.source===win&&e.data?.type==='NX192_READY'){ready=true;send();return}
+  if(e.source===w.opener&&e.data?.type==='NX194_SYNC_REQUEST'&&new URLSearchParams(w.location.search).get('nx194')==='sync'){
+   try{if((await get('/api/adm/me')).ok!==true)throw Error('login');const result=await collect();w.opener.postMessage({type:'NX192_GROUPS',payload:result.payload,failures:result.failures},SALES);bridgeDone=true;report('Grupos enviados à central de vendas.')}
+   catch{w.opener.postMessage({type:'NX194_LOGIN_NEEDED'},SALES);report('Entre no ADM NEXO para importar os grupos.')}
+  }
+ });
+ const bridge=()=>{if(!bridgeDone&&w.opener&&new URLSearchParams(w.location.search).get('nx194')==='sync')w.opener.postMessage({type:'NX194_SYNC_READY'},SALES)};
  const init=()=>{
-  const panel=d.getElementById('nx191-vendas');if(!panel||d.getElementById('nx192-import'))return;
-  const box=d.createElement('div'),button=d.createElement('button'),msg=d.createElement('p'),area=d.createElement('textarea'),copy=d.createElement('button');
-  button.id='nx192-import';button.type='button';button.textContent='Vincular grupos dos robôs';button.className='nx190-shortcut nx191-sales-link';area.readOnly=true;area.hidden=true;area.rows=4;area.setAttribute('aria-label','Dados de importação dos grupos');area.style.width='100%';copy.type='button';copy.textContent='Copiar dados para Vendas';copy.hidden=true;msg.setAttribute('role','status');msg.style.fontSize='12px';
-  box.append(button,msg,area,copy);panel.append(box);
-  copy.onclick=async()=>{try{await w.navigator.clipboard.writeText(area.value);msg.textContent='Copiado. No painel Vendas, abra Grupos e segurança → Importar grupos.'}catch{area.focus();area.select();msg.textContent='Selecione e copie os dados; cole em Vendas.'}};
-  let win=null,payload=null,ready=false;
-  w.addEventListener('message',e=>{if(e.origin===SALES&&e.source===win&&e.data?.type==='NX192_READY'){ready=true;if(payload)win.postMessage({type:'NX192_GROUPS',payload},SALES)}});
-  const get=async path=>{const r=await w.fetch(path,{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const x=await r.json();if(x.ok===false)throw Error('ADM indisponível');return x};
-  button.onclick=async()=>{button.disabled=true;payload=null;ready=false;area.hidden=copy.hidden=true;msg.textContent='Consultando os quatro robôs…';
-   win=w.open(SALES+'/adm/','nexo-vendas-v192');
-   try{
-    const replies=await Promise.allSettled(routes.map(async([robot,path])=>({robot,data:await get(path)})));
-    const owners=await Promise.allSettled(ownerRoutes.map(get));
-    payload=normalize(replies.filter(x=>x.status==='fulfilled').map(x=>x.value),owners.filter(x=>x.status==='fulfilled').map(x=>x.value));
-    if(!payload.groups.length){msg.textContent='Nenhum grupo com BOT ADM confirmado. Verifique se está conectado ao ADM.';return}
-    area.value=JSON.stringify(payload);area.hidden=copy.hidden=false;
-    msg.textContent=payload.groups.length+' grupos encontrados. '+replies.filter(x=>x.status==='rejected').length+' robôs não responderam. Confirme quais são VIP na central de vendas.';
-    if(win&&ready)win.postMessage({type:'NX192_GROUPS',payload},SALES);
-   }catch{msg.textContent='Não foi possível consultar os grupos.'}finally{button.disabled=false}
-  };
+  const panel=d.getElementById('nx191-vendas');
+  if(panel&&!d.getElementById('nx192-import')){
+   const box=d.createElement('div');button=d.createElement('button');msg=d.createElement('p');area=d.createElement('textarea');copy=d.createElement('button');
+   button.id='nx192-import';button.type='button';button.textContent='Vincular grupos dos robôs';button.className='nx190-shortcut nx191-sales-link';
+   area.readOnly=true;area.hidden=true;area.rows=4;area.setAttribute('aria-label','Dados de importação dos grupos');area.style.width='100%';copy.type='button';copy.textContent='Copiar dados para Vendas';copy.hidden=true;msg.setAttribute('role','status');msg.style.fontSize='12px';
+   box.append(button,msg,area,copy);panel.append(box);button.onclick=()=>void launch();
+   copy.onclick=async()=>{try{await w.navigator.clipboard.writeText(area.value);report('Copiado. No painel Vendas, abra Grupos e segurança → Importar grupos.')}catch{area.focus();area.select();report('Selecione e copie os dados; cole em Vendas.')}};
+  }
+  void checkAuth();bridge();
+  if(w.MutationObserver){const observer=new w.MutationObserver(()=>{mountDock()});observer.observe(d.body,{childList:true,subtree:true})}
+  w.addEventListener('pageshow',()=>{void checkAuth();bridge()});
+  d.addEventListener('visibilitychange',()=>{if(!d.hidden){void checkAuth();bridge()}});
+  w.setInterval(()=>{if(!d.hidden){void checkAuth();if(querySync())bridge()}},querySync()?8000:30000);
+  function querySync(){return new URLSearchParams(w.location.search).get('nx194')==='sync'&&!syncing}
+  d.addEventListener('submit',()=>w.setTimeout(()=>{void checkAuth();bridge()},1200),true);
  };
  if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',init,{once:true});else init();
 }

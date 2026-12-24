@@ -11,7 +11,7 @@ test('V192 exportador deduplica, inclui apenas grupos ADM válidos e ID pessoal 
  assert.equal(module.exports.normalize([], [{ownerPaired:true,ownerId:'42'},{ownerPaired:true,ownerId:'43'}]).owner,null);
 });
 test('V192 preserva publicação exclusiva, grupo importado não ativa vendas e e-mail começa desativado',()=>{
- const html=read('worker/public/adm.html');assert.match(html,/nexo-vendas-grupos-v192\.js\?v=192/);assert.match(html,/nexo-adm-modulos-v190\.js/);
+ const html=read('worker/public/adm.html');assert.match(html,/nexo-vendas-grupos-v192\.js\?v=194/);assert.match(html,/nexo-adm-modulos-v190\.js/);
  const flow=read('.github/workflows/publicar-vendas-v191.yml');assert.match(flow,/migrations apply nexo-vendas-v191 --remote --config \.\/wrangler\.toml/);assert.match(flow,/secrets\.VENDAS_RESEND_API_KEY/);
  const config=read('apps/nexo-vendas/wrangler.example.toml');assert.match(config,/EMAIL_ENABLED = "(false|true)"/);assert.match(config,/name = "nexo-vendas"/);
 });

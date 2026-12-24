@@ -6,7 +6,7 @@ import {price,email,mpDecision,infDecision,hmac,mpSignature,sign,verify,validate
 import worker,{settle,active,updateTelegram,cron} from '../src/worker.js';
 const origin='https://nexo-vendas.example.com';
 function env(){
- const db=new DatabaseSync(':memory:');db.exec(readFileSync(new URL('../migrations/0001.sql',import.meta.url),'utf8'));db.exec(readFileSync(new URL('../migrations/0002_v192.sql',import.meta.url),'utf8'));
+ const db=new DatabaseSync(':memory:');db.exec(readFileSync(new URL('../migrations/0001.sql',import.meta.url),'utf8'));db.exec(readFileSync(new URL('../migrations/0002_v192.sql',import.meta.url),'utf8'));db.exec(readFileSync(new URL('../migrations/0003_v194.sql',import.meta.url),'utf8'));
  const prepare=s=>{const st=db.prepare(s);const bind=(...args)=>({first:async()=>st.get(...args)||null,all:async()=>({results:st.all(...args)}),run:async()=>({meta:st.run(...args)})});return{bind}};
  return {DB:{prepare,batch:async(a)=>{db.exec('BEGIN');try{const r=[];for(const x of a)r.push(await x.run());db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}},db,PUBLIC_URL:origin,SESSION_SECRET:'x'.repeat(40),ADMIN_PASSWORD:'a'.repeat(24),SALES_ENABLED:'false',COMMERCE_APPROVED:'true',SELLER_NAME:'Vendedor teste',SUPPORT_EMAIL:'suporte@example.invalid',TERMS_URL:origin+'/termos',PRIVACY_URL:origin+'/privacidade',GUARD_ENABLED:'false',TG_BOT_TOKEN:'test-token',TG_WEBHOOK_SECRET:'testhook',TG_CLIENT_ID:'1234',TG_CLIENT_SECRET:'client-secret',MP_ACCESS_TOKEN:'test-mp',MP_WEBHOOK_SECRET:'test-signature',MP_COLLECTOR_ID:'123',INFINITE_HANDLE:'example',INFINITE_API_KEY:'test',INFINITE_WEBHOOK_SECRET:'z'.repeat(40),ASSETS:{fetch:()=>new Response('ok')}};
 }
@@ -97,4 +97,22 @@ test('V193 sessão do ADM tem caminho exclusivo e logout do membro não encerra 
  const logout=await post(e,'/api/logout',{},h);assert.match(logout.headers.get('Set-Cookie'),/^nx_client=/);assert.ok(!logout.headers.get('Set-Cookie').includes('nx_admin'));
  const a=await post(e,'/api/admin/logout',{},h);assert.ok(a.headers.getSetCookie().every(x=>x.startsWith('nx_admin=')));
  assert.equal((await req(e,'/adm')).headers.get('Location'),'/adm/');
+});
+
+test('V194 vitrine e capa são independentes da conexão, sem expor IDs Telegram',async()=>{
+ const e=env();group(e);const h={Cookie:await cookie(e,'admin')};
+ const data={id:'g1',listed:true,description:'Acesso VIP',photo:'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoIAAgAAUAmJaQAA3AA/vz0AAA='};
+ assert.equal((await post(e,'/api/admin/group-card',data)).status,401);
+ assert.equal((await post(e,'/api/admin/group-card',data,h)).status,200);
+ let pub=await (await req(e,'/api/public')).json();assert.equal(pub.groups.length,1);assert.equal(pub.groups[0].name,'VIP Branco');assert.ok(!JSON.stringify(pub).includes('-1001234567890'));assert.match(pub.groups[0].photo,/^\/api\/group-photo\/g1/);
+ const img=await req(e,pub.groups[0].photo);assert.equal(img.status,200);assert.equal(img.headers.get('Content-Type'),'image/webp');assert.equal(new TextDecoder().decode((await img.arrayBuffer()).slice(0,4)),'RIFF');
+ assert.equal((await post(e,'/api/admin/group-card',{id:'g1',photo:'data:image/svg+xml;base64,abc'},h)).status,400);
+ assert.equal((await post(e,'/api/admin/group-card',{id:'g1',listed:false},h)).status,200);
+ pub=await (await req(e,'/api/public')).json();assert.equal(pub.groups.length,0);assert.equal((await req(e,'/api/group-photo/g1')).status,404);assert.equal((await req(e,'/api/admin/group-photo/g1')).status,401);assert.equal((await req(e,'/api/admin/group-photo/g1',{headers:h})).status,200);
+ assert.equal(e.db.prepare("SELECT enabled FROM groups WHERE id='g1'").get().enabled,1);
+});
+test('V194 conexão exige guardião privado, permissões e webhook correto; sem alterar sinais',async()=>{
+ const e=env();group(e);e.db.exec("UPDATE groups SET enabled=0");const h={Cookie:await cookie(e,'admin')};const orig=globalThis.fetch;let valid=false,calls=[];
+ globalThis.fetch=async(url,opt)=>{const m=url.split('/').pop();calls.push(m);const result=m==='getChat'?{type:'supergroup',title:'VIP Branco'}:m==='getMe'?{id:1}:m==='getChatMember'?{status:'administrator',can_invite_users:true,can_restrict_members:true}:m==='getWebhookInfo'?{url:valid?origin+'/api/webhooks/telegram':'https://outro.example/webhook',allowed_updates:['chat_join_request','chat_member']}:null;assert.ok(result);return new Response(JSON.stringify({ok:true,result}))};
+ try{assert.equal((await post(e,'/api/admin/group-connection',{id:'g1',enabled:true},h)).status,409);assert.equal(e.db.prepare('SELECT enabled FROM groups').get().enabled,0);valid=true;assert.equal((await post(e,'/api/admin/group-connection',{id:'g1',enabled:true},h)).status,200);assert.equal(e.db.prepare('SELECT enabled FROM groups').get().enabled,1);assert.ok(!calls.includes('setWebhook'));await settle(e,order(e),'777');assert.equal((await post(e,'/api/admin/group-connection',{id:'g1',enabled:false},h)).status,409)}finally{globalThis.fetch=orig}
 });
