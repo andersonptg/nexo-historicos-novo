@@ -116,3 +116,16 @@ test('V194 conexão exige guardião privado, permissões e webhook correto; sem 
  globalThis.fetch=async(url,opt)=>{const m=url.split('/').pop();calls.push(m);const result=m==='getChat'?{type:'supergroup',title:'VIP Branco'}:m==='getMe'?{id:1}:m==='getChatMember'?{status:'administrator',can_invite_users:true,can_restrict_members:true}:m==='getWebhookInfo'?{url:valid?origin+'/api/webhooks/telegram':'https://outro.example/webhook',allowed_updates:['chat_join_request','chat_member']}:null;assert.ok(result);return new Response(JSON.stringify({ok:true,result}))};
  try{assert.equal((await post(e,'/api/admin/group-connection',{id:'g1',enabled:true},h)).status,409);assert.equal(e.db.prepare('SELECT enabled FROM groups').get().enabled,0);valid=true;assert.equal((await post(e,'/api/admin/group-connection',{id:'g1',enabled:true},h)).status,200);assert.equal(e.db.prepare('SELECT enabled FROM groups').get().enabled,1);assert.ok(!calls.includes('setWebhook'));await settle(e,order(e),'777');assert.equal((await post(e,'/api/admin/group-connection',{id:'g1',enabled:false},h)).status,409)}finally{globalThis.fetch=orig}
 });
+
+test('V195 confirmação da gravação, revisão nova e substituição da capa sem alterar vitrine',async()=>{
+ const e=env();group(e);const h={Cookie:await cookie(e,'admin')};
+ const photo='data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoIAAgAAUAmJaQAA3AA/vz0AAA=';
+ const r1=await (await post(e,'/api/admin/group-card',{id:'g1',listed:true,photo},h)).json();
+ assert.equal(r1.has_photo,true);assert.ok(r1.updated>1e12);
+ const r2=await (await post(e,'/api/admin/group-card',{id:'g1',photo},h)).json();
+ assert.equal(r2.has_photo,true);assert.ok(r2.updated>r1.updated);
+ const pub=await (await req(e,'/api/public')).json();assert.equal(pub.groups[0].photo,'/api/group-photo/g1?v='+r2.updated);
+ const img=await req(e,'/api/admin/group-photo/g1?v='+r2.updated,{headers:h});assert.equal(img.status,200);assert.equal(img.headers.get('Content-Type'),'image/webp');assert.equal(img.headers.get('Cache-Control'),'no-store');assert.ok((await img.arrayBuffer()).byteLength>0);
+ const r3=await (await post(e,'/api/admin/group-card',{id:'g1',photo:null},h)).json();assert.equal(r3.has_photo,false);assert.ok(r3.updated>r2.updated);
+ const last=await (await req(e,'/api/public')).json();assert.equal(last.groups[0].photo,null);
+});

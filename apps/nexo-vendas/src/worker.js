@@ -43,7 +43,7 @@ async function notifyEmail(e,id){
 }
 async function allowedGroup(e,row){if(!row?.enabled)throw Error('Grupo indisponível');const c=await tg(e,'getChat',{chat_id:row.chat_id});if(!['supergroup','channel'].includes(c.type)||c.username||c.active_usernames?.length)throw Error('Grupo deve ser privado e do tipo supergrupo/canal');const bot=await tg(e,'getMe',{});const m=await tg(e,'getChatMember',{chat_id:row.chat_id,user_id:bot.id});if(!isAdmin(m)||!m.can_invite_users||!m.can_restrict_members)throw Error('Bot precisa administrar convites e membros');return c}
 async function connection(e,g){
- if(!e.TG_BOT_TOKEN||!e.TG_WEBHOOK_SECRET)return {ok:false,reason:'Configure primeiro o bot guardião dedicado nas Integrações.'};
+ if(!e.TG_BOT_TOKEN||!e.TG_WEBHOOK_SECRET)return {ok:false,reason:'Configure o bot guardião dedicado pelo Termux (V195). O grupo ainda está protegido contra ativação incorreta.'};
  try{
   const c=await allowedGroup(e,{...g,enabled:1});
   const wh=await tg(e,'getWebhookInfo',{});
@@ -305,8 +305,9 @@ async function handler(r,e,ctx){
    if(description.length>240)return fail('Descrição de até 240 caracteres');
    let photo=old?.photo_b64||null;if(b.photo!==undefined)photo=b.photo===null?null:photoData(b.photo);
    const listed=b.listed===undefined?(old?.listed||0):b.listed===true?1:0;
-   await run(e,'INSERT INTO group_cards(group_id,listed,description,photo_b64,updated) VALUES(?,?,?,?,?) ON CONFLICT(group_id) DO UPDATE SET listed=excluded.listed,description=excluded.description,photo_b64=excluded.photo_b64,updated=excluded.updated',g.id,listed,description,photo,now());
-   await audit(e,'vitrine_grupo_configurada',g.id);return response({ok:true});
+   await run(e,'INSERT INTO group_cards(group_id,listed,description,photo_b64,updated) VALUES(?,?,?,?,?) ON CONFLICT(group_id) DO UPDATE SET listed=excluded.listed,description=excluded.description,photo_b64=excluded.photo_b64,updated=excluded.updated',g.id,listed,description,photo,Math.max(Date.now(),Number(old?.updated||0)+1));
+   const saved=await one(e,'SELECT updated,CASE WHEN photo_b64 IS NULL THEN 0 ELSE 1 END AS has_photo FROM group_cards WHERE group_id=?',g.id);
+   await audit(e,'vitrine_grupo_configurada',g.id);return response({ok:true,has_photo:Boolean(saved.has_photo),updated:saved.updated});
   }
   if(p==='/api/admin/import-groups'){
    if(b.confirm!==true||!Array.isArray(b.groups)||b.groups.length>80)return fail('Confirme a importação de até 80 grupos');
