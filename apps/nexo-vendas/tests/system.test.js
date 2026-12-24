@@ -129,3 +129,17 @@ test('V195 confirmação da gravação, revisão nova e substituição da capa s
  const r3=await (await post(e,'/api/admin/group-card',{id:'g1',photo:null},h)).json();assert.equal(r3.has_photo,false);assert.ok(r3.updated>r2.updated);
  const last=await (await req(e,'/api/public')).json();assert.equal(last.groups[0].photo,null);
 });
+
+test('V196 diagnóstico indica etapa e HTTP sem expor token, nunca liga se Telegram falhar',async()=>{
+ const e=env();group(e);e.db.exec('UPDATE groups SET enabled=0');const h={Cookie:await cookie(e,'admin')};const orig=globalThis.fetch;
+ try{
+  for(const failAt of ['getMe','getChat','getChatMember','getWebhookInfo']){
+   globalThis.fetch=async(url)=>{const m=url.split('/').pop();if(m===failAt)return new Response('detalhe privado '+e.TG_BOT_TOKEN,{status:403});const result=m==='getMe'?{id:1}:m==='getChat'?{type:'supergroup'}:m==='getChatMember'?{status:'administrator',can_invite_users:true,can_restrict_members:true}:{url:origin+'/api/webhooks/telegram',allowed_updates:['chat_join_request','chat_member']};return new Response(JSON.stringify({ok:true,result}))};
+   const r=await post(e,'/api/admin/group-connection',{id:'g1'},h);const d=await r.json();assert.equal(d.step,failAt);assert.equal(d.reason,'Telegram '+failAt+': HTTP 403');assert.ok(!JSON.stringify(d).includes(e.TG_BOT_TOKEN));
+   assert.equal((await post(e,'/api/admin/group-connection',{id:'g1',enabled:true},h)).status,409);assert.equal(e.db.prepare('SELECT enabled FROM groups').get().enabled,0);
+  }
+  globalThis.fetch=async()=>{throw Error('URL com segredo '+e.TG_BOT_TOKEN)};
+  let d=await (await post(e,'/api/admin/group-connection',{id:'g1'},h)).json();assert.equal(d.reason,'Telegram getMe: falha de rede');assert.ok(!JSON.stringify(d).includes(e.TG_BOT_TOKEN));
+  globalThis.fetch=async()=>new Response('invalid json');d=await (await post(e,'/api/admin/group-connection',{id:'g1'},h)).json();assert.equal(d.reason,'Telegram getMe: resposta inválida');
+ }finally{globalThis.fetch=orig}
+});

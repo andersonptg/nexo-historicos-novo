@@ -19,7 +19,26 @@ const fail=(message,status=400)=>response({error:message},status);
 const redirect=(to,headers={})=>new Response(null,{status:303,headers:{Location:to,'Cache-Control':'no-store',...headers}});
 async function body(r,max=25000){if(!r.headers.get('Content-Type')?.includes('application/json'))throw Error('JSON obrigatório');const n=Number(r.headers.get('Content-Length')||0);if(n>max)throw Error('Solicitação muito grande');const text=await r.text();if(text.length>max)throw Error('Solicitação muito grande');return JSON.parse(text)}
 async function api(url,opt={}){const r=await fetch(url,{...opt,redirect:'error',signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Falha na integração externa: '+r.status);return r.json()}
-const tg=async(e,m,data)=>{if(!e.TG_BOT_TOKEN)throw Error('Bot não configurado');const r=await api('https://api.telegram.org/bot'+e.TG_BOT_TOKEN+'/'+m,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});if(!r.ok)throw Error('Operação Telegram não confirmada');return r.result};
+class TelegramError extends Error{
+ constructor(method,code){super('Telegram '+method+': '+code);this.method=method;this.code=code}
+}
+const tg=async(e,m,data)=>{
+ const token=String(e.TG_BOT_TOKEN||'').trim();
+ if(!token)throw new TelegramError(m,'token ausente');
+ // Never expose the request URL, response body or error stack: the URL contains the token.
+ const controller=new AbortController();let expired=false;
+ const timer=setTimeout(()=>{expired=true;controller.abort()},12000);
+ try{
+  let r;
+  try{r=await fetch('https://api.telegram.org/bot'+token+'/'+m,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(data),redirect:'error',signal:controller.signal})}
+  catch{throw new TelegramError(m,expired?'tempo limite':'falha de rede')}
+  if(!r.ok)throw new TelegramError(m,'HTTP '+r.status);
+  let j;
+  try{j=await r.json()}catch{throw new TelegramError(m,expired?'tempo limite':'resposta inválida')}
+  if(j?.ok!==true)throw new TelegramError(m,Number.isInteger(j?.error_code)&&j.error_code>=400&&j.error_code<=599?'API '+j.error_code:'resposta recusada');
+  return j.result;
+ }finally{clearTimeout(timer)}
+};
 const mp=(e,path,opts={})=>api('https://api.mercadopago.com'+path,{...opts,headers:{Authorization:'Bearer '+e.MP_ACCESS_TOKEN,'Content-Type':'application/json',...opts.headers}});
 const inf=(e,path,data)=>api('https://api.checkout.infinitepay.io'+path,{method:'POST',headers:{'X-Api-Key':e.INFINITE_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(data)});
 const safeUrl=(s,domains)=>{try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password&&domains.some(d=>u.hostname===d||u.hostname.endsWith('.'+d))?u.href:null}catch{return null}};
@@ -43,13 +62,20 @@ async function notifyEmail(e,id){
 }
 async function allowedGroup(e,row){if(!row?.enabled)throw Error('Grupo indisponível');const c=await tg(e,'getChat',{chat_id:row.chat_id});if(!['supergroup','channel'].includes(c.type)||c.username||c.active_usernames?.length)throw Error('Grupo deve ser privado e do tipo supergrupo/canal');const bot=await tg(e,'getMe',{});const m=await tg(e,'getChatMember',{chat_id:row.chat_id,user_id:bot.id});if(!isAdmin(m)||!m.can_invite_users||!m.can_restrict_members)throw Error('Bot precisa administrar convites e membros');return c}
 async function connection(e,g){
- if(!e.TG_BOT_TOKEN||!e.TG_WEBHOOK_SECRET)return {ok:false,reason:'Configure o bot guardião dedicado pelo Termux (V195). O grupo ainda está protegido contra ativação incorreta.'};
+ if(!e.TG_BOT_TOKEN||!e.TG_WEBHOOK_SECRET)return {ok:false,step:'credentials',reason:'Configure o bot guardião dedicado pelo Termux (V195). O grupo ainda está protegido contra ativação incorreta.'};
+ let step='getMe';
  try{
-  const c=await allowedGroup(e,{...g,enabled:1});
-  const wh=await tg(e,'getWebhookInfo',{});
-  if(wh.url!==e.PUBLIC_URL+'/api/webhooks/telegram'||!Array.isArray(wh.allowed_updates)||!['chat_join_request','chat_member'].every(k=>wh.allowed_updates.includes(k)))return {ok:false,reason:'O webhook de acesso ainda não está conectado. Abra Integrações.'};
-  return {ok:true,name:String(c.title||g.name).slice(0,80)};
- }catch(err){return {ok:false,reason:['Grupo deve ser privado e do tipo supergrupo/canal','Bot precisa administrar convites e membros'].includes(err.message)?err.message:'Não foi possível verificar o grupo. Adicione o guardião como ADM e confira suas permissões.'}}
+  const bot=await tg(e,'getMe',{});if(!Number.isSafeInteger(bot?.id)||bot.id<=0)return {ok:false,step,reason:'Telegram getMe: resposta inválida'};
+  step='getChat';const c=await tg(e,'getChat',{chat_id:g.chat_id});
+  if(!c||!['supergroup','channel'].includes(c.type)||c.username||c.active_usernames?.length)return {ok:false,step,reason:'Grupo deve ser privado e do tipo supergrupo/canal'};
+  step='getChatMember';const member=await tg(e,'getChatMember',{chat_id:g.chat_id,user_id:bot.id});
+  if(!isAdmin(member)||!member.can_invite_users||!member.can_restrict_members)return {ok:false,step,reason:'Bot precisa administrar convites e membros'};
+  step='getWebhookInfo';const wh=await tg(e,'getWebhookInfo',{});
+  if(wh?.url!==e.PUBLIC_URL+'/api/webhooks/telegram'||!Array.isArray(wh.allowed_updates)||!['chat_join_request','chat_member'].every(k=>wh.allowed_updates.includes(k)))return {ok:false,step,reason:'O webhook de acesso ainda não está conectado. Abra Integrações.'};
+  return {ok:true,step:'verified',name:String(c.title||g.name).slice(0,80)};
+ }catch(err){
+  return {ok:false,step,reason:err instanceof TelegramError?err.message:'Telegram '+step+': falha interna de integração'};
+ }
 }
 async function paidActive(e,g){return Boolean(await one(e,"SELECT 1 AS ok FROM entitlements x JOIN orders o ON o.id=x.order_id WHERE x.group_id=? AND x.expires>? AND o.status='paid' LIMIT 1",g,now()))}
 function photoData(value){
