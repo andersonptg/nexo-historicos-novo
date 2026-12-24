@@ -1,0 +1,9 @@
+#nx191-vendas.nx191-sales-panel{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px!important;margin:12px 0 16px!important;border:1px solid #7867cc!important;border-radius:14px!important;background:linear-gradient(115deg,#20243e,#151f30)!important;color:#eff4ff!important}
+#nx191-vendas h2{margin:0 0 5px!important;color:#fff!important;font-size:16px!important}
+#nx191-vendas p{margin:0!important;color:#bfcee4!important;font-size:13px!important;line-height:1.45}
+#nx191-vendas .nx191-sales-link{min-height:44px;padding:10px 16px!important;gap:8px;white-space:nowrap;background:#4c3cac!important;border-color:#a29aff!important;color:#fff!important;font-weight:750;text-decoration:none!important;border-radius:10px}
+#nx191-vendas .nx191-sales-link:focus-visible{outline:2px solid #d5ccff;outline-offset:3px}
+html:is([data-theme=light],[data-nexo-theme=light]) body #nx191-vendas,body:is(.npro-light,.light,.theme-light,[data-theme=light]) #nx191-vendas{background:#f2efff!important;color:#252a45!important;border-color:#a99ddb!important}
+html:is([data-theme=light],[data-nexo-theme=light]) body #nx191-vendas h2,body:is(.npro-light,.light,.theme-light,[data-theme=light]) #nx191-vendas h2{color:#28264c!important}
+html:is([data-theme=light],[data-nexo-theme=light]) body #nx191-vendas p,body:is(.npro-light,.light,.theme-light,[data-theme=light]) #nx191-vendas p{color:#4b566e!important}
+@media(max-width:560px){#nx191-vendas.nx191-sales-panel{align-items:stretch;flex-direction:column}#nx191-vendas .nx191-sales-link{width:100%}}

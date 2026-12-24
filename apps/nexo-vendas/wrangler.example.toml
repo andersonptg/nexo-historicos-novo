@@ -1,0 +1,25 @@
+name = "nexo-vendas"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+[vars]
+PUBLIC_URL = "https://nexo-vendas.nexopro.workers.dev"
+NX_VENDAS_PROJECT = "NEXO_VENDAS_V191"
+SALES_ENABLED = "false"
+COMMERCE_APPROVED = "false"
+SELLER_NAME = ""
+SUPPORT_EMAIL = ""
+TERMS_URL = ""
+PRIVACY_URL = ""
+GUARD_ENABLED = "false"
+NEXO_URL = "https://nexo-historicos-novo.nexopro.workers.dev"
+[[d1_databases]]
+binding = "DB"
+database_name = "nexo-vendas-v191"
+database_id = "SUBSTITUIR_ID_D1"
+migrations_dir = "migrations"
+[triggers]
+crons = ["*/5 * * * *"]
