@@ -1,0 +1,38 @@
+/* ADM weekly recurrence explorer; scoped to the single original pattern page. */
+#nx189-week{--nx-bg:#111929;--nx-border:#33415b;--nx-text:#f0f3fa;--nx-muted:#a6b4ca;--nx-accent:#b69aff;--nx-soft:#30294b;display:grid;gap:14px;color:var(--nx-text);min-width:0}
+html:is([data-theme=light],[data-nexo-theme=light]) #nx189-week,body:is(.npro-light,.light,.theme-light,[data-theme=light]) #nx189-week{--nx-bg:#fff;--nx-border:#d0d8e6;--nx-text:#172137;--nx-muted:#45566d;--nx-accent:#633ac3;--nx-soft:#eee8ff}
+#nx189-week *{box-sizing:border-box}
+#nx189-week .nx189-panel,#page-padroes .nx189-legacy{padding:16px;border:1px solid var(--nx-border,#40516d);border-radius:14px;background:var(--nx-bg,#111929)}
+#nx189-week .nx189-filters{display:grid;gap:12px}
+#nx189-week .nx189-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#nx189-week .nx189-field{display:grid;gap:6px;font-size:.82rem;font-weight:650;color:var(--nx-muted)}
+#nx189-week :is(input,select){min-width:0;width:100%;border:1px solid var(--nx-border);background:var(--nx-bg);color:var(--nx-text);border-radius:9px;padding:10px;font:inherit;min-height:44px}
+#nx189-week .nx189-button{border:1px solid var(--nx-border);border-radius:10px;background:var(--nx-soft);color:var(--nx-text);font:inherit;font-weight:650;min-height:42px;padding:8px 13px;cursor:pointer;white-space:normal}
+#nx189-week .nx189-button:disabled{opacity:.5;cursor:default}
+#nx189-week .nx189-primary{background:#6344b8;border-color:#9876f3;color:#fff}
+#nx189-week .nx189-muted{color:var(--nx-muted);font-size:.82rem;line-height:1.5;margin:0}
+#nx189-week .nx189-warning{color:var(--nx-text);border-left:3px solid var(--nx-accent);padding:8px 10px;background:var(--nx-soft);font-size:.86rem;line-height:1.5;margin:4px 0;border-radius:4px}
+#nx189-week .nx189-status{font-size:.85rem;color:var(--nx-accent);margin:0}
+#nx189-week :is(.nx189-coverage-line,.nx189-pattern-head,.nx189-pattern-tail,.nx189-results-head,.nx189-pager,.nx189-detail-head,.nx189-event){display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#nx189-week .nx189-results{display:grid;gap:9px}
+#nx189-week .nx189-pattern{display:grid;gap:12px;min-width:0}
+#nx189-week .nx189-tag{font-size:.77rem;font-weight:650;color:var(--nx-accent)}
+#nx189-week .nx189-strip{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+#nx189-week .nx189-stone{width:35px;height:35px;flex:0 0 35px;border:1px solid #ffffff45;border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:750;font-size:1rem;box-shadow:inset 0 1px 2px #fff2}
+#nx189-week .nx189-red{background:#f19216;border-color:#ffb34e}
+#nx189-week .nx189-red.nx189-brabet{background:#c91b48;border-color:#ff6b85}
+#nx189-week .nx189-black{background:#252e40;border-color:#637189}
+#nx189-week .nx189-white{background:#fff url('/nexo-v186-white.png?rev=b') center/59% auto no-repeat;border:1px solid #c9d1dc}
+#nx189-week .nx189-detail{position:fixed;max-height:85dvh;width:min(680px,calc(100% - 22px));max-width:680px;z-index:2147483000;background:var(--nx-bg);color:var(--nx-text);border:1px solid var(--nx-border);border-radius:15px;padding:14px;overflow:auto}
+#nx189-week .nx189-detail::backdrop{background:#0009}
+#nx189-week .nx189-detail-head{position:sticky;top:-14px;background:var(--nx-bg);padding:12px 0;z-index:1;border-bottom:1px solid var(--nx-border)}
+#nx189-week .nx189-detail-body{display:grid;gap:13px;margin-top:14px}
+#nx189-week :is(h2,h3){margin:0;color:var(--nx-text);font-size:1rem}
+#nx189-week .nx189-distribution,#nx189-week .nx189-events{display:grid;gap:5px}
+#nx189-week .nx189-bar-row{display:grid;align-items:center;grid-template-columns:35px minmax(0,1fr) minmax(72px,auto);gap:9px;font-size:.8rem}
+#nx189-week meter{width:100%;height:13px;accent-color:var(--nx-accent)}
+#nx189-week .nx189-event{padding:10px 0;border-bottom:1px solid var(--nx-border);font-size:.85rem}
+#nx189-week .nx189-event-after{display:flex;align-items:center;gap:5px}
+#page-padroes .nx189-legacy{margin-top:18px;background:transparent;}
+#page-padroes .nx189-legacy summary{cursor:pointer;font-weight:650;padding:4px 0}
+@media(max-width:370px){#nx189-week .nx189-grid{grid-template-columns:1fr}#nx189-week .nx189-panel{padding:12px}}

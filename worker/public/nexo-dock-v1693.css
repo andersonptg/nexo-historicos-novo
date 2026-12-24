@@ -16,3 +16,8 @@ html body button.nx169-admin-orb::before{content:'';position:absolute;inset:0;bo
 html body button.nx169-admin-orb::after{content:none!important;}
 html body button.nx169-admin-orb:focus-visible{outline:2px solid #92cbff!important;outline-offset:4px;}
 @media(prefers-reduced-motion:reduce){html body button.nx169-admin-orb{animation:none!important;}}
+
+/* V189: one additional existing-dock destination; keep all controls scrollable. */
+html body #v5-dock:has([data-nx189-dock]){display:flex!important;overflow-x:auto!important;grid-template-columns:none!important;justify-content:flex-start!important;scrollbar-width:thin;}
+html body #v5-dock:has([data-nx189-dock]) .v5-dock-item{flex:1 0 76px!important;min-width:76px!important;}
+html body #v5-dock [data-nx189-dock][aria-current="page"]{border-color:#b69aff!important;box-shadow:0 0 8px #b69aff60!important;}

@@ -191,7 +191,8 @@ async function persistSnapshot(env,game,parsed){
  const highest=Math.max(0,...old.map(x=>Number(x.seq)||0));
  // parsed are new-to-old, store ascending seq. Never claim official sequence IDs.
  const newer=added.map((x,i)=>({...x,seq:highest+added.length-i,first_seen:Math.floor(Date.now()/1000)}));
- const joined=[...newer,...old].slice(0,MAX_HISTORY);
+ // V189: retain at least seven days at the observed BRABET three-minute cadence.
+ const joined=[...newer,...old].slice(0,game.id==='brabet-double'?4000:MAX_HISTORY);
  const gaps=[...(prev.gaps||[]),...(gap?[gap]:[])].slice(-50);
  await putR2(env,key,{game_id:game.id,items:joined,updated_at:Date.now(),gaps,precision:'minute',source:'historicosblaze.com',observed_not_official_seq:true});
  return {added:added.length,total:joined.length,latest:joined[0].minute_epoch,gap:!!gap,certified};

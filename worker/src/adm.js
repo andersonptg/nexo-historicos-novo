@@ -1,3 +1,4 @@
+import {weekPatterns189} from './nexo-week-pattern-v189.js';
 import {readPlatform1692} from './nexo-links-read-v1692.js'; // NEXO_V1692_LINK_EDIT
 import {SOCIAL_KEY,defaultSocial,validateSocial169,publicSocial169} from './nexo-social-v169.js'; // NEXO_V169
 import {pruneAudio169} from './nexo-chat-audio-v169.js';
@@ -1337,6 +1338,8 @@ export async function routeAdmin(req,env,url){
  if(path==='/api/adm/local-control-panel'&&req.method==='GET')return Response.redirect(new URL('/controle-termux',req.url),302); // NEXO_TERMO_CONTROL_PUBLIC_SHELL
  if(!await authenticated(req,env))return err('Entre com a senha de administrador.',401);
  if(path==='/api/adm/nexo-pro-public/edit'){if(req.method!=='GET')return err('Método inválido',405);return readPlatform1692(env,true);}
+ // NEXO V189: read-only weekly intelligence, behind existing ADM session.
+ if(path==='/api/adm/padroes-semana-v189')return weekPatterns189(req,env,url);
  if(path==='/api/adm/nexo-social-v169'){
   if(req.method==='GET')return json({ok:true,...defaultSocial(),...await getDoc(env,SOCIAL_KEY,defaultSocial())});
   if(req.method!=='POST')return err('Método inválido',405);
