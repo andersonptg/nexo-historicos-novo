@@ -1,3 +1,4 @@
+import {mode206} from './nexo-stat206.js'; // V209: manual and statistical Cores share an exclusive mode.
 // V176: collection is authoritative independently of any Telegram bot.
 export const isolated176=env=>env?.NEXO_HISTORY_INDEPENDENT_V176==='1'&&env?.NEXO_ACTIVE_GAME==='blitz-double';
 const SETTINGS='nexo-v3/admin/settings.json';
@@ -24,7 +25,7 @@ export async function queueIndependent176(env,gameId,observed,catchup,queue){
  let gap=null;
  try{
   const st=await read(env,SETTINGS);
-  if(st?.botEnabled!==true)return {state:'paused',confirmed:true};
+  if(mode206(st)==='off')return {state:'paused',confirmed:true};
   gap=await read(env,GAP);
   if(!observed.length)return {state:gap?'recovering':'idle',confirmed:!gap};
   await queue({gameId,rows:observed,catchup:!!catchup||!!gap});

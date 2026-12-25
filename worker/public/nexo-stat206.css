@@ -55,3 +55,19 @@ html body #v5-dock .v5-dock-item[data-nx206-dock] .v5-dock-icon{display:grid!imp
 #nx206-panel .nx206-stone{width:36px;height:36px;font-size:17px}
 #nx206-panel #nx206-save-options:not(:disabled){border-color:#53d5a2;color:#8ef5c7;background:#173d36}
 @media(max-width:440px){#nx206-panel .nx207-fields{grid-template-columns:1fr 1fr}#nx206-panel .nx207-fields label:first-child{grid-column:1/-1}#nx206-panel .nx207-toggles{grid-template-columns:1fr}#nx206-panel .nx207-methods{grid-template-columns:1fr}}
+
+/* V208 · único controle de energia, resposta visual antes da rede */
+#nx206-panel .nx206-actions{grid-template-columns:1fr}
+#nx206-panel button.nx208-power{display:flex;align-items:center;justify-content:center;gap:13px;width:100%;min-height:68px;padding:12px 16px;border-radius:14px;border-color:#4ba98a;background:linear-gradient(120deg,#22534a,#173c38);color:#c4ffe5;text-align:left;transition:background .18s,border-color .18s}
+#nx206-panel button.nx208-power[data-power=on]{background:linear-gradient(120deg,#4e293a,#302335);border-color:#b36a82;color:#ffdae3}
+#nx206-panel button.nx208-power[aria-busy=true]{opacity:1;cursor:progress;background:linear-gradient(120deg,#233d59,#1b2d44);border-color:#638caf;color:#e0f2ff}
+#nx206-panel .nx208-power-copy{display:grid;gap:3px}
+#nx206-panel .nx208-power-copy strong{font-size:15px;font-weight:750}
+#nx206-panel .nx208-power-copy small{font-size:10px;letter-spacing:.7px;color:inherit;opacity:.85}
+#nx206-panel .nx208-power-icon{position:relative;width:24px;height:24px;border:2px solid currentColor;border-radius:50%;border-top-color:transparent;flex:none}
+#nx206-panel .nx208-power-icon::after{content:'';position:absolute;top:-4px;left:9px;width:2px;height:12px;border-radius:4px;background:currentColor}
+#nx206-panel button[aria-busy=true] .nx208-power-icon{animation:nx208-spin .7s linear infinite;border-color:currentColor transparent currentColor currentColor}
+#nx206-panel button[aria-busy=true] .nx208-power-icon::after{display:none}
+@keyframes nx208-spin{to{transform:rotate(360deg)}}
+#nx206-panel .nx207-fields{grid-template-columns:1fr}
+#nx206-panel .nx206-fill{transition:width .2s ease}

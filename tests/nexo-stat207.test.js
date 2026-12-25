@@ -73,17 +73,17 @@ test('corpus persists incrementally across chunk boundaries and cold restart',as
 test('migration from V206 preserves prior evaluation, then rebuilds without an active old cycle',async()=>{
  const store=storage();await store.put(STAT_KEY,{version:206,ready:true,stats:{predictions:5,exact:2,miss:2,unresolved:0},pending:{seq:1}});
  const migrated=await load206(store);
- assert.equal(migrated.version,207);assert.equal(migrated.ready,false);assert.equal(migrated.pending,null);assert.equal(migrated.priorStats.predictions,5);assert.equal(migrated.priorStats.unresolved,1);assert.equal(migrated.stats.predictions,0);
+ assert.equal(migrated.version,208);assert.equal(migrated.ready,false);assert.equal(migrated.pending,null);assert.equal(migrated.priorStats.predictions,5);assert.equal(migrated.priorStats.unresolved,1);assert.equal(migrated.stats.predictions,0);
 });
 test('Gale 0, 1, 2 and optional messages validation',()=>{
- const defaults=options207({});assert.equal(defaults.maxGale,0);assert.equal(defaults.minMatches,10);
+ const defaults=options207({});assert.equal(defaults.maxGale,0);assert.equal(defaults.minMatches,undefined);assert.equal(defaults.minLength,undefined);
  assert.equal(validOptions207({...defaults,maxGale:2,showAfterPattern:false,showProbability:false,showCapture:false}),true);
- assert.equal(validOptions207({...defaults,maxGale:3}),false);assert.equal(validOptions207({...defaults,minMatches:1}),false);
+ assert.equal(validOptions207({...defaults,maxGale:3}),false);assert.equal(validOptions207({...defaults,minMatches:1}),true);assert.equal(options207({stat207Options:{minMatches:1}}).minMatches,undefined);
 });
 test('real forward cycle: Gale 1 and 2, exact-next score stays separate, no overlapping entries or same-round entry',async()=>{
  const store=storage();const s=newIndex206(),nums=[];
  for(let i=0;i<15;i++)nums.push(1,8,0,4);
- nums.push(1,8);nums.forEach((n,i)=>observe206(s,row(i+1,n)));s.ready=true;await save206(store,s);
+ nums.push(1,8);nums.forEach((n,i)=>observe206(s,row(i+1,n,now-10-(i>=60?0:3-Math.floor(i/20))*86400)));s.ready=true;await save206(store,s);
  let latest=[];const env={R2:{get:async()=>({json:async()=>({items:latest})})}};
  const opts=options207({stat207Options:{maxGale:2,showAfterPattern:false,showProbability:false}});
  let settings={runSession:'session',stat206Enabled:true,stat207Options:opts};
@@ -115,14 +115,14 @@ test('shared coordinator and Telegram delivery: actual entry, Gale and WIN with 
  const {stat206Job}=await import('../worker/src/adm.js');
  const st=storage(),s=newIndex206(),nums=[];
  for(let i=0;i<15;i++)nums.push(1,8,0,4);
- nums.push(1,8);nums.forEach((n,i)=>observe206(s,row(i+1,n)));s.ready=true;await save206(st,s);
+ nums.push(1,8);nums.forEach((n,i)=>observe206(s,row(i+1,n,now-10-(i>=60?0:3-Math.floor(i/20))*86400)));s.ready=true;await save206(st,s);
  const docs=new Map(),group='-1001234567890',settings='nexo-v3/admin/settings.json';
  const opts={...options207({}),maxGale:1,showAfterPattern:false,showProbability:false,showDetails:false,showStoneAfter:false,showRegistration:false,showHistoryLink:false,showCapture:false};
  docs.set(settings,{runSession:'stat-session',runStartedAt:now-20,botEnabled:false,stat206Enabled:true,privateOnly:false,stat207Options:opts});
  docs.set('nexo-v3/telegram/groups.json',[{id:group,selected:true,admin:true}]);
  docs.set('nexo-v3/admin/global-signals.json',{sendMainEntryV102:false,templates:{}});
  const R2={get:async k=>docs.has(k)?{json:async()=>structuredClone(docs.get(k))}:null,put:async(k,v)=>{docs.set(k,JSON.parse(v));return {etag:'x'};},delete:async k=>docs.delete(k),list:async({prefix,limit=100})=>({objects:[...docs.keys()].filter(k=>k.startsWith(prefix)).slice(0,limit).map(key=>({key})),truncated:false})};
- const env={R2,NEXO_ACTIVE_GAME:'blitz-double',NEXO_TELEGRAM_BOT_TOKEN:'123456:fake_only_no_actual_calls'};
+ const env={R2,NEXO_HISTORY_INDEPENDENT_V176:'1',NEXO_ACTIVE_GAME:'blitz-double',NEXO_TELEGRAM_BOT_TOKEN:'123456:fake_only_no_actual_calls'};
  const calls=[],old=globalThis.fetch;let msg=900;
  globalThis.fetch=async(url,init)=>{
   const method=String(url).split('/').at(-1),args=init?.body instanceof FormData?{}:JSON.parse(init?.body||'{}');calls.push({method,args});
@@ -162,7 +162,7 @@ test('configuration route is authenticated, validates fields, and keeps manual/s
 test('after a cycle closes, the next single stone cannot open another entry; subsequent complete new formations are eligible',async()=>{
  const st=storage(),s=newIndex206(),nums=[];
  for(let i=0;i<15;i++)nums.push(1,8,0,4);
- nums.push(1,8);nums.forEach((n,i)=>observe206(s,row(i+1,n)));s.ready=true;await save206(st,s);
+ nums.push(1,8);nums.forEach((n,i)=>observe206(s,row(i+1,n,now-10-(i>=60?0:3-Math.floor(i/20))*86400)));s.ready=true;await save206(st,s);
  let latest=[],seq=nums.length;const env={R2:{get:async()=>({json:async()=>({items:latest})})}};
  const opts=options207({});const settings={runSession:'session',stat207Options:opts};const calls=[];
  async function go(n){const r=row(++seq,n);latest=[r,...latest].slice(0,200);await live206(env,st,settings,[r],Date.now()+10000,async(type,r,f)=>calls.push({type,seq:r.seq,length:f.length}));}

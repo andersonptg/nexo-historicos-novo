@@ -167,7 +167,7 @@ async function v18_1ProcessQueuedSignal(env,job,diagnostics=null,storage206=null
 }
 
 export class NexoCoordinator {
- constructor(state,env){this.state=state;this.env=env;this.serial=Promise.resolve()}
+ constructor(state,env){this.state=state;this.env=env;this.serial=Promise.resolve();this.nx209HistorySerial=Promise.resolve()}
   // Enfileiramento transacional: nao reconhecer uma pedra sem guardar o job.
   async v18_1Enqueue(job){
     const st=this.state.storage;
@@ -266,14 +266,19 @@ export class NexoCoordinator {
   // Telegram maintenance must not hold the serialized history ingestion path.
   if(isolated176(this.env)&&new URL(request.url).pathname==='/v11/cron'&&request.method==='POST'){
    if(!this.nx176Maintenance){
-    const maintenance=(async()=>{await Promise.allSettled([scheduledAdmin(this.env),this.v18_1Enqueue(null)]);})();
+    // Stat index maintenance shares the signal/control lock, never the history lock.
+    const stat=this.serial.then(()=>stat206Maintenance(this.env,this.state.storage));
+    this.serial=stat.catch(e=>console.warn('V209 índice estatístico:',String(e?.message||e).slice(0,100)));
+    const maintenance=(async()=>{await Promise.allSettled([stat,scheduledAdmin(this.env),this.v18_1Enqueue(null)]);})();
     this.nx176Maintenance=maintenance;
     this.state.waitUntil(maintenance.finally(()=>{if(this.nx176Maintenance===maintenance)this.nx176Maintenance=null;}));
    }
    return Promise.resolve(out({ok:true,maintenance:'independent'}));
   }
-  const run=this.serial.then(async()=>{
-   const path=new URL(request.url).pathname;
+  const route=new URL(request.url).pathname;
+  const isHistory=isolated176(this.env)&&['/v113/source','/v11/cloud-main-history','/v11/termux-main-history','/v11/ingest'].includes(route);
+  const run=(isHistory?this.nx209HistorySerial:this.serial).then(async()=>{
+   const path=route;
    if(path.startsWith('/api/adm/'))return routeAdmin(request,this.env,new URL(request.url),this.state.storage);
    if(path==='/v11/brabet-colors-v74'&&request.method==='POST'){const b=await request.json();return brabetLiveControl(this.env,b.action,b.body,evt=>this.state.waitUntil(scheduledBrabetCapture78(this.env,evt).catch(()=>console.warn('V98 captura BRABET imediata: falha isolada'))));}
    if(path==='/v113/source'){
@@ -331,7 +336,8 @@ export class NexoCoordinator {
    if(path==='/v11/cron'){await stat206Maintenance(this.env,this.state.storage).catch(()=>console.warn('V206 manutenção: falha isolada'));await Promise.allSettled(V17_WHITE_PAUSED?[scheduledAdmin(this.env)]:[scheduledAdmin(this.env),scheduledWhite(this.env)]);return out({ok:true});}
    return out({error:'Rota interna invalida'},404);
   });
-  this.serial=run.catch(e=>{console.error('V11 Coordinator:',String(e.message||e).slice(0,120))});
+  const safe=run.catch(e=>{console.error('V11 Coordinator:',String(e.message||e).slice(0,120))});
+  if(isHistory)this.nx209HistorySerial=safe;else this.serial=safe;
   return run;
  }
 }

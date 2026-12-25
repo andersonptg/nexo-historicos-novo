@@ -625,7 +625,7 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   if(progress.confirmed[stage])return;
   if(tracked&&env.NEXO_HISTORY_INDEPENDENT_V176==='1'){
    const current=await getDoc(env,K.settings,settingsDefault);
-   if(!current.botEnabled||(evt.runSession&&String(current.runSession||'')!==String(evt.runSession)))throw Error('Envio Cores cancelado pela ordem atual.');
+   if(!enabled206(current,evt.stat206===true)||(evt.runSession&&String(current.runSession||'')!==String(evt.runSession)))throw Error('Envio Cores cancelado pela ordem atual.');
   }
   if(tracked&&evt.runSession&&evt.type!=='bot_on'){
    const mode=await getDoc(env,K.settings,settingsDefault);
@@ -834,7 +834,7 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
  const savedText=casaModel?casaModel.text:globalSaved?template.text:(strategy.messages?.[type]||'');
  const message=String(savedText||'').trim()?savedText:defaultSignalText(key);
  const media=casaModel?{type:casaModel.type,assetId:casaModel.assetId}:globalSaved?{type:template.type,assetId:template.assetId}:(strategy.media?.[type]||{type:'text'});
- const evt={...(strategy.id===STAT_ID?{stat206:true,stat207:true,...(entryRoundId?{stat207EntryId:STAT_ID+'_'+entryRoundId+'_entry_'+strategy.target}:{})}:{}),runSession:settings.runSession||'',id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
+ const evt={...(strategy.id===STAT_ID?{stat206:true,stat207:true,stat208:true,...(entryRoundId?{stat207EntryId:STAT_ID+'_'+entryRoundId+'_entry_'+strategy.target}:{})}:{}),runSession:settings.runSession||'',id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
   const galeLineV99=galeTextV99(evt.gameId,global.galeFormat,type,galeStones);
   if(galeLineV99!==null){evt.message=galeLineV99;evt.media={type:'text',assetId:''};evt.showStoneBeforeMedia=false;}
   if(evt.gameId==='blitz-double'&&global.galeFormat==='stones'&&entryRoundId&&Array.isArray(galeStones)&&galeStones.length){
@@ -854,7 +854,7 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
    const f=strategy.stat206Forecast;
    const o=strategy.stat207Options||options207(settings),extras=[];
    if(o.showProbability){const p=f.colors.map(c=>({red:'🟠',black:'⚫',white:'⚪'}[c.color])+' '+c.percentage.toFixed(2).replace('.',',')+'%').join(' | ');extras.push('Frequência histórica ('+f.total+' ocorrências): '+p);}
-   if(o.showDetails)extras.push((methodLabels207[f.method]||'Correspondência histórica')+' · '+f.length+' pedras · '+f.total+' ocorrências');
+   if(o.showDetails)extras.push((methodLabels207[f.method]||'Correspondência histórica')+' · '+f.length+' pedras · '+f.total+' ocorrências · '+(f.agreeingDays||0)+' dias concordantes');
    evt.afterPattern=[evt.afterPattern,...extras].filter(Boolean).join('\n');
    // Optional text can all be hidden; keep the actual entry visible.
    evt.hideMainEntryV102=false; // The automatic cycle always sends its principal entry.
@@ -1372,7 +1372,7 @@ export async function routeAdmin(req,env,url,coordStorage206=null){
   const b=await req.json().catch(()=>null);
   if(!b||!['on','off','rebuild','configure'].includes(b.action)||b.confirm!==true)return err('Confirme a ação.',400);
   if(b.action==='configure'){
-   if(!validOptions207(b.options))return err('Opções inválidas: Gale 0–2, repetições 10–100, pedras mínimas 2–100.',400);
+   if(!validOptions207(b.options))return err('Opções inválidas: Gale 0–2 e campos de exibição.',400);
    const next={...st,stat207Options:options207({stat207Options:b.options}),updatedAt:now()};
    await putDoc(env,K.settings,next);
    // An open cycle has its own immutable options snapshot.
@@ -1385,7 +1385,7 @@ export async function routeAdmin(req,env,url,coordStorage206=null){
   if(b.action==='rebuild'){
    if(mode206(st)==='stat')return err('Desligue o motor estatístico para reconstruir o índice.',409);
    if(index)cancel206(index);
-   const next=newIndex206();if(index){next.stats=index.stats;next.cycles=index.cycles;next.priorStats=index.priorStats;next.lastEntrySeq=index.lastEntrySeq||0;next.lastCloseSeq=index.lastCloseSeq||0;}await save206(coordStorage206,next);
+   const next=newIndex206();if(index){next.stats=index.stats;next.cycles=index.cycles;next.priorStats=index.priorStats;next.priorStats207=index.priorStats207;next.lastEntrySeq=index.lastEntrySeq||0;next.lastCloseSeq=index.lastCloseSeq||0;}await save206(coordStorage206,next);
    return json({ok:true,...status206(next,st)});
   }
   if(mode206(st)==='stat')return json({ok:true,...status206(index,st)});
@@ -2122,7 +2122,7 @@ export async function scheduledAdmin(env){
  let v11Attempts=0;for(const x of all){
    const row=await getDoc(env,x.key,null);if(!row)continue;
    // Nunca ressuscitar sinal antigo, mesmo que o retry do cron rode depois.
-   if(!enabled206(st,row.evt?.stat206===true)||(row.evt?.stat206===true&&row.evt?.stat207!==true)||v22ExpiredEvent(row.evt)||Number(st.runStartedAt||0)>Number(row.evt?.at||0)||String(st.runSession||'')!==String(row.evt?.runSession||'')){
+   if(!enabled206(st,row.evt?.stat206===true)||(row.evt?.stat206===true&&row.evt?.stat208!==true)||v22ExpiredEvent(row.evt)||Number(st.runStartedAt||0)>Number(row.evt?.at||0)||String(st.runSession||'')!==String(row.evt?.runSession||'')){
      await putDoc(env,ROOT+'outbox/cancelled/'+row.id+'.json',{id:row.id,cancelledAt:now(),reason:'v22-expired'});
      await env.R2.delete?.(x.key);
      const gate=await getDoc(env,v11BlockKey(row.groupId),null);
@@ -2144,7 +2144,7 @@ export async function scheduledAdmin(env){
   if(v11Attempts++>=20)break;
   try{
    /* NEXO_INDEPENDENTE_V176 */ const current=await getDoc(env,K.settings,settingsDefault);
-   if(!current.botEnabled||String(current.runSession||'')!==String(st.runSession||'')||String(current.runSession||'')!==String(row.evt?.runSession||'')||v22ExpiredEvent(row.evt))continue;
+   if(!enabled206(current,row.evt?.stat206===true)||String(current.runSession||'')!==String(st.runSession||'')||String(current.runSession||'')!==String(row.evt?.runSession||'')||v22ExpiredEvent(row.evt))continue;
    await transmit(env,group,row.evt);
    await putDoc(env,sentKey(row.id),{id:row.id,sentAt:now()});
    if(env.R2.delete)await env.R2.delete(x.key);
@@ -2154,5 +2154,5 @@ export async function scheduledAdmin(env){
 
 export async function scheduledColorsCapture(env,captureEvent=null){
  const st=await getDoc(env,K.settings,settingsDefault);if(mode206(st)==='off'||!await hasBot(env))return;
- await drainCaptureQueue(env,{groups:async evt=>{const settings=await getDoc(env,K.settings,settingsDefault);if(!enabled206(settings,evt.strategyId===STAT_ID)||Number(settings.runStartedAt||0)>Number(evt?.at||0)||Number(settings.destinationChangedAt||0)>Number(evt?.at||0)||(evt?.runSession&&String(settings.runSession||'')!==evt.runSession))return [];const owner=await getDoc(env,K.owner,null);return settings.privateOnly===true?(owner?.id?[{id:String(owner.id),private:true,selected:true,admin:true}]:[]):settings.privateOnly===false?(await getDoc(env,K.groups,[])).filter(g=>String(g.id).startsWith('-')):[];},sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:async form=>{if(env.NEXO_HISTORY_INDEPENDENT_V176==='1'){const current=await getDoc(env,K.settings,settingsDefault);if(!current.botEnabled||String(current.runSession||'')!==String(st.runSession||''))throw Error('Captura Cores pausada');}return tg(env,'sendPhoto',form);}},captureEvent);
+ await drainCaptureQueue(env,{groups:async evt=>{const settings=await getDoc(env,K.settings,settingsDefault);if(!enabled206(settings,evt.strategyId===STAT_ID)||Number(settings.runStartedAt||0)>Number(evt?.at||0)||Number(settings.destinationChangedAt||0)>Number(evt?.at||0)||(evt?.runSession&&String(settings.runSession||'')!==evt.runSession))return [];const owner=await getDoc(env,K.owner,null);return settings.privateOnly===true?(owner?.id?[{id:String(owner.id),private:true,selected:true,admin:true}]:[]):settings.privateOnly===false?(await getDoc(env,K.groups,[])).filter(g=>String(g.id).startsWith('-')):[];},sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:async form=>{if(env.NEXO_HISTORY_INDEPENDENT_V176==='1'){const current=await getDoc(env,K.settings,settingsDefault);if(mode206(current)==='off'||mode206(current)!==mode206(st)||String(current.runSession||'')!==String(st.runSession||''))throw Error('Captura Cores pausada');}return tg(env,'sendPhoto',form);}},captureEvent);
 }

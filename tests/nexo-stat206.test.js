@@ -8,6 +8,7 @@ function storage(){const map=new Map();return {get:async k=>structuredClone(map.
 const prefix='nexo-v1/games/blitz-double/';
 function bucket(docs,pageSize=6){return {get:async k=>docs[k]?{json:async()=>structuredClone(docs[k])}:null,list:async ({prefix,startAfter,limit})=>{const all=Object.keys(docs).filter(k=>k.startsWith(prefix)&&(!startAfter||k>startAfter)).sort();const size=Math.min(limit,pageSize);return {objects:all.slice(0,size).map(key=>({key})),truncated:all.length>size};}};}
 const feed=(s,nums,start=1)=>nums.forEach((n,i)=>observe206(s,row(start+i,n)));
+ const feedDays=(s,nums)=>{const periods=(nums.length-2)/4;for(let i=0;i<nums.length;i++){let elapsed=i>=nums.length-2?0:3-Math.min(2,Math.floor(i/(4*Math.floor(periods/3))));observe206(s,row(i+1,nums[i],now-20-elapsed*86400));}};
 test('exact number triple, not only color; probabilities and minimum evidence',()=>{
  const s=newIndex206();feed(s,[1,8,0,4,1,8,0,12,2,8,0,4,1,8,0]);
  const p=forecast206(s,1);
@@ -34,21 +35,21 @@ test('backfill all daily pages, chronological order across midnight, no duplicat
  const store=storage();const rows=[1,8,0,4,1,8,0].map((n,i)=>row(i+1,n));
  const docs={[prefix+'days/2026-12-23.json']:{game_id:'blitz-double',items:rows.slice(0,3).reverse()},[prefix+'days/2026-12-24.json']:{game_id:'blitz-double',items:rows.slice(3).reverse()},[prefix+'latest.json']:{items:[...rows].reverse()}};
  const env={R2:bucket(docs,1)};let s=await build206(env,store,newIndex206());assert.equal(s.ready,false);
- s=await build206(env,store,s);assert.equal(s.ready,true);assert.equal(s.days,2);assert.equal(s.rows,7);assert.equal(s.transitions,4);assert.equal(s.forecast.total,1);
+ s=await build206(env,store,s);assert.equal(s.ready,true);assert.equal(s.days,2);assert.equal(s.rows,7);assert.equal(s.transitions,4);assert.equal(s.forecast.total,1);assert.equal(s.daySpans.length,2);
  assert.equal((await load206(store)).counts[0],s.counts[0]);
 });
 test('forward-only: fresh live entry, exact result, repeated job cannot send again',async()=>{
  const st=storage();let s=newIndex206();let nums=[];
  for(let i=0;i<12;i++)nums.push(1,8,0,4);
  nums.push(1,8);
- feed(s,nums);s.ready=true;await save206(st,s);
+ feedDays(s,nums);s.ready=true;await save206(st,s);
  const docs={};const env={R2:bucket(docs)};const config={runSession:'current',stat206Enabled:true};const sent=[];
  const a=row(nums.length+1,0);
  docs[prefix+'latest.json']={items:[a,...s.tail.slice().reverse()]};
  const send=async(t,r,f)=>sent.push([t,r.seq,f.total]);
  await live206(env,st,config,[a],Date.now()+10000,send,0,false);
  await live206(env,st,config,[a],Date.now()+10000,send,0,false);
- assert.equal(sent.length,1);assert.deepEqual(sent[0].slice(0,2),['entry_red',a.seq]);assert.ok(sent[0][2]>=10); // V207 chooses the longest supported formation, not a fixed triple
+ assert.equal(sent.length,1);assert.deepEqual(sent[0].slice(0,2),['entry_red',a.seq]);assert.ok(sent[0][2]>=10); // V208 chooses the smallest supported formation
  const b=row(a.seq+1,4);
  docs[prefix+'latest.json']={items:[b,a]};
  await live206(env,st,config,[b],Date.now()+10000,send,0,false);
@@ -58,7 +59,7 @@ test('catchup, stale jobs, preactivation seeds and insufficient samples never em
  for(const reason of ['catchup','expired','baseline','few','newer']){
   const st=storage(),s=newIndex206();const nums=[];
   for(let i=0;i<(reason==='few'?1:12);i++)nums.push(1,8,0,4);
-  nums.push(1,8);feed(s,nums);s.ready=true;await save206(st,s);
+  nums.push(1,8);if(reason==='few')feed(s,nums);else feedDays(s,nums);s.ready=true;await save206(st,s);
   const a=row(nums.length+1,0);const docs={[prefix+'latest.json']:{items:reason==='newer'?[row(a.seq+1,4),a]:[a]}};
   let calls=0;
   await live206({R2:bucket(docs)},st,{runSession:'s'},[a],reason==='expired'?Date.now()-1:Date.now()+10000,async()=>calls++,reason==='baseline'?a.seq:0,reason==='catchup');
