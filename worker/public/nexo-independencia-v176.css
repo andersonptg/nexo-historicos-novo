@@ -1,0 +1,14 @@
+/* Dedicated history/status section and proper white control layout, isolated from dock. */
+html body #nx176-status{box-sizing:border-box;width:100%;max-width:100%;display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;padding:16px;margin:12px 0 18px;border:1px solid #534666;border-radius:15px;background:var(--panel,#12111c);color:inherit;align-items:center;text-align:left}
+#nx176-status h2{font-size:1rem;margin:0;line-height:1.3}
+#nx176-status p{margin:0;word-break:normal;overflow-wrap:anywhere;font-size:.88rem;line-height:1.5;grid-column:1/-1}
+#nx176-status [data-history]{font-weight:750;color:#f4c383}
+#nx176-status[data-live=true] [data-history]{color:#7be3b4}
+#nx176-status [data-recover]{grid-column:2;grid-row:1/3;white-space:normal;min-height:44px;max-width:100%;width:auto}
+#nx176-status [data-note]:empty{display:none}
+html body[data-nx174-page] #nx148-control.nx173-console,html body #nx148-control.nx173-console{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:center!important;justify-items:stretch!important;gap:12px!important;width:100%!important;min-width:0!important;max-width:100%!important;text-align:center!important}
+html body #nx148-control.nx173-console>.nx173-head,html body #nx148-control.nx173-console>#nx148-status,html body #nx148-control.nx173-console>#nx173-detail,html body #nx148-control.nx173-console>.nx173-other{grid-column:1/-1!important;min-width:0!important;max-width:100%!important;width:100%!important;white-space:normal!important;word-break:normal!important;overflow-wrap:anywhere!important;margin:0!important}
+html body #nx148-control.nx173-console>.nx173-head{display:flex!important;justify-content:center!important;align-items:center!important;flex-wrap:wrap!important}
+html body #nx148-control.nx173-console>button{min-width:0!important;width:100%!important;white-space:normal!important;word-break:normal!important;min-height:47px!important;text-align:center!important}
+html body #nx148-control.nx173-console>#nx173-detail{white-space:pre-line!important;text-align:center!important}
+@media(max-width:520px){html body #nx176-status{grid-template-columns:minmax(0,1fr)}#nx176-status [data-recover]{grid-row:auto;grid-column:1/-1;width:100%}html body #nx148-control.nx173-console{grid-template-columns:minmax(0,1fr)!important}}

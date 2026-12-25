@@ -14,7 +14,7 @@ export async function switchSource(st,mode,now=Date.now()){
  if(s.mode===mode)return s;
  if(await st.get('nexo-cloud-main-v1-pending'))throw Error('Gravacao anterior pendente; aguarde a recuperacao');
  if(mode==='termux'&&!fresh(s.probeAt,now))throw Error('Termux ainda nao confirmou uma janela recente');
- const x={...s,mode,revision:s.revision+1,baseline:true,lastAt:0,lastSource:null};await st.put(KEY,x);return x;
+ /* NEXO_INDEPENDENTE_V176 */ const x={...s,mode,revision:s.revision+1,baseline:true,lastAt:0,lastSource:null,switchedAt:now};await st.put(KEY,x);return x;
 }
 export async function recordSource(st,state,origin,added,now=Date.now()){
  if(origin!==state.mode)throw Error('Origem incompativel');

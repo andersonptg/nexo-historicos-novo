@@ -8,6 +8,8 @@ import {seasonPublic} from "./nexo-season-v105-server.js";
 import {membersRoute} from "./nexo-users-v159.js";
 import {localPublic117} from './nexo-local-public-v117.js'; // NEXO_PORTAL_V117
 import {localHistoryIngest} from './nexo-local-history-v116.js'; // NEXO_LOCAL_HISTORIES_V116
+// NEXO_INDEPENDENTE_V176
+import {isolated176,shouldReturnToCloud176,queueIndependent176} from './nexo-independencia-v176.js';
 import {sourceState,switchSource,localProbe,recordSource,sourceStatus} from './nexo-source-v113.js'; // NEXO_HISTORY_SOURCE_V113
 // NEXO_V96_CORES_FAST
 import {scheduledFree} from './nexo-free-v90.js'; // NEXO_FREE_V90
@@ -107,12 +109,17 @@ async function v11Ingest(request,env,trusted=false,queueSignalJob=null,queuedMax
  // O horario da fonte tem precisao de MINUTO: aqui so validamos frescor,
  // nao fingimos saber quando o giro fisico terminou.
  const sourceAge=now()-Math.max(...rows.map(r=>r.minute_epoch));
- const ownerCursor=await jsonGet(env.R2,'nexo-v3/runtime/game-owner/'+game.id+'.json');
+ let ownerCursor=null,cursorUnavailable176=false;try{ownerCursor=await jsonGet(env.R2,'nexo-v3/runtime/game-owner/'+game.id+'.json');}catch(e){if(!isolated176(env))throw e;cursorUnavailable176=true;}
  const ingestBaseSeq=Math.max(Number(ownerCursor?.lastSeq||0),Number(queuedMaxSeq||0));
   const observed=rows.filter(r=>Number.isInteger(r.seq)&&r.seq>ingestBaseSeq);
  const seqGap=ingestBaseSeq>0&&observed.length&&Math.max(...observed.map(r=>r.seq))-ingestBaseSeq>3;
  const surge=observed.length>3;
  const catchup=payload.catchup===true||sourceAge>150||surge||seqGap;
+  if(queueSignalJob&&isolated176(env)&&game.id==='blitz-double'){
+    const smallGap=ingestBaseSeq>0&&observed.length>0&&Math.min(...observed.map(r=>r.seq))>ingestBaseSeq+1;
+    const delivery=await queueIndependent176(env,game.id,observed,catchup||smallGap||cursorUnavailable176,queueSignalJob);
+    return out({ok:true,accepted:rows.length,game_id:game.id,catchup,age_seconds:sourceAge,skipped_signal_burst:surge||!!seqGap,colorsQueue:delivery.state,colorsQueueConfirmed:delivery.confirmed});
+  }
   if(queueSignalJob){
     try{
       // As pedras ja foram gravadas no R2. O job do Telegram sera duravel
@@ -256,6 +263,15 @@ export class NexoCoordinator {
    }
   }
  fetch(request){
+  // Telegram maintenance must not hold the serialized history ingestion path.
+  if(isolated176(this.env)&&new URL(request.url).pathname==='/v11/cron'&&request.method==='POST'){
+   if(!this.nx176Maintenance){
+    const maintenance=(async()=>{await Promise.allSettled([scheduledAdmin(this.env),this.v18_1Enqueue(null)]);})();
+    this.nx176Maintenance=maintenance;
+    this.state.waitUntil(maintenance.finally(()=>{if(this.nx176Maintenance===maintenance)this.nx176Maintenance=null;}));
+   }
+   return Promise.resolve(out({ok:true,maintenance:'independent'}));
+  }
   const run=this.serial.then(async()=>{
    const path=new URL(request.url).pathname;
    if(path.startsWith('/api/adm/'))return routeAdmin(request,this.env,new URL(request.url),this.state.storage);
@@ -273,7 +289,8 @@ export class NexoCoordinator {
     const storage=this.state.storage,key='nexo-cloud-main-v1-pending';
     try{
      let mode=await sourceState(storage);const origin=path==='/v11/termux-main-history'?'termux':'cloud';
-     if(origin==='cloud'&&mode.mode!=='cloud')return out({ok:true,added:0,skipped:'termux'});
+     const recoverCloud=isolated176(this.env)&&origin==='cloud'&&shouldReturnToCloud176(mode);
+     if(origin==='cloud'&&mode.mode!=='cloud'&&!recoverCloud)return out({ok:true,added:0,skipped:'termux'});
      const payload=await request.json();
      const source=Array.isArray(payload)?payload:payload?.rows;
      if(origin==='termux'){
@@ -282,16 +299,17 @@ export class NexoCoordinator {
       if(mode.mode!=='termux')return out({ok:true,added:0,skipped:'cloud'});
      }
      const certified=origin==='cloud'&&!Array.isArray(payload)&&payload?.certified===true;
-     const complete=async plan=>{
+     const complete=async (plan,actualOrigin=origin)=>{
       if(plan.gapInfo)await jsonPut(this.env.R2,'nexo-v1/games/blitz-double/recovery-gaps/'+plan.gapInfo.after_seq+'.json',plan.gapInfo);
       const queued=Number(await storage.get('nexo-v18-queued-max')||0);
-      const response=await v11Ingest(new Request('https://nexo.internal/v11/ingest',{method:'POST',body:JSON.stringify({game_id:'blitz-double',items:plan.rows,catchup:plan.catchup||mode.baseline})}),this.env,true,job=>this.v18_1Enqueue(job),queued,origin==='termux'?'termux':'cloudflare');
+      const response=await v11Ingest(new Request('https://nexo.internal/v11/ingest',{method:'POST',body:JSON.stringify({game_id:'blitz-double',items:plan.rows,catchup:plan.catchup||mode.baseline})}),this.env,true,job=>this.v18_1Enqueue(job),queued,actualOrigin==='termux'?'termux':'cloudflare');
       if(!response.ok)throw Error('Gravacao principal HTTP '+response.status);
       await storage.put('nexo-cloud-main-v1-initialized',true);
       await storage.delete(key);
      };
      const pending=await storage.get(key);
-     if(pending){await complete({...pending,catchup:true});}
+     if(pending){await complete({...pending,catchup:true},recoverCloud?'termux':origin);}
+     if(recoverCloud)mode=await switchSource(storage,'cloud');
      const [latest,owner]=await Promise.all([jsonGet(this.env.R2,base('blitz-double')+'latest.json'),jsonGet(this.env.R2,'nexo-v3/runtime/game-owner/blitz-double.json')]);
      const minimum=Math.max(Number(await storage.get('nexo-v18-queued-max')||0),Number(owner?.lastSeq||0));
      const plan=await planCloudRows(latest?.items||[],source,now(),minimum,!await storage.get('nexo-cloud-main-v1-initialized'),certified);

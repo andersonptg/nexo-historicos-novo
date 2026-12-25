@@ -1,3 +1,5 @@
+/* NEXO_INDEPENDENTE_V176: network-only current controls */
+self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method==='GET'&&u.origin===self.location.origin&&/^\/(?:nexo-independencia-v176\.(?:js|css)|nexo-branco-adm-v148\.js|nexo-cloud-v5-adm\.js|nexo-recovery-ui-v111\.js)$/.test(u.pathname)){e.stopImmediatePropagation();e.respondWith(fetch(r,{cache:'no-store'}));}});
 /* NEXO_PASSKEY_V175: fresh login assets, never served from offline cache. */
 self.addEventListener('fetch',event=>{const r=event.request,u=new URL(r.url);if(r.method==='GET'&&u.origin===self.location.origin&&/^\/nexo-(?:login-v159\.js|passkey-v175\.(?:js|css))$/.test(u.pathname)){event.stopImmediatePropagation();event.respondWith(fetch(r,{cache:'no-store'}));}});
 /* NEXO V8: network-only versioned UI, never resurrect an obsolete entry from CacheStorage. */

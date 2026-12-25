@@ -1,4 +1,6 @@
 import {validWindow,headMatch,recoveryPrefix} from './nexo-cloud-recovery-v2.js';
+// NEXO_INDEPENDENTE_V176
+import {isolated176} from './nexo-independencia-v176.js';
 import {enabled as cloudMainEnabled} from './nexo-cloud-main-history.js';
 import {selectDueGames} from './nexo-cloud-v69-scheduler.js';
 // NEXO Cloud V5 - independent research collector, no Telegram dispatch.
@@ -242,7 +244,7 @@ export async function cloudAdmin(req,env,url){
  if(!url.pathname.startsWith('/api/adm/cloud/'))return null;
  if(!stub(env))return json({ok:false,error:'Binding NEXO_CLOUD_COLLECTOR ausente'},503);
  const action=url.pathname.slice('/api/adm/cloud/'.length);
- if(!['status','start','pause','run-once'].includes(action))return json({ok:false,error:'Acao desconhecida'},404);
+ if(!['status','start','pause','run-once','recover-v176'].includes(action))return json({ok:false,error:'Acao desconhecida'},404);
  if(action==='status'&&req.method!=='GET')return json({ok:false,error:'Metodo invalido'},405);
  if(action!=='status'&&req.method!=='POST')return json({ok:false,error:'Metodo invalido'},405);
  if(action!=='status'&&req.headers.get('Origin')&&req.headers.get('Origin')!==url.origin)return json({ok:false,error:'Origem nao autorizada'},403);
@@ -268,11 +270,18 @@ export class NexoCloudCollector {
    const statuses=await this.ctx.storage.get('statuses')||{};
    return json({ok:true,config,ready_count:GAMES.filter(g=>g.eligible).length,statuses});
   }
+  if(path==='/cloud/recover-v176'){
+   if(!isolated176(this.env)||!cloudMainEnabled(this.env))return json({ok:false,error:'Modo histórico independente indisponível'},409);
+   config={...config,running:true,manualPause:false,updated_at:Date.now()};
+   await this.ctx.storage.put('config',config);await this.ctx.storage.setAlarm(Date.now()+1000);
+   try{await this.publish(config,await this.ctx.storage.get('statuses')||{});}catch{}
+   return json({ok:true,running:true,notice:'Histórico recuperado sem alterar os robôs.'});
+  }
   if(path==='/cloud/kick'){
    // Cron ativa o coletor somente quando habilitado no wrangler.
    // Pausa manual sempre vence o auto-start para evitar gasto involuntario.
-   if(!config.running&&this.env.NEXO_CLOUD_AUTOSTART==='1'&&!config.manualPause){
-    config={...config,running:true,tickSeconds:5,batch:5,speedPolicyV69:true,updated_at:Date.now()};
+   if(this.env.NEXO_CLOUD_AUTOSTART==='1'&&(!config.running||config.manualPause)&&(isolated176(this.env)||!config.manualPause)){
+    config={...config,running:true,manualPause:false,tickSeconds:5,batch:5,speedPolicyV69:true,updated_at:Date.now()};
     await this.ctx.storage.put('config',config);
     await this.publish(config,await this.ctx.storage.get('statuses')||{});
    }
@@ -295,6 +304,7 @@ export class NexoCloudCollector {
    return json({ok:true,running:true,warning:'Monitoramento experimental: fontes externas podem bloquear requisições; sinais Telegram não ativados'});
   }
   if(path==='/cloud/pause'){
+   if(isolated176(this.env))return json({ok:false,error:'O histórico Blitz é contínuo e independente dos robôs. Pause somente Branco ou Cores no respectivo painel.'},409);
    config={...config,running:false,manualPause:true,updated_at:Date.now()};
    await this.ctx.storage.put('config',config);
    await this.ctx.storage.deleteAlarm();
@@ -305,7 +315,7 @@ export class NexoCloudCollector {
    const data=await request.json();const g=GAME_BY_ID.get(data.game_id);
    if(!g)return json({ok:false,error:'Jogo desconhecido'},400);
    const statuses=await this.ctx.storage.get('statuses')||{};
-   const r=await this.runOne(g,statuses);await this.ctx.storage.put('statuses',statuses);await this.publish(config,statuses);
+   const r=await this.runOne(g,statuses,isolated176(this.env)&&g.id==='blitz-double');await this.ctx.storage.put('statuses',statuses);await this.publish(config,statuses);
    return json({ok:true,succeeded:r.ok,game_id:g.id,status:statuses[g.id]});
   }
   return json({ok:false,error:'Rota interna invalida'},404);

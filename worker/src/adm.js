@@ -623,6 +623,10 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
  const suppressEntryV102=tracked&&evt.hideMainEntryV102===true&&['entry_black','entry_red'].includes(evt.type)&&evt.gameId==='blitz-double';
   const deliver=async(stage,method,body)=>{
   if(progress.confirmed[stage])return;
+  if(tracked&&env.NEXO_HISTORY_INDEPENDENT_V176==='1'){
+   const current=await getDoc(env,K.settings,settingsDefault);
+   if(!current.botEnabled||(evt.runSession&&String(current.runSession||'')!==String(evt.runSession)))throw Error('Envio Cores cancelado pela ordem atual.');
+  }
   if(tracked&&evt.runSession&&evt.type!=='bot_on'){
    const mode=await getDoc(env,K.settings,settingsDefault);
    if(!enabled206(mode,evt.stat206===true)||String(mode.runSession||'')!==String(evt.runSession))return;
@@ -1437,7 +1441,7 @@ export async function routeAdmin(req,env,url,coordStorage206=null){
  if(path==='/api/adm/recovery/history-prefs')return historyPrefs(req,env);
  if(path.startsWith('/api/adm/recovery/v116/'))return await localHistoryAdmin(req,env,path);
  if(path==='/api/adm/recovery/v111/source')return sourceAdmin(req,env);
- if(path.startsWith('/api/adm/recovery/v111/'))return recovery111(req,env,path);
+ if(path.startsWith('/api/adm/recovery/v111/')){if(env.NEXO_HISTORY_INDEPENDENT_V176==='1'&&req.method==='POST'&&path.endsWith('/action')){const body=await req.clone().json().catch(()=>null);if(body?.target==='all')return err('Selecione somente um robô por vez.',409);}return recovery111(req,env,path);}
  if(path.startsWith('/api/adm/recovery/'))return recoveryAdm(req,env,path);
 
  if(path==='/api/adm/nexo-free-v90'||path.startsWith('/api/adm/nexo-free-v90/'))return freeAdmin(req,env);
@@ -2139,6 +2143,8 @@ export async function scheduledAdmin(env){
   const group=isPrivate?{id:row.groupId,private:true}:gs.find(g=>g.id===row.groupId&&g.selected&&g.admin);if(!group||!await stat207EntryConfirmed(env,row.evt,group.id))continue;
   if(v11Attempts++>=20)break;
   try{
+   /* NEXO_INDEPENDENTE_V176 */ const current=await getDoc(env,K.settings,settingsDefault);
+   if(!current.botEnabled||String(current.runSession||'')!==String(st.runSession||'')||String(current.runSession||'')!==String(row.evt?.runSession||'')||v22ExpiredEvent(row.evt))continue;
    await transmit(env,group,row.evt);
    await putDoc(env,sentKey(row.id),{id:row.id,sentAt:now()});
    if(env.R2.delete)await env.R2.delete(x.key);
@@ -2148,5 +2154,5 @@ export async function scheduledAdmin(env){
 
 export async function scheduledColorsCapture(env,captureEvent=null){
  const st=await getDoc(env,K.settings,settingsDefault);if(mode206(st)==='off'||!await hasBot(env))return;
- await drainCaptureQueue(env,{groups:async evt=>{const settings=await getDoc(env,K.settings,settingsDefault);if(!enabled206(settings,evt.strategyId===STAT_ID)||Number(settings.runStartedAt||0)>Number(evt?.at||0)||Number(settings.destinationChangedAt||0)>Number(evt?.at||0)||(evt?.runSession&&String(settings.runSession||'')!==evt.runSession))return [];const owner=await getDoc(env,K.owner,null);return settings.privateOnly===true?(owner?.id?[{id:String(owner.id),private:true,selected:true,admin:true}]:[]):settings.privateOnly===false?(await getDoc(env,K.groups,[])).filter(g=>String(g.id).startsWith('-')):[];},sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:form=>tg(env,'sendPhoto',form)},captureEvent);
+ await drainCaptureQueue(env,{groups:async evt=>{const settings=await getDoc(env,K.settings,settingsDefault);if(!enabled206(settings,evt.strategyId===STAT_ID)||Number(settings.runStartedAt||0)>Number(evt?.at||0)||Number(settings.destinationChangedAt||0)>Number(evt?.at||0)||(evt?.runSession&&String(settings.runSession||'')!==evt.runSession))return [];const owner=await getDoc(env,K.owner,null);return settings.privateOnly===true?(owner?.id?[{id:String(owner.id),private:true,selected:true,admin:true}]:[]):settings.privateOnly===false?(await getDoc(env,K.groups,[])).filter(g=>String(g.id).startsWith('-')):[];},sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:async form=>{if(env.NEXO_HISTORY_INDEPENDENT_V176==='1'){const current=await getDoc(env,K.settings,settingsDefault);if(!current.botEnabled||String(current.runSession||'')!==String(st.runSession||''))throw Error('Captura Cores pausada');}return tg(env,'sendPhoto',form);}},captureEvent);
 }

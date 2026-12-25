@@ -1,3 +1,5 @@
+// NEXO_INDEPENDENTE_V176
+import {isolated176,mainHistory176} from './nexo-independencia-v176.js';
 import {defaultHistory168,validHistory168,historyPayload168} from './nexo-history-link-v168.js'; // NEXO_V168_LINKS
 import {readReactions} from './nexo-reactions-v125.js'; // NEXO_REACTIONS_V125
 // NEXO_V90_CAPTURE_CHRONO
@@ -184,7 +186,7 @@ export async function brancoVipAdmin(req,env,url){
  if(p==='/api/adm/branco-vip/analisador-v157')return nx157admin(req,env);
  const cfg=normalizeCfg(await get(env,KEY.cfg,defaults())),owner=await get(env,KEY.owner,null);
  const groups=await get(env,KEY.groups,[]),media=await get(env,KEY.media,[]);
- if(p==='/api/adm/branco-vip'&&req.method==='GET')return j({ok:true,config:cfg,ownerIdConfigured:!!owner?.id,tokenConfigured:!!await get(env,KEY.token,null),groups,media,scores:await stats(env),heartbeat:await get(env,ROOT+'heartbeat.json',null),captureHeartbeat:await get(env,ROOT+'capture-heartbeat.json',null),supervisorV148:await get(env,ROOT+'supervisor-v148.json',null),motorReadyV155:await motorReadyV155(env),sumReady165:await sumReady165(env),formationReady170:await formationReady170(env),nx159Ready:await nx159Ready(env)});
+ if(p==='/api/adm/branco-vip'&&req.method==='GET')return j({ok:true,...(isolated176(env)?{historyV176:await mainHistory176(env)}:{}),config:cfg,ownerIdConfigured:!!owner?.id,tokenConfigured:!!await get(env,KEY.token,null),groups,media,scores:await stats(env),heartbeat:await get(env,ROOT+'heartbeat.json',null),captureHeartbeat:await get(env,ROOT+'capture-heartbeat.json',null),supervisorV148:await get(env,ROOT+'supervisor-v148.json',null),motorReadyV155:await motorReadyV155(env),sumReady165:await sumReady165(env),formationReady170:await formationReady170(env),nx159Ready:await nx159Ready(env)});
  // NEXO_BRANCOS_V851: route inside authenticated admin handler.
  if(p==='/api/adm/branco-vip/capture-preview'&&req.method==='GET')return whitePhotoPreview(env,'blitz-double');
  if(p.startsWith('/api/adm/branco-vip/preview/')&&req.method==='GET'){
@@ -200,7 +202,7 @@ export async function brancoVipAdmin(req,env,url){
   await saveToken(env,token);return j({ok:true,username:result.result.username||'',notice:'Token salvo criptografado; nao e retornado ao navegador.'})
  }
  if(p==='/api/adm/branco-vip/config'&&req.method==='POST'){
-  const b=await req.json().catch(()=>null);const ready=await motorReadyV155(env);if(b?.enabled===true&&!ready)return fail('Motor V155 ainda não confirmou a inicialização no Android.',409);let next;try{next=validCfg(b,cfg,ready)}catch(e){return fail(e.message)}
+  const b=await req.json().catch(()=>null);const ready=await motorReadyV155(env);if(b?.enabled===true&&!ready&&!isolated176(env))return fail('Motor V155 ainda não confirmou a inicialização no Android.',409);let next;try{next=validCfg(b,cfg,ready||isolated176(env))}catch(e){return fail(e.message)}
   // NEXO_V166: persist selection even offline. Sync gates unsupported rules, not the whole motor.
   if(Object.values(next.templates).some(x=>x.type!=='text'&&!media.some(m=>m.id===x.assetId&&m.kind===x.type)))return fail('Selecione uma midia existente para o evento');
   if(next.privateOnly===true&&!owner?.id)return fail('Vincule primeiro o privado do bot',409);
@@ -299,6 +301,11 @@ export async function brancoVipSync(req,env,url,tokenOK){
  const p=url.pathname;if(!p.startsWith('/api/branco-vip/'))return null;
  if(!tokenOK(req,env))return fail('Nao autorizado',401);
  if(!env.R2)return fail('R2 indisponivel',503);
+ if(p==='/api/branco-vip/dispatch-v176'&&req.method==='GET'){
+  if(!isolated176(env))return fail('Controle não disponível',409);
+  const c=normalizeCfg(await get(env,KEY.cfg,defaults())),h=await mainHistory176(env);
+  return j({ok:true,enabled:c.enabled===true,captureEnabled:c.captureEnabled===true,revision:c.revision,runEpoch:Number(c.runEpoch)||0,historyFresh:h.fresh});
+ }
  if(p==='/api/branco-vip/inteligente-v159')return nx159Ingest(req,env);
  if(p==='/api/branco-vip/analisador-v157')return nx157ingest(req,env);
  const cfg=normalizeCfg(await get(env,KEY.cfg,defaults())),groups=await get(env,KEY.groups,[]),owner=await get(env,KEY.owner,null),media=await get(env,KEY.media,[]);

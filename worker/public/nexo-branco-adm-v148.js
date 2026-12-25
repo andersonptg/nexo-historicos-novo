@@ -1,3 +1,4 @@
+// NEXO_INDEPENDENTE_V176
 /* NEXO V173 — somente Branco Blitz. Nunca chama rota de Cores. */
 (()=>{
 'use strict';
@@ -7,10 +8,10 @@ let cfg=null,busy=false,serial=0,lastError='',timer;
 const base='/api/adm/branco-vip';
 const fresh=h=>!!h&&Number.isFinite(Number(h.at))&&Date.now()/1000-Number(h.at)>=-5&&Date.now()/1000-Number(h.at)<100;
 async function read(){const r=await fetch(base,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)});const j=await r.json();if(!r.ok||j.ok!==true||!j.config)throw Error(j.error||'Consulta ADM indisponível');return j;}
-function paint(j){cfg=j.config;const h=j.supervisorV148,m=j.heartbeat,online=fresh(h)&&h.version===173,applied=online&&h.motor===true&&h.appliedRevision===Number(cfg.revision)&&h.captureEnabled===(cfg.captureEnabled===true),live=applied&&fresh(m)&&m.running===true&&(!cfg.updatedAt||Number(m.at)>=Number(cfg.updatedAt)),photo=online&&h.guard===true&&h.capture===true,poll=applied&&h.pollOK===true;
+function paint(j){cfg=j.config;const h=j.supervisorV148,m=j.heartbeat,online=fresh(h)&&h.version===173,applied=online&&h.motor===true&&h.appliedRevision===Number(cfg.revision)&&h.captureEnabled===(cfg.captureEnabled===true),live=applied&&fresh(m)&&m.running===true&&j.historyV176?.fresh===true&&h.pollOK===true&&(!cfg.updatedAt||Number(m.at)>=Number(cfg.updatedAt)),photo=online&&h.guard===true&&h.capture===true,poll=applied&&h.pollOK===true;
  b.textContent=cfg.enabled?'Pausar robô Branco':'Ligar robô Branco completo';b.dataset.on=String(cfg.enabled===true);cap.textContent=cfg.captureEnabled?'Desativar captura':'Ativar captura';cap.dataset.on=String(cfg.captureEnabled===true);
- b.disabled=busy;cap.disabled=busy;out.textContent=lastError||(cfg.enabled?(live?'Motor Branco ativo':'Ordem salva · aguardando motor'):applied?'Robô Branco pausado':'Pausa solicitada · aguardando confirmação');
- detail.textContent=(online?'Supervisor conectado':'Supervisor sem confirmação V173')+'\n'+(online&&h.motor?'Motor local detectado':'Motor local não confirmado')+'\n'+(cfg.captureEnabled?(photo&&poll?'Captura autorizada · processos e consulta confirmados':'Captura autorizada · aguardando confirmação'):(applied?'Captura desativada':'Desativação da captura aguardando sincronização'))+'\n'+(poll?'Telegram Branco: consulta confirmada':'Telegram Branco: consulta não confirmada');
+ b.disabled=busy;cap.disabled=busy;out.textContent=lastError||(cfg.enabled?(live?'Motor Branco ativo':(j.historyV176?.fresh===false?'Ligado solicitado · aguardando histórico atual':'Ligado solicitado · aguardando confirmação do Branco')):applied?'Robô Branco pausado':'Pausa solicitada · aguardando confirmação');
+ detail.textContent=(online?'Supervisor conectado':'Supervisor sem confirmação V173')+'\n'+(online&&h.motor?'Motor local detectado':'Motor local não confirmado')+'\n'+(cfg.captureEnabled?(photo&&poll?'Captura autorizada · processos e consulta confirmados':'Captura autorizada · aguardando confirmação'):(applied?'Captura desativada':'Desativação da captura aguardando sincronização'))+'\n'+(poll?'Telegram Branco: consulta confirmada':'Telegram Branco: consulta não confirmada')+'\n'+(j.historyV176?.fresh===true?'Histórico independente: atualizado':'Histórico independente: aguardando rodada recente');
  box.dataset.live=String(live);box.dataset.capture=String(photo&&poll&&cfg.captureEnabled===true);
  if(typeof nx166SetReady==='function')nx166SetReady(j);
 }
