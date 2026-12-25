@@ -86,7 +86,7 @@ function sourceRows(html,game,now=Date.now()){
   // Layout atual das paginas publicas: 'Conectando - 200 Resultados'.
   // Manter o marcador legado como primeira opcao para compatibilidade.
   pos=tokens.findIndex(x=>/^(?:sem destaque|no focus)$/i.test(x));
-  if(pos<0)pos=tokens.findIndex(x=>/\b(?:conectando|connecting|carregando|loading)\b.*\b(?:resultados|results)\b/i.test(x));
+  if(pos<0)pos=tokens.findIndex(x=>/\b(?:conectando|connecting|carregando|loading)\b[\s\S]*\b(?:resultados|results)\b/i.test(x));
  }
  else if(game.kind==='multiplier')pos=tokens.findIndex(x=>/\b(?:conectando|connecting|carregando|loading)\b.*\b(?:resultados|results)\b/i.test(x));
  if(pos<0)throw Error('FORMATO_NAO_RECONHECIDO: marcador dos resultados ausente');
