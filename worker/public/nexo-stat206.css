@@ -40,3 +40,18 @@ html body #v5-dock .v5-dock-item[data-nx206-dock] .v5-dock-icon{display:grid!imp
 #nx206-panel .nx206-msg[data-error=true]{color:#ffb0b5}
 @media(max-width:380px){#nx206-panel .nx206-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){#nx206-panel *{animation:none!important;transition:none!important}}
+
+/* V207 · configurações e reconhecimento dos quatro modos */
+#nx206-panel .nx207-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#nx206-panel .nx207-fields label{display:grid;gap:6px;align-content:start;color:#b8c9db;font-size:12px;font-weight:700}
+#nx206-panel .nx207-fields input,#nx206-panel .nx207-fields select{min-width:0;width:100%;border:1px solid #4d647c;background:#101b29;color:#e7eef9;border-radius:10px;padding:10px;min-height:44px;font:700 14px system-ui;color-scheme:dark}
+#nx206-panel .nx207-toggles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#nx206-panel .nx207-toggle{min-height:42px;border:1px solid #354a60;border-radius:10px;padding:10px;display:flex;align-items:center;gap:8px;color:#c9d7e7;font-size:12px;cursor:pointer}
+#nx206-panel .nx207-toggle input{accent-color:#49d7a5;width:17px;height:17px;flex:0 0 17px}
+#nx206-panel .nx207-methods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#nx206-panel .nx207-method{border:1px solid #354a60;border-radius:12px;background:#17263a;padding:10px;display:grid;gap:4px}
+#nx206-panel .nx207-method strong{font-size:12px}
+#nx206-panel .nx206-seq{flex-wrap:wrap;justify-content:flex-start}
+#nx206-panel .nx206-stone{width:36px;height:36px;font-size:17px}
+#nx206-panel #nx206-save-options:not(:disabled){border-color:#53d5a2;color:#8ef5c7;background:#173d36}
+@media(max-width:440px){#nx206-panel .nx207-fields{grid-template-columns:1fr 1fr}#nx206-panel .nx207-fields label:first-child{grid-column:1/-1}#nx206-panel .nx207-toggles{grid-template-columns:1fr}#nx206-panel .nx207-methods{grid-template-columns:1fr}}

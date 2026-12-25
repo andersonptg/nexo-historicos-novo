@@ -1,9 +1,18 @@
-// NEXO V206: empirical, exact triple of consecutive numbers -> next colour.
+// NEXO V207: all four variable-length detectors; V206 endpoint and delivery ID preserved.
+import {newCorpus207,append207,hydrate207,persist207,forecast207} from "./nexo-stat207-patterns.js";
 // SQLite-backed DO storage keeps an incremental index; no per-round archive scan.
 export const STAT_KEY='nexo-v206-stat/index';
 export const STAT_ID='stat206';
 const PREFIX='nexo-v1/games/blitz-double/';
 const MIN_MATCH=10;
+export const options207=s=>{const o=s?.stat207Options||{};return {maxGale:[0,1,2].includes(o.maxGale)?o.maxGale:0,minMatches:Number.isInteger(o.minMatches)&&o.minMatches>=10&&o.minMatches<=100?o.minMatches:10,minLength:Number.isInteger(o.minLength)&&o.minLength>=2&&o.minLength<=100?o.minLength:2,showAfterPattern:o.showAfterPattern!==false,showProbability:o.showProbability!==false,showDetails:o.showDetails===true,showStoneAfter:o.showStoneAfter!==false,showRegistration:o.showRegistration!==false,showHistoryLink:o.showHistoryLink!==false,showCapture:o.showCapture!==false};};
+export function validOptions207(o){
+ if(!o||typeof o!=='object'||!['maxGale','minMatches','minLength'].every(k=>Number.isInteger(o[k]))||![0,1,2].includes(o.maxGale)||o.minMatches<10||o.minMatches>100||o.minLength<2||o.minLength>100)return false;
+ return ['showAfterPattern','showProbability','showDetails','showStoneAfter','showRegistration','showHistoryLink','showCapture'].every(k=>typeof o[k]==='boolean');
+}
+const cycleStats207=()=>({win:0,white:0,red:0,gale1:0,gale2:0,cancelled:0});
+const cycleScores=s=>s.cycles||(s.cycles=cycleStats207());
+
 export const mode206=s=>s?.stat206Enabled===true?(s.botEnabled===true?'off':'stat'):s?.botEnabled===true?'legacy':'off';
 export const enabled206=(s,stat)=>mode206(s)===(stat?'stat':'legacy');
 const valid=r=>r&&Number.isSafeInteger(r.seq)&&r.seq>0&&Number.isSafeInteger(r.minute_epoch)&&r.minute_epoch>1600000000&&Number.isInteger(r.number)&&r.number>=0&&r.number<=14&&r.color===(r.number===0?'white':r.number<=7?'red':'black');
@@ -11,11 +20,13 @@ const colors=['red','black','white'];
 const indexOf=ns=>((ns[0]*15+ns[1])*15+ns[2])*3;
 const order=rows=>rows.filter(valid).sort((a,b)=>a.seq-b.seq);
 const fresh=()=>Math.floor(Date.now()/1000);
-export const newIndex206=()=>({version:206,ready:false,requested:true,counts:new Uint32Array(15**3*3),tail:[],lastSeq:0,firstAt:null,lastAt:null,rows:0,days:0,excluded:0,breaks:0,transitions:0,lastKey:'',gapAfter:[],gapCursor:null,gapsReady:false,forecast:null,pending:null,stats:{predictions:0,exact:0,miss:0,unresolved:0},updatedAt:0});
+export const newIndex206=()=>({version:207,...newCorpus207(),ready:false,requested:true,counts:new Uint32Array(15**3*3),tail:[],lastSeq:0,firstAt:null,lastAt:null,rows:0,days:0,excluded:0,breaks:0,transitions:0,lastKey:'',gapAfter:[],gapCursor:null,gapsReady:false,forecast:null,pending:null,lastEntrySeq:0,lastCloseSeq:0,signalStatus:'Aguardando nova formação.',cycles:cycleStats207(),stats:{predictions:0,exact:0,miss:0,unresolved:0},updatedAt:0});
 export function observe206(s,r,breakBefore=false){
  if(!valid(r)||r.seq<=s.lastSeq)return false;
  const prev=s.tail.at(-1);
- if(breakBefore||(prev&&(r.seq!==prev.seq+1||r.minute_epoch<prev.minute_epoch||r.minute_epoch-prev.minute_epoch>120||s.gapAfter.includes(prev.seq)))){s.tail=[];s.breaks++;}
+ const separated=!!(breakBefore||(prev&&(r.seq!==prev.seq+1||r.minute_epoch<prev.minute_epoch||r.minute_epoch-prev.minute_epoch>120||s.gapAfter.includes(prev.seq))));
+ if(separated){s.tail=[];s.breaks++;}
+ append207(s,r.number,separated);
  if(s.tail.length===3){
   const i=indexOf(s.tail.map(x=>x.number))+colors.indexOf(r.color);s.counts[i]++;s.transitions++;
  }
@@ -30,19 +41,38 @@ export function forecast206(s,min=MIN_MATCH){
  return {seq:s.lastSeq,sequence,total,colors:colors.map((color,j)=>({color,count:counts[j],percentage:total?100*counts[j]/total:null})),target:total>=min&&ranked[0].count>ranked[1].count?ranked[0].color:null,minimum:min};
 }
 async function read(bucket,key){const o=await bucket.get(key);return o?o.json():null;}
-export async function load206(storage){return await storage.get(STAT_KEY)||null;}
-export async function save206(storage,s){s.updatedAt=Date.now();await storage.put(STAT_KEY,s);}
-export function status206(s,settings){return {mode:mode206(settings),ready:!!s?.ready,requested:!!s?.requested,rows:s?.rows||0,days:s?.days||0,firstAt:s?.firstAt||null,lastAt:s?.lastAt||null,lastSeq:s?.lastSeq||0,transitions:s?.transitions||0,excluded:s?.excluded||0,breaks:s?.breaks||0,forecast:s?.forecast||null,stats:s?.stats||{predictions:0,exact:0,miss:0,unresolved:0},updatedAt:s?.updatedAt||null,minMatches:MIN_MATCH,error:s?.error||null};}
+export async function load206(storage){
+ const old=await storage.get(STAT_KEY);if(!old)return null;
+ if(old.version===207){try{return await hydrate207(storage,old);}catch(e){
+  const reset=newIndex206();reset.stats=old.stats||reset.stats;if(old.pending)reset.stats.unresolved++;reset.priorStats=old.priorStats||null;reset.cycles=old.cycles||cycleStats207();reset.error=String(e.message).slice(0,150);return reset;
+ }}
+ // V206 held only triples; a correct variable-length index must be rebuilt.
+ // Preserve the old evaluation separately and do not re-send its open signal.
+ const reset=newIndex206();reset.priorStats={...old.stats};if(old.pending)reset.priorStats.unresolved=(reset.priorStats.unresolved||0)+1;
+ return reset;
+}
+export async function save206(storage,s){s.updatedAt=Date.now();await persist207(storage,STAT_KEY,s);}
+
+export function status206(s,settings){return {mode:mode206(settings),ready:!!s?.ready,requested:!!s?.requested,rows:s?.rows||0,days:s?.days||0,firstAt:s?.firstAt||null,lastAt:s?.lastAt||null,lastSeq:s?.lastSeq||0,transitions:s?.transitions||0,excluded:s?.excluded||0,breaks:s?.breaks||0,forecast:s?.forecast||null,stats:s?.stats||{predictions:0,exact:0,miss:0,unresolved:0},updatedAt:s?.updatedAt||null,minMatches:options207(settings).minMatches,patternVersion:207,options:options207(settings),priorStats:s?.priorStats||null,cycles:s?.cycles||cycleStats207(),activeCycle:s?.pending?{target:s.pending.target,step:s.pending.step||0,maxGale:s.pending.options?.maxGale||0,method:s.pending.method,length:s.pending.length}:null,signalStatus:s?.signalStatus||null,error:s?.error||null};}
 export function settle206(s,r,session){
  const p=s.pending;if(!p)return null;
- if(r.seq<=p.seq)return null;
- s.pending=null;
- if(p.session!==session||r.seq!==p.seq+1||!valid(r)||r.minute_epoch<p.minute_epoch||r.minute_epoch-p.minute_epoch>120||s.gapAfter.includes(p.seq)){s.stats.unresolved++;return null;}
- const exact=r.color===p.target;s.stats[exact?'exact':'miss']++;
- return {...p,exact,type:r.color==='white'?'win_white':exact?(p.target==='red'?'win_red':'win_black'):'red'};
+ const priorSeq=p.lastSeq??p.seq,priorMinute=p.lastMinute??p.minute_epoch;
+ if(r.seq<=priorSeq)return null;
+ if(p.session!==session||r.seq!==priorSeq+1||!valid(r)||r.minute_epoch<priorMinute||r.minute_epoch-priorMinute>120||s.gapAfter.includes(priorSeq)){cancel206(s);s.lastCloseSeq=r.seq;return null;}
+ const exact=r.color===p.target;const stats=cycleScores(s);
+ if(!p.firstEvaluated){s.stats[exact?'exact':'miss']++;p.firstEvaluated=true;}
+ p.lastSeq=r.seq;p.lastMinute=r.minute_epoch;p.galeStones=[...(p.galeStones||[]),{number:r.number,color:r.color}].slice(-3);
+ const step=p.step||0,max=p.options?.maxGale??0;
+ let type;
+ if(r.color==='white'){type='win_white';stats.white++;}
+ else if(exact){type=p.target==='red'?'win_red':'win_black';stats.win++;}
+ else if(step<max){p.step=step+1;type='gale'+p.step;stats[type]++;return {...p,exact,type,step:p.step};}
+ else{type='red';stats.red++;}
+ s.pending=null;s.lastCloseSeq=r.seq;
+ return {...p,exact,type,step};
 }
-export function cancel206(s){if(s?.pending){s.stats.unresolved++;s.pending=null;}return s;}
-export async function build206(env,storage,s){
+export function cancel206(s){if(s?.pending){if(!s.pending.firstEvaluated)s.stats.unresolved++;cycleScores(s).cancelled++;s.pending=null;}return s;}
+export async function build206(env,storage,s,settings={}){
  if(!s||s.ready)return s;
  // Explicit source gap records: do not train across reconnections.
  if(!s.gapsReady){const page=await env.R2.list({prefix:PREFIX+'recovery-gaps/',limit:1000,...(s.gapCursor?{cursor:s.gapCursor}:{})});
@@ -68,22 +98,22 @@ export async function build206(env,storage,s){
   // bridge the cursor, restart rather than silently claiming full coverage.
   const appended=order(latest?.items||[]).filter(r=>r.seq>s.lastSeq);
   if(s.lastSeq&&appended.length&&appended[0].seq>s.lastSeq+1){
-   const reset=newIndex206();reset.error='Arquivo avançou durante indexação; reconstruindo.';await save206(storage,reset);return reset;
+   const reset=newIndex206();reset.stats=s.stats;reset.cycles=s.cycles;reset.priorStats=s.priorStats;reset.lastEntrySeq=s.lastEntrySeq||0;reset.lastCloseSeq=s.lastCloseSeq||0;reset.error='Arquivo avançou durante indexação; reconstruindo.';await save206(storage,reset);return reset;
   }
   for(const r of appended)observe206(s,r);
   if(!s.days||!head||s.lastSeq!==head.seq){s.error='Histórico diário ou rodada recente indisponível';await save206(storage,s);return s;}
-  s.ready=true;s.error=null;s.forecast=forecast206(s);
+  s.ready=true;s.error=null;const o=options207(settings);s.forecast=forecast207(s,o.minMatches,o.minLength);s.signalStatus='Índice pronto; aguardando nova formação confirmada.';
  }
  await save206(storage,s);return s;
 }
-export async function sync206(env,storage,s,session=null,breakBefore=false){
+export async function sync206(env,storage,s,session=null,breakBefore=false,settings={},analyze=true){
  if(!s?.ready)return s;
  const latest=await read(env.R2,PREFIX+'latest.json'),rows=order(latest?.items||[]).filter(r=>r.seq>s.lastSeq);
  if(rows.length&&rows[0].seq>s.lastSeq+1){
-  const reset=newIndex206();reset.stats=s.stats;cancel206(s);reset.error='Janela recente não cobre o intervalo; reindexando.';await save206(storage,reset);return reset;
+  const reset=newIndex206();reset.stats=s.stats;reset.cycles=s.cycles;reset.priorStats=s.priorStats;reset.lastEntrySeq=s.lastEntrySeq||0;reset.lastCloseSeq=s.lastCloseSeq||0;cancel206(s);reset.error='Janela recente não cobre o intervalo; reindexando.';await save206(storage,reset);return reset;
  }
  for(let i=0;i<rows.length;i++){if(breakBefore&&i===0)cancel206(s);else settle206(s,rows[i],session);observe206(s,rows[i],breakBefore&&i===0);}
- if(rows.length){s.forecast=forecast206(s);await save206(storage,s);}
+ if(rows.length){if(analyze){const o=options207(settings);s.forecast=forecast207(s,o.minMatches,o.minLength);}await save206(storage,s);}
  return s;
 }
 // Called only for fresh confirmed job in the single coordinator, never on archive load.
@@ -96,21 +126,42 @@ export async function live206(env,storage,settings,rows,deadline,send,baselineSe
  if(current.seq<=s.lastSeq)return;
  const latest=await read(env.R2,PREFIX+'latest.json'),head=order(latest?.items||[]).at(-1);
  const incoming=order(latest?.items||[]).filter(r=>r.seq>s.lastSeq&&r.seq<=current.seq);
- if(!incoming.length||incoming[0].seq>s.lastSeq+1){s=await sync206(env,storage,s,settings.runSession,true);return;}
+ if(!incoming.length||incoming[0].seq>s.lastSeq+1){s=await sync206(env,storage,s,settings.runSession,true,settings);return;}
+ const opts=options207(settings);
+ // If multiple rounds arrived together or a round was lost, never invent a
+ // missing Gale or emit an entry/result in retrospect. Learn from the data.
+ const stale=catchup||incoming.length!==1||head?.seq!==current.seq||(!deadline?false:Date.now()>=deadline)||fresh()-current.minute_epoch>150;
+ const hadPending=!!s.pending;
  let outcome=null;
  for(let i=0;i<incoming.length;i++){
   const r=incoming[i];
-  if(catchup&&i===0)cancel206(s);
-  else {const p=settle206(s,r,settings.runSession);if(r.seq===current.seq)outcome=p;}
+  if(stale&&i===0){cancel206(s);if(hadPending)s.lastCloseSeq=r.seq;}
+  else if(!stale){const p=settle206(s,r,settings.runSession);if(r.seq===current.seq)outcome=p;}
   observe206(s,r,catchup&&i===0);
  }
- s.forecast=forecast206(s);
- const eligible=!catchup&&head?.seq===current.seq&&current.seq>baselineSeq&&(!deadline||Date.now()<deadline)&&fresh()-current.minute_epoch<=150;
+ const anchor=Math.max(Number(s.lastEntrySeq||0),Number(s.lastCloseSeq||0));
+ const freshLength=anchor?Math.max(0,current.seq-anchor):Infinity;
+ s.forecast=forecast207(s,opts.minMatches,opts.minLength,freshLength);
+ const eligible=!stale&&current.seq>baselineSeq;
  const f=s.forecast;
- if(eligible&&f?.target){s.pending={...f,session:settings.runSession,minute_epoch:current.minute_epoch,roundId:current.id};s.stats.predictions++;}
- // Persist cursor and forecast before any external side effect; uncertain sends are never replayed.
+ // A new signal needs a confirmed pattern whose complete suffix begins AFTER
+ // the previous entry. No new entry in a settlement/Gale round. A further
+ // fresh round after closure is mandatory, and current heads cannot replay.
+ const independent=!!f&&Number.isSafeInteger(f.length)&&current.seq-f.length+1>anchor;
+ const mayEnter=eligible&&!hadPending&&!s.pending&&current.seq>Number(s.lastCloseSeq||0)&&independent&&!!f?.target;
+ if(mayEnter){
+  s.pending={...f,session:settings.runSession,minute_epoch:current.minute_epoch,roundId:current.id,step:0,options:{...opts},galeStones:[],firstEvaluated:false};
+  s.lastEntrySeq=current.seq;s.stats.predictions++;
+  s.signalStatus='Nova formação histórica confirmada; ciclo aberto.';
+ }else if(stale)s.signalStatus='Rodada agrupada, atrasada ou desatualizada; sem envio.';
+ else if(hadPending||s.pending)s.signalStatus=s.pending?'Ciclo em andamento; nenhuma nova entrada.':'Ciclo encerrado; aguardando nova formação.';
+ else if(freshLength<opts.minLength)s.signalStatus='Aguardando novas pedras após o encerramento do ciclo.';
+ else if(!f?.target)s.signalStatus='Sem padrão elegível: amostra insuficiente, empate ou conflito.';
+ else if(!independent)s.signalStatus='Aguardando uma sequência inteira nova, sem reutilizar a entrada anterior.';
+ else s.signalStatus='Aguardando nova confirmação.';
+ // Persist cursor, cycle, and configuration snapshot BEFORE side effects.
  await save206(storage,s);
  if(!eligible)return;
  if(outcome)await send(outcome.type,current,outcome,deadline);
- if(f?.target&&(!deadline||Date.now()<deadline))await send('entry_'+f.target,current,s.pending,deadline);
+ if(mayEnter&&(!deadline||Date.now()<deadline))await send('entry_'+f.target,current,s.pending,deadline);
 }

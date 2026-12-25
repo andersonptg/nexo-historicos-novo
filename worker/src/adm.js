@@ -6,7 +6,8 @@ import {defaultHistory168,validHistory168,historyPayload168} from './nexo-histor
 // NEXO_V158_PLATAFORMAS
 import {platformsAdmin} from "./plataformas-v158.js";
 import {seasonAdmin} from "./nexo-season-v105-server.js";
-import {STAT_ID,mode206,enabled206,newIndex206,load206,save206,status206,cancel206,build206,sync206,live206} from './nexo-stat206.js';
+import {STAT_ID,mode206,enabled206,newIndex206,load206,save206,status206,cancel206,build206,sync206,live206,options207,validOptions207} from './nexo-stat206.js';
+import {methodLabels207} from './nexo-stat207-patterns.js';
 import {exportRule104} from "./nexo-simulator-export-v104.js";
 import {SESSION_TTL,readSession145,issueSession145,sessionCookie145,shouldRenew145,revokeSession145} from './nexo-session-v145.js';
 import {reactConfirmed,reactionsAdmin} from './nexo-reactions-v125.js'; // NEXO_REACTIONS_V125
@@ -727,6 +728,11 @@ async function v97ArchivePrevious(env){
  for(const x of pending){const row=await getDoc(env,x.key,null);if(row){await putDoc(env,ROOT+'outbox/cancelled/'+row.id+'.json',{...row,cancelledAt:now(),reason:'resume-v97'});}await env.R2.delete(x.key);}
  for(const x of gates){const row=await getDoc(env,x.key,null);if(row){await putDoc(env,ROOT+'outbox/cancelled/block_'+x.key.slice(V11_BLOCK_ROOT.length),{...row,cancelledAt:now(),reason:'resume-v97'});}await env.R2.delete(x.key);}
 }
+async function stat207EntryConfirmed(env,evt,chatId){
+ if(!evt.stat207EntryId)return true;
+ const original=await getDoc(env,v11StageKey({id:evt.stat207EntryId},chatId),null);
+ return original?.completed===true&&Object.values(original.confirmed||{}).some(s=>Number(s?.messageId)>0);
+}
 async function dispatch(env,config,evt,{privateOnly=false}={}){
  if(!config.botEnabled||v22ExpiredEvent(evt))return;
  if(evt.type==='attention'&&attentionPaused(await globalDoc(env),evt.gameId))return;
@@ -747,6 +753,7 @@ async function dispatch(env,config,evt,{privateOnly=false}={}){
  let sharedBotIdentityPromise;
  const sharedBotIdentity=()=>sharedBotIdentityPromise||(sharedBotIdentityPromise=tgUsing(sharedDeliveryToken,'getMe',{}));
  await Promise.allSettled(targets.map(async(group)=>{
+   if(!await stat207EntryConfirmed(env,evt,group.id))return;
    if(evt.type==='attention'){
     const tracked=await getDoc(env,attentionKey(evt.strategyId,evt.id),null);
     if(!tracked?.active)return;
@@ -823,7 +830,7 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
  const savedText=casaModel?casaModel.text:globalSaved?template.text:(strategy.messages?.[type]||'');
  const message=String(savedText||'').trim()?savedText:defaultSignalText(key);
  const media=casaModel?{type:casaModel.type,assetId:casaModel.assetId}:globalSaved?{type:template.type,assetId:template.assetId}:(strategy.media?.[type]||{type:'text'});
- const evt={...(strategy.id===STAT_ID?{stat206:true}:{}),runSession:settings.runSession||'',id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
+ const evt={...(strategy.id===STAT_ID?{stat206:true,stat207:true,...(entryRoundId?{stat207EntryId:STAT_ID+'_'+entryRoundId+'_entry_'+strategy.target}:{})}:{}),runSession:settings.runSession||'',id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
   const galeLineV99=galeTextV99(evt.gameId,global.galeFormat,type,galeStones);
   if(galeLineV99!==null){evt.message=galeLineV99;evt.media={type:'text',assetId:''};evt.showStoneBeforeMedia=false;}
   if(evt.gameId==='blitz-double'&&global.galeFormat==='stones'&&entryRoundId&&Array.isArray(galeStones)&&galeStones.length){
@@ -831,8 +838,8 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
   }
   if(!casaEntry&&evt.gameId==='blitz-double'&&['entry_black','entry_red'].includes(type)&&global.sendMainEntryV102===false)evt.hideMainEntryV102=true;
   if(['entry_black','entry_red','entry_white'].includes(type)){
-   if(global.registration?.enabled===true)evt.registration=global.registration;
-   if(global.historyLink168?.enabled===true)evt.historyLink168=global.historyLink168;
+   if(global.registration?.enabled===true&&(strategy.id!==STAT_ID||strategy.stat207Options?.showRegistration!==false))evt.registration=global.registration;
+   if(global.historyLink168?.enabled===true&&(strategy.id!==STAT_ID||strategy.stat207Options?.showHistoryLink!==false))evt.historyLink168=global.historyLink168;
    const after=global?.afterPattern||{enabled:true,text:V12_2_AFTER_PATTERN_DEFAULT};
    if(!strategy.nxCasa&&after.enabled!==false&&strategy.showAfterPattern!==false){
     const afterTemplate=String(after.text||V12_2_AFTER_PATTERN_DEFAULT).slice(0,400);
@@ -841,8 +848,12 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
   }
   if(strategy.id===STAT_ID&&strategy.stat206Forecast&&['entry_black','entry_red','entry_white'].includes(type)){
    const f=strategy.stat206Forecast;
-   const p=f.colors.map(c=>({red:'🟠',black:'⚫',white:'⚪'}[c.color])+' '+c.percentage.toFixed(2).replace('.',',')+'%').join(' | ');
-   evt.afterPattern=[evt.afterPattern,'Frequência histórica ('+f.total+' ocorrências): '+p].filter(Boolean).join('\n');
+   const o=strategy.stat207Options||options207(settings),extras=[];
+   if(o.showProbability){const p=f.colors.map(c=>({red:'🟠',black:'⚫',white:'⚪'}[c.color])+' '+c.percentage.toFixed(2).replace('.',',')+'%').join(' | ');extras.push('Frequência histórica ('+f.total+' ocorrências): '+p);}
+   if(o.showDetails)extras.push((methodLabels207[f.method]||'Correspondência histórica')+' · '+f.length+' pedras · '+f.total+' ocorrências');
+   evt.afterPattern=[evt.afterPattern,...extras].filter(Boolean).join('\n');
+   // Optional text can all be hidden; keep the actual entry visible.
+   evt.hideMainEntryV102=false; // The automatic cycle always sends its principal entry.
   }
   // RED não gera mensagem de pedra sorteada.
   const sc=global?.stone||{enabled:true,text:'🎲 Pedra sorteada: {pedra}'};
@@ -856,7 +867,7 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
  if(type==='attention'&&settings.botEnabled)await beginAttention(env,evt);
  await dispatch(env,settings,evt);
  // NEXO_COLORS_CAPTURE_V2: apenas fila de registros encerrados; nenhuma captura nesta execução.
- if(settings.botEnabled&&evt.gameId==='blitz-double'&&['win_black','win_red','win_white','red'].includes(evt.type)){try{const captureEvent={...evt,entryRoundId};if(await queueCapture(env,captureEvent)){if(typeof onCaptureQueued==='function')onCaptureQueued(captureEvent);}}catch(e){console.warn('Fila Cores: falha isolada');}}
+ if(settings.botEnabled&&(strategy.id!==STAT_ID||strategy.stat207Options?.showCapture!==false)&&evt.gameId==='blitz-double'&&['win_black','win_red','win_white','red'].includes(evt.type)){try{const captureEvent={...evt,entryRoundId};if(await queueCapture(env,captureEvent)){if(typeof onCaptureQueued==='function')onCaptureQueued(captureEvent);}}catch(e){console.warn('Fila Cores: falha isolada');}}
  console.log('NEXO V26.4 EVENTO',JSON.stringify({type,seq:r.seq,totalMs:Date.now()-v26FireStart,preDespachoMs:v26EventSavedAt-v26FireStart,despachoMs:Date.now()-v26EventSavedAt}));
 }
 // NEXO_V163_CASAS: configuração exclusiva; nunca grava catálogo legado.
@@ -1355,7 +1366,14 @@ export async function routeAdmin(req,env,url,coordStorage206=null){
   if(req.method==='GET')return json({ok:true,...status206(index,st)});
   if(req.method!=='POST')return err('Método inválido',405);
   const b=await req.json().catch(()=>null);
-  if(!b||!['on','off','rebuild'].includes(b.action)||b.confirm!==true)return err('Confirme a ação.',400);
+  if(!b||!['on','off','rebuild','configure'].includes(b.action)||b.confirm!==true)return err('Confirme a ação.',400);
+  if(b.action==='configure'){
+   if(!validOptions207(b.options))return err('Opções inválidas: Gale 0–2, repetições 10–100, pedras mínimas 2–100.',400);
+   const next={...st,stat207Options:options207({stat207Options:b.options}),updatedAt:now()};
+   await putDoc(env,K.settings,next);
+   // An open cycle has its own immutable options snapshot.
+   return json({ok:true,...status206(index,next)});
+  }
   if(b.action==='off'){
    if(mode206(st)==='stat'||st.stat206Enabled===true){const next={...st,stat206Enabled:false,botEnabled:false,runSession:crypto.randomUUID(),updatedAt:now()};await putDoc(env,K.settings,next);if(index){cancel206(index);await save206(coordStorage206,index);}return json({ok:true,...status206(index,next)});}
    return json({ok:true,...status206(index,st)});
@@ -1363,7 +1381,7 @@ export async function routeAdmin(req,env,url,coordStorage206=null){
   if(b.action==='rebuild'){
    if(mode206(st)==='stat')return err('Desligue o motor estatístico para reconstruir o índice.',409);
    if(index)cancel206(index);
-   const next=newIndex206();if(index)next.stats=index.stats;await save206(coordStorage206,next);
+   const next=newIndex206();if(index){next.stats=index.stats;next.cycles=index.cycles;next.priorStats=index.priorStats;next.lastEntrySeq=index.lastEntrySeq||0;next.lastCloseSeq=index.lastCloseSeq||0;}await save206(coordStorage206,next);
    return json({ok:true,...status206(next,st)});
   }
   if(mode206(st)==='stat')return json({ok:true,...status206(index,st)});
@@ -2068,16 +2086,17 @@ export async function stat206Job(env,storage,game,rows,deadline,diagnostics,catc
  await live206(env,storage,st,rows,deadline,async(type,r,f,expires)=>{
   const current=await getDoc(env,K.settings,settingsDefault);
   if(!enabled206(current,true)||current.runSession!==st.runSession)return;
-  const strategy={id:STAT_ID,name:'NEXO Estatístico',gameId:game.id,target:f.target,maxGale:0,showAfterPattern:true,showStoneAfter:true,stat206Forecast:f};
-  await fireEvent(env,cfg,strategy,r,type,0,expires,null,null,type.startsWith('entry_')?null:f.roundId,diagnostics?.onCaptureQueued);
+  const o=f.options||options207(st);
+  const strategy={id:STAT_ID,name:'NEXO Estatístico',gameId:game.id,target:f.target,maxGale:o.maxGale,showAfterPattern:o.showAfterPattern,showStoneAfter:o.showStoneAfter,stat206Forecast:f,stat207Options:o};
+  await fireEvent(env,cfg,strategy,r,type,f.step||0,expires,null,null,type.startsWith('entry_')?null:f.roundId,diagnostics?.onCaptureQueued,f.galeStones||null);
  },Number(st.stat206Baseline||0),catchup);
  return true;
 }
 export async function stat206Maintenance(env,storage){
  const s=await load206(storage);if(!s)return;
  const st=await getDoc(env,K.settings,settingsDefault);
- if(!s.ready){try{await build206(env,storage,s);}catch(e){s.error=String(e?.message||e).slice(0,160);await save206(storage,s);}return;}
- if(mode206(st)!=='stat'){cancel206(s);await save206(storage,s);await sync206(env,storage,s,null);}
+ if(!s.ready){try{await build206(env,storage,s,st);}catch(e){s.error=String(e?.message||e).slice(0,160);await save206(storage,s);}return;}
+ if(mode206(st)!=='stat'){if(s.pending){cancel206(s);await save206(storage,s);}await sync206(env,storage,s,null,false,st,false);}
 }
 export async function scheduledAdmin(env){
  if(!env.R2)return;
@@ -2099,7 +2118,7 @@ export async function scheduledAdmin(env){
  let v11Attempts=0;for(const x of all){
    const row=await getDoc(env,x.key,null);if(!row)continue;
    // Nunca ressuscitar sinal antigo, mesmo que o retry do cron rode depois.
-   if(!enabled206(st,row.evt?.stat206===true)||v22ExpiredEvent(row.evt)||Number(st.runStartedAt||0)>Number(row.evt?.at||0)||String(st.runSession||'')!==String(row.evt?.runSession||'')){
+   if(!enabled206(st,row.evt?.stat206===true)||(row.evt?.stat206===true&&row.evt?.stat207!==true)||v22ExpiredEvent(row.evt)||Number(st.runStartedAt||0)>Number(row.evt?.at||0)||String(st.runSession||'')!==String(row.evt?.runSession||'')){
      await putDoc(env,ROOT+'outbox/cancelled/'+row.id+'.json',{id:row.id,cancelledAt:now(),reason:'v22-expired'});
      await env.R2.delete?.(x.key);
      const gate=await getDoc(env,v11BlockKey(row.groupId),null);
@@ -2117,7 +2136,7 @@ export async function scheduledAdmin(env){
   const owner=await getDoc(env,K.owner,null);
   const isPrivate=String(owner?.id||'')===String(row.groupId);
   if((st.privateOnly===true&&!isPrivate)||(st.privateOnly===false&&isPrivate)||(st.destinationChangedAt&&Number(row.evt?.at||0)<st.destinationChangedAt))continue;
-  const group=isPrivate?{id:row.groupId,private:true}:gs.find(g=>g.id===row.groupId&&g.selected&&g.admin);if(!group)continue;
+  const group=isPrivate?{id:row.groupId,private:true}:gs.find(g=>g.id===row.groupId&&g.selected&&g.admin);if(!group||!await stat207EntryConfirmed(env,row.evt,group.id))continue;
   if(v11Attempts++>=20)break;
   try{
    await transmit(env,group,row.evt);
