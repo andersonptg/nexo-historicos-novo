@@ -21,3 +21,9 @@ html body button.nx169-admin-orb:focus-visible{outline:2px solid #92cbff!importa
 html body #v5-dock:has([data-nx189-dock]){display:flex!important;overflow-x:auto!important;grid-template-columns:none!important;justify-content:flex-start!important;scrollbar-width:thin;}
 html body #v5-dock:has([data-nx189-dock]) .v5-dock-item{flex:1 0 76px!important;min-width:76px!important;}
 html body #v5-dock [data-nx189-dock][aria-current="page"]{border-color:#b69aff!important;box-shadow:0 0 8px #b69aff60!important;}
+
+/* V206 · consistent with the NEXO dock; isolated panel. */
+html body #v5-dock .v5-dock-item[data-nx206-dock]{flex:1 0 82px!important;min-width:82px!important;cursor:pointer;border-color:#73b8df80!important;background:linear-gradient(145deg,#172a3e,#101827)!important;color:#c1edff!important;text-decoration:none}
+html body #v5-dock .v5-dock-item[data-nx206-dock] .v5-dock-icon{display:grid!important;place-items:center}
+.nx206-icon{display:flex;align-items:flex-end;gap:3px;height:25px;width:28px;padding:3px;border:1px solid #6edbff65;border-radius:6px;box-sizing:border-box}
+.nx206-icon i{width:4px;background:#77e2ff;border-radius:2px;height:35%}.nx206-icon i:nth-child(2){height:62%}.nx206-icon i:nth-child(3){height:48%}.nx206-icon i:nth-child(4){height:90%}

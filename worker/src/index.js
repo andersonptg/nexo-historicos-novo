@@ -1,3 +1,5 @@
+import {mode206} from './nexo-stat206.js';
+import {stat206Job,stat206Maintenance} from './adm.js';
 import {liveCapturePage} from './nexo-live-capture-v188.js';
 // NEXO_V158_PLATAFORMAS
 import {voiceModelV1025} from "./nexo-voice-model-v1025.js";
@@ -141,11 +143,12 @@ const V22_SIGNAL_TTL_MS=14000;
 const v22IsStale=job=>!Number.isSafeInteger(job?.enqueuedAtMs)||job.enqueuedAtMs<=0||Date.now()-job.enqueuedAtMs>=V22_SIGNAL_TTL_MS;
 // NEXO_V18_1_DURABLE_QUEUE: processar sinais DEPOIS do ACK R2, na ordem dos lotes.
 // O job foi persistido no storage do Durable Object ANTES da resposta HTTP 200.
-async function v18_1ProcessQueuedSignal(env,job,diagnostics=null){
+async function v18_1ProcessQueuedSignal(env,job,diagnostics=null,storage206=null){
  const game=gameById(job.gameId,env);
  if(!game||!Array.isArray(job.rows)||!job.rows.length)throw Error('Job de sinais invalido');
  const rows=job.rows,expired=v22IsStale(job);
  if(expired)console.warn('V22: job atrasado descartado para sinais; cursor sera recuperado',job.gameId,Math.max(...rows.map(r=>Number(r.seq)||0)));
+ if(storage206&&await stat206Job(env,storage206,game,rows,job.enqueuedAtMs+V22_SIGNAL_TTL_MS,diagnostics,job.catchup||expired))return;
  if(job.catchup||expired){
   await resetAfterCatchup(env,game,rows);
   if(!V17_WHITE_PAUSED)await resetWhiteAfterCatchup(env,game,rows);
@@ -182,6 +185,11 @@ export class NexoCoordinator {
   // Uma unica recuperacao de cursor por jogo substitui N recuperacoes caras.
   // Lotes novos e frescos nao sao descartados.
   async alarm(){
+   const run=this.serial.then(()=>this.signalAlarm206());
+   this.serial=run.catch(()=>{});
+   return run;
+  }
+  async signalAlarm206(){
    const st=this.state.storage;
    const jobs=await st.list({prefix:'nexo-v18-job/',limit:100});
    if(!jobs.size)return;
@@ -214,8 +222,8 @@ export class NexoCoordinator {
      }
      // Recupera estado somente uma vez por jogo, sem criar sinais historicos.
      for(const {game,rows} of newest.values()){
-      await resetAfterCatchup(this.env,game,rows);
-      if(!V17_WHITE_PAUSED)await resetWhiteAfterCatchup(this.env,game,rows);
+      if(!await stat206Job(this.env,st,game,rows,0,null,true)){await resetAfterCatchup(this.env,game,rows);
+      if(!V17_WHITE_PAUSED)await resetWhiteAfterCatchup(this.env,game,rows);}
      }
      // Nao apaga qualquer lote antes da confirmacao de recuperacao acima.
      for(let i=0;i<old.length;i+=12){
@@ -224,7 +232,7 @@ export class NexoCoordinator {
      console.warn('NEXO V23: lotes antigos agrupados sem sinais',old.length);
     }else{
      const [key,job]=first;
-     await v18_1ProcessQueuedSignal(this.env,job,diagnostics);
+     await v18_1ProcessQueuedSignal(this.env,job,diagnostics,st);
      await st.delete(key);
     }
     try{
@@ -250,6 +258,7 @@ export class NexoCoordinator {
  fetch(request){
   const run=this.serial.then(async()=>{
    const path=new URL(request.url).pathname;
+   if(path.startsWith('/api/adm/'))return routeAdmin(request,this.env,new URL(request.url),this.state.storage);
    if(path==='/v11/brabet-colors-v74'&&request.method==='POST'){const b=await request.json();return brabetLiveControl(this.env,b.action,b.body,evt=>this.state.waitUntil(scheduledBrabetCapture78(this.env,evt).catch(()=>console.warn('V98 captura BRABET imediata: falha isolada'))));}
    if(path==='/v113/source'){
     try{
@@ -301,7 +310,7 @@ export class NexoCoordinator {
       const metrics=await this.state.storage.get('nexo-v22-metrics')||{};
       return out({ok:true,version:22,pending_jobs:pending.size,pending_capped:pending.size>=100,oldest_age_ms:first?.enqueuedAtMs?Math.max(0,Date.now()-first.enqueuedAtMs):null,processed:Number(metrics.processed||0),expired:Number(metrics.expired||0),last_duration_ms:metrics.lastDurationMs??null,last_queue_age_ms:metrics.lastQueueAgeMs??null,last_processed_at:metrics.lastAtMs??null,last_batch_size:metrics.lastBatchSize??null,last_analysis_ms:metrics.lastAnalysisMs??null,last_delivery_ms:metrics.lastDeliveryMs??null,coalesced:Number(metrics.coalesced||0)});
     }
-   if(path==='/v11/cron'){await Promise.allSettled(V17_WHITE_PAUSED?[scheduledAdmin(this.env)]:[scheduledAdmin(this.env),scheduledWhite(this.env)]);return out({ok:true});}
+   if(path==='/v11/cron'){await stat206Maintenance(this.env,this.state.storage).catch(()=>console.warn('V206 manutenção: falha isolada'));await Promise.allSettled(V17_WHITE_PAUSED?[scheduledAdmin(this.env)]:[scheduledAdmin(this.env),scheduledWhite(this.env)]);return out({ok:true});}
    return out({error:'Rota interna invalida'},404);
   });
   this.serial=run.catch(e=>{console.error('V11 Coordinator:',String(e.message||e).slice(0,120))});
@@ -340,10 +349,16 @@ export default {
          at:now(),motor:body.motor,collector:body.collector,revision:body.revision});
      }
      return out({ok:true,desired:desired?.enabled ?? null,configured:!!desired,retired:desired?.retired===true,
-       revision:desired?.revision||0,remoteBotEnabled:remote?.botEnabled===true});
+       revision:desired?.revision||0,remoteBotEnabled:mode206(remote)!=='off'});
    }
 
    if(path==='/api/history-pin-cores-v121')return await colorsHistoryPinV121(request,env,tokenOK);
+   // Serialize the mutually exclusive switches with confirmed-round processing.
+   const serial206=path==='/api/adm/stat206'||(request.method!=='GET'&&['/api/adm/telegram/activate','/api/adm/telegram/deactivate','/api/adm/settings','/api/adm/groups/selection','/api/adm/local-control'].includes(path));
+   if(serial206&&env.NEXO_COORDINATOR&&env.NEXO_ACTIVE_GAME==='blitz-double'){
+    const id=env.NEXO_COORDINATOR.idFromName('nexo-blitz-double-v11');
+    return env.NEXO_COORDINATOR.get(id).fetch(request);
+   }
    const adminReply=await routeAdmin(request,env,url);if(adminReply)return adminReply;
    // NEXO_LOCAL_SCORE_V4: sync de placares, sem qualquer envio ao Telegram.
    if(path==='/api/local/score-sync'&&request.method==='POST'){

@@ -6,6 +6,7 @@ import {defaultHistory168,validHistory168,historyPayload168} from './nexo-histor
 // NEXO_V158_PLATAFORMAS
 import {platformsAdmin} from "./plataformas-v158.js";
 import {seasonAdmin} from "./nexo-season-v105-server.js";
+import {STAT_ID,mode206,enabled206,newIndex206,load206,save206,status206,cancel206,build206,sync206,live206} from './nexo-stat206.js';
 import {exportRule104} from "./nexo-simulator-export-v104.js";
 import {SESSION_TTL,readSession145,issueSession145,sessionCookie145,shouldRenew145,revokeSession145} from './nexo-session-v145.js';
 import {reactConfirmed,reactionsAdmin} from './nexo-reactions-v125.js'; // NEXO_REACTIONS_V125
@@ -621,6 +622,10 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
  const suppressEntryV102=tracked&&evt.hideMainEntryV102===true&&['entry_black','entry_red'].includes(evt.type)&&evt.gameId==='blitz-double';
   const deliver=async(stage,method,body)=>{
   if(progress.confirmed[stage])return;
+  if(tracked&&evt.runSession&&evt.type!=='bot_on'){
+   const mode=await getDoc(env,K.settings,settingsDefault);
+   if(!enabled206(mode,evt.stat206===true)||String(mode.runSession||'')!==String(evt.runSession))return;
+  }
   const v26StageStart=Date.now(); // NEXO V26.4 TELEMETRIA
    if(v22ExpiredEvent(evt)){console.warn('V22: etapa Telegram vencida, omitida',evt.type,stage);return;}
   if(tracked){
@@ -725,7 +730,7 @@ async function v97ArchivePrevious(env){
 async function dispatch(env,config,evt,{privateOnly=false}={}){
  if(!config.botEnabled||v22ExpiredEvent(evt))return;
  if(evt.type==='attention'&&attentionPaused(await globalDoc(env),evt.gameId))return;
- const currentV97=await getDoc(env,K.settings,settingsDefault);if(!currentV97.botEnabled||String(currentV97.runSession||'')!==String(config.runSession||'')||(Number(currentV97.runStartedAt||0)>Number(evt.at||0)&&evt.type!=='bot_on'))return; // NEXO_V97
+ const currentV97=await getDoc(env,K.settings,settingsDefault);if(!enabled206(currentV97,evt.stat206===true)||String(currentV97.runSession||'')!==String(config.runSession||'')||(Number(currentV97.runStartedAt||0)>Number(evt.at||0)&&evt.type!=='bot_on'))return; // NEXO_V97
  // V26.5: ler privado e grupos juntos; decidir os destinos somente apos ambas as leituras.
  const [owner,all]=await Promise.all([
   getDoc(env,K.owner,null),
@@ -818,7 +823,7 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
  const savedText=casaModel?casaModel.text:globalSaved?template.text:(strategy.messages?.[type]||'');
  const message=String(savedText||'').trim()?savedText:defaultSignalText(key);
  const media=casaModel?{type:casaModel.type,assetId:casaModel.assetId}:globalSaved?{type:template.type,assetId:template.assetId}:(strategy.media?.[type]||{type:'text'});
- const evt={runSession:settings.runSession||'',id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
+ const evt={...(strategy.id===STAT_ID?{stat206:true}:{}),runSession:settings.runSession||'',id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
   const galeLineV99=galeTextV99(evt.gameId,global.galeFormat,type,galeStones);
   if(galeLineV99!==null){evt.message=galeLineV99;evt.media={type:'text',assetId:''};evt.showStoneBeforeMedia=false;}
   if(evt.gameId==='blitz-double'&&global.galeFormat==='stones'&&entryRoundId&&Array.isArray(galeStones)&&galeStones.length){
@@ -833,6 +838,11 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
     const afterTemplate=String(after.text||V12_2_AFTER_PATTERN_DEFAULT).slice(0,400);
     evt.afterPattern=formatMessage(afterTemplate,r,strategy,step);
    }
+  }
+  if(strategy.id===STAT_ID&&strategy.stat206Forecast&&['entry_black','entry_red','entry_white'].includes(type)){
+   const f=strategy.stat206Forecast;
+   const p=f.colors.map(c=>({red:'🟠',black:'⚫',white:'⚪'}[c.color])+' '+c.percentage.toFixed(2).replace('.',',')+'%').join(' | ');
+   evt.afterPattern=[evt.afterPattern,'Frequência histórica ('+f.total+' ocorrências): '+p].filter(Boolean).join('\n');
   }
   // RED não gera mensagem de pedra sorteada.
   const sc=global?.stone||{enabled:true,text:'🎲 Pedra sorteada: {pedra}'};
@@ -1103,7 +1113,7 @@ async function v24ProcessMany(env,game,records,deadlineAtMs,strategies,snapshot,
 
 export async function processNewRounds(env,game,records,deadlineAtMs=0,diagnostics=null){
  if(!env.R2||!records.length)return;
- const controlV97=await getDoc(env,K.settings,settingsDefault);if(!controlV97.botEnabled)return;
+ const controlV97=await getDoc(env,K.settings,settingsDefault);if(!enabled206(controlV97,false))return;
  const casaRaw=game.id==='blitz-double'?await nxCasaConfig(env):CASA_DEFAULT;
  const allStrategies=await nxCasaAll(env,await getDoc(env,strategyStorage(env),[]),casaRaw);
  const strategies=allStrategies.filter(s=>s.enabled&&!s.archived&&s.gameId===game.id);
@@ -1213,7 +1223,7 @@ async function saveBotToken(req,env){
  const me=await tgUsing(token,'getMe',{});if(!me?.is_bot||!me?.id)return err('Token nao pertence a um bot Telegram.',400);
  const existing=await botInfo(env);const previousId=String(existing?.botId||'');
  const current=await getDoc(env,K.settings,settingsDefault);
- if(current.botEnabled)return err('Desative o envio de sinais antes de trocar o token do bot.',409);
+ if(mode206(current)!=='off')return err('Desative o envio de sinais antes de trocar o token do bot.',409);
  const tokenCipher=await sealBot(env,token);
  const row={...tokenCipher,botId:String(me.id),username:String(me.username||'').slice(0,70),savedAt:now()};
  await putDoc(env,K.bot,row);
@@ -1290,7 +1300,7 @@ async function nproGoogleVerified(jwt,env){
  return claims;
 }
 
-export async function routeAdmin(req,env,url){
+export async function routeAdmin(req,env,url,coordStorage206=null){
  const path=url.pathname;
  if(path==='/api/telegram/brabet-cores-v64')return routeBrabetColorsV64(req,env,url);
  if(path.startsWith('/api/adm/brabet-cores/')){const mapped=new URL(req.url);mapped.pathname='/api/adm/'+path.slice('/api/adm/brabet-cores/'.length);return routeBrabetColorsV64(new Request(mapped,req),env,mapped);}
@@ -1338,6 +1348,47 @@ export async function routeAdmin(req,env,url){
  if(path==='/api/adm/local-control-panel'&&req.method==='GET')return Response.redirect(new URL('/controle-termux',req.url),302); // NEXO_TERMO_CONTROL_PUBLIC_SHELL
  if(!await authenticated(req,env))return err('Entre com a senha de administrador.',401);
  if(path==='/api/adm/nexo-pro-public/edit'){if(req.method!=='GET')return err('Método inválido',405);return readPlatform1692(env,true);}
+ if(path==='/api/adm/stat206'){
+  if(!coordStorage206)return err('Coordenador estatístico indisponível.',503);
+  const st=await getDoc(env,K.settings,settingsDefault);
+  let index=await load206(coordStorage206);
+  if(req.method==='GET')return json({ok:true,...status206(index,st)});
+  if(req.method!=='POST')return err('Método inválido',405);
+  const b=await req.json().catch(()=>null);
+  if(!b||!['on','off','rebuild'].includes(b.action)||b.confirm!==true)return err('Confirme a ação.',400);
+  if(b.action==='off'){
+   if(mode206(st)==='stat'||st.stat206Enabled===true){const next={...st,stat206Enabled:false,botEnabled:false,runSession:crypto.randomUUID(),updatedAt:now()};await putDoc(env,K.settings,next);if(index){cancel206(index);await save206(coordStorage206,index);}return json({ok:true,...status206(index,next)});}
+   return json({ok:true,...status206(index,st)});
+  }
+  if(b.action==='rebuild'){
+   if(mode206(st)==='stat')return err('Desligue o motor estatístico para reconstruir o índice.',409);
+   if(index)cancel206(index);
+   const next=newIndex206();if(index)next.stats=index.stats;await save206(coordStorage206,next);
+   return json({ok:true,...status206(next,st)});
+  }
+  if(mode206(st)==='stat')return json({ok:true,...status206(index,st)});
+  if(env.NEXO_ACTIVE_GAME!=='blitz-double')return err('Disponível somente para Blitz Double.',409);
+  const [d,h,last,owner,groups]=await Promise.all([getDoc(env,'nexo-v3/local-control/desired-v5.json',null),getDoc(env,'nexo-v3/local-control/heartbeat-v5.json',null),recentR2(env,'blitz-double'),getDoc(env,K.owner,null),getDoc(env,K.groups,[])]);
+  if(!localControlSafety(env,d,h,now()).safe)return err('Motor Termux antigo não confirmou parada.',409);
+  const head=last.items?.[0];
+  if(!head?.seq||Math.abs(now()-head.minute_epoch)>150)return err('Histórico principal sem resultado recente.',409);
+  if(!await hasBot(env))return err('Cadastre o bot em BLITZ Cores.',400);
+  const privateReady=!!(owner?.id&&/^[1-9][0-9]{4,19}$/.test(String(owner.id)));
+  const groupReady=groups.some(g=>g.selected&&g.admin);
+  if(st.privateOnly===true?!privateReady:st.privateOnly===false?!groupReady:!privateReady&&!groupReady)return err('Configure os destinos do Telegram em BLITZ Cores.',400);
+  // Fence the old sender FIRST. Never restore an old session after an error.
+  const stopped={...st,botEnabled:false,stat206Enabled:false,runSession:crypto.randomUUID(),updatedAt:now()};
+  await putDoc(env,K.settings,stopped);
+  await v97ArchivePrevious(env);
+  for(const s of (await getDoc(env,strategyStorage(env),[])).filter(x=>x.enabled&&!x.archived)){const old=await getDoc(env,runtimeKey(s.id),null);if(old?.attentionEventId)await dismissAttention(env,s.id,old.attentionEventId);}
+  if(!index)index=newIndex206();else cancel206(index);
+  await save206(coordStorage206,index);
+  const next={...stopped,stat206Enabled:true,stat206Baseline:Number(head.seq),runStartedAt:now(),runSession:crypto.randomUUID(),updatedAt:now()};
+  await putDoc(env,K.settings,next);
+  return json({ok:true,...status206(index,next)});
+ }
+
+
  // NEXO V189: read-only weekly intelligence, behind existing ADM session.
  if(path==='/api/adm/padroes-semana-v189')return weekPatterns189(req,env,url);
  if(path==='/api/adm/nexo-social-v169'){
@@ -1510,7 +1561,7 @@ export async function routeAdmin(req,env,url){
     const remote=await settings();
     return json({ok:true,desired:current?.enabled ?? null,configured:!!current,retired:localRetired(env),
       revision:current?.revision||0,heartbeat:heartbeat||null,
-      remoteBotEnabled:remote.botEnabled===true});
+      remoteBotEnabled:mode206(remote)!=='off'});
   }
   if(path==='/api/adm/local-control' && req.method==='POST'){
     const b=await req.json().catch(()=>null);
@@ -1521,7 +1572,7 @@ export async function routeAdmin(req,env,url){
      return json({ok:true,...effective,notice:'Controle local aposentado; não requer confirmação periódica.'});
     }
     const remote=await settings();
-    if(b.enabled && remote.botEnabled===true)return err('Envio remoto Cloudflare ainda habilitado; desligue antes de ligar Termux',409);
+    if(b.enabled && mode206(remote)!=='off')return err('Envio remoto Cloudflare ainda habilitado; desligue antes de ligar Termux',409);
     const key='nexo-v3/local-control/desired-v5.json';
     const previous=await getDoc(env,key,null);
     const current={enabled:b.enabled,revision:(Number(previous?.revision)||0)+1,updatedAt:now(),source:'site-admin'};
@@ -1717,7 +1768,7 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
    }
   if(path==='/api/adm/telegram/bot/remove'&&req.method==='POST'){
     const b=await req.json();if(b.confirm!==true)return err('Confirme a remoção do bot.',400);
-    const st=await settings();if(st.botEnabled)return err('Desative os envios antes de remover o robô.',409);
+    const st=await settings();if(mode206(st)!=='off')return err('Desative os envios antes de remover o robô.',409);
     const stored=await botInfo(env);if(!stored)return err('Não há bot cadastrado no ADM.',404);
     if(env.NEXO_TELEGRAM_BOT_TOKEN)return err('Existe token adicional no Worker. Remova o Secret externo antes de descadastrar o bot.',409);
     let info;
@@ -1800,7 +1851,7 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
      return err('API principal do Blitz Double sem rodada recente. Verifique a integração da coleta com o histórico principal antes de continuar.',409);
 
    const b=await req.json();if(b.confirm!==true)return err('Confirme explicitamente a ativacao.');
-   const oldV97=await settings();if(oldV97.botEnabled)return json({ok:true,settings:oldV97,attentionTriggered:false,botOnTriggered:false});
+   const oldV97=await settings();if(enabled206(oldV97,false))return json({ok:true,settings:oldV97,attentionTriggered:false,botOnTriggered:false});
    const all=await groups(),selected=all.filter(g=>g.selected&&g.admin);
    const owner=await getDoc(env,K.owner,null);
    const privateReady=!!(owner?.id&&/^[1-9][0-9]{4,19}$/.test(String(owner.id)));
@@ -1821,7 +1872,8 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
    }
    for(const [id,max] of freshGamesV97){await env.R2.delete(v24SnapshotKey(id));await putDoc(env,v11GameKey(id),{ownerId:null,lastSeq:max,rebaseSeq:max,reason:'resume-v97',updatedAt:now()});}
    await v97ArchivePrevious(env);
-   const current=await settings();current.botEnabled=true;current.runStartedAt=now();current.runSession=crypto.randomUUID();current.updatedAt=now();await putDoc(env,K.settings,current);
+   if(coordStorage206){const stat=await load206(coordStorage206);if(stat){cancel206(stat);await save206(coordStorage206,stat);}}
+   const current=await settings();current.stat206Enabled=false;current.botEnabled=true;current.runStartedAt=now();current.runSession=crypto.randomUUID();current.updatedAt=now();await putDoc(env,K.settings,current);
    const ss=active[0],activation=global.templates?.bot_on;
    // Primeiro: confirmacao SOMENTE no privado; canais recebem apenas sinais futuros.
    if(ss&&privateReady&&current.privateOnly!==false){
@@ -1888,7 +1940,7 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
    all.push(meta);await putDoc(env,K.media,all);return json({ok:true,asset:meta});
   }
   if(path==='/api/adm/media/dedup'&&req.method==='POST'){
-   if((await settings()).botEnabled)return err('Pause o bot Cores antes de limpar a biblioteca',409);
+   if(mode206(await settings())!=='off')return err('Pause o bot Cores antes de limpar a biblioteca',409);
    const old=await getDoc(env,K.media,[]),result=cleanMedia(old,usedAssets(await strategies(),await getDoc(env,K.strategies,[]),await globalDoc(env)));
    if(result.removed.length){await putDoc(env,ROOT+'media/backup-v64-'+crypto.randomUUID()+'.json',old);await putDoc(env,K.media,result.items)}return json({ok:true,removed:result.removed.length});}
   if(path==='/api/adm/media'&&req.method==='GET')return json({ok:true,items:await getDoc(env,K.media,[])});
@@ -1940,7 +1992,7 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
    }
    if(path==='/api/adm/v11/reset-cycles'&&req.method==='POST'){
     const body=await req.json();if(body?.confirm!==true)return err('Confirme o reset de ciclos.',400);
-    const st=await settings();if(st.botEnabled)return err('Desligue o robô antes de reinicializar ciclos.',409);
+    const st=await settings();if(mode206(st)!=='off')return err('Desligue o robô antes de reinicializar ciclos.',409);
     const latest=await recentR2(env,activeGame(env));const rows=latest.items||[];
     if(!rows.length)return err('Histórico remoto vazio; não há cursor confirmado.',409);
     await resetAfterCatchup(env,{id:activeGame(env)},rows);
@@ -2007,6 +2059,26 @@ async function runPurgeQueue(env){
   }catch(e){console.warn('V25.4: limpeza em background pendente',String(e?.message||e).slice(0,110));}
  }
 }
+// Statistical motor reuses the official templates, destinations, media, photos and delivery ledger.
+export async function stat206Job(env,storage,game,rows,deadline,diagnostics,catchup=false){
+ if(game.id!=='blitz-double')return false;
+ const st=await getDoc(env,K.settings,settingsDefault);
+ if(mode206(st)!=='stat')return false;
+ const cfg={...st,botEnabled:true};
+ await live206(env,storage,st,rows,deadline,async(type,r,f,expires)=>{
+  const current=await getDoc(env,K.settings,settingsDefault);
+  if(!enabled206(current,true)||current.runSession!==st.runSession)return;
+  const strategy={id:STAT_ID,name:'NEXO Estatístico',gameId:game.id,target:f.target,maxGale:0,showAfterPattern:true,showStoneAfter:true,stat206Forecast:f};
+  await fireEvent(env,cfg,strategy,r,type,0,expires,null,null,type.startsWith('entry_')?null:f.roundId,diagnostics?.onCaptureQueued);
+ },Number(st.stat206Baseline||0),catchup);
+ return true;
+}
+export async function stat206Maintenance(env,storage){
+ const s=await load206(storage);if(!s)return;
+ const st=await getDoc(env,K.settings,settingsDefault);
+ if(!s.ready){try{await build206(env,storage,s);}catch(e){s.error=String(e?.message||e).slice(0,160);await save206(storage,s);}return;}
+ if(mode206(st)!=='stat'){cancel206(s);await save206(storage,s);await sync206(env,storage,s,null);}
+}
 export async function scheduledAdmin(env){
  if(!env.R2)return;
  if(Math.floor(Date.now()/60000)%15===0)await pruneAudio169(env.R2,Date.now());
@@ -2021,13 +2093,13 @@ export async function scheduledAdmin(env){
  }
  await cleanupOldAttention(env);
  await runPurgeQueue(env);
- if(!st.botEnabled||!await hasBot(env))return;
+ if(mode206(st)==='off'||!await hasBot(env))return;
  const all=await list(env,ROOT+'outbox/pending/',100);
  const gs=await getDoc(env,K.groups,[]);
  let v11Attempts=0;for(const x of all){
    const row=await getDoc(env,x.key,null);if(!row)continue;
    // Nunca ressuscitar sinal antigo, mesmo que o retry do cron rode depois.
-   if(v22ExpiredEvent(row.evt)||Number(st.runStartedAt||0)>Number(row.evt?.at||0)||String(st.runSession||'')!==String(row.evt?.runSession||'')){
+   if(!enabled206(st,row.evt?.stat206===true)||v22ExpiredEvent(row.evt)||Number(st.runStartedAt||0)>Number(row.evt?.at||0)||String(st.runSession||'')!==String(row.evt?.runSession||'')){
      await putDoc(env,ROOT+'outbox/cancelled/'+row.id+'.json',{id:row.id,cancelledAt:now(),reason:'v22-expired'});
      await env.R2.delete?.(x.key);
      const gate=await getDoc(env,v11BlockKey(row.groupId),null);
@@ -2035,7 +2107,7 @@ export async function scheduledAdmin(env){
      continue;
    }
    if(row.attempts>=5||row.updatedAt+60>now())continue;
-  if(row.evt?.strategyId&&!strategies.some(s=>s.id===row.evt.strategyId&&!s.archived)){await env.R2.delete?.(x.key);continue}
+  if(row.evt?.strategyId!==STAT_ID&&row.evt?.strategyId&&!strategies.some(s=>s.id===row.evt.strategyId&&!s.archived)){await env.R2.delete?.(x.key);continue}
   if(row.evt?.type==='attention'){
     if(attentionPaused(await globalDoc(env),row.evt.gameId)){await dismissAttention(env,row.evt.strategyId,row.evt.id);continue;}
     const track=await getDoc(env,attentionKey(row.evt.strategyId,row.evt.id),null);
@@ -2056,6 +2128,6 @@ export async function scheduledAdmin(env){
 }
 
 export async function scheduledColorsCapture(env,captureEvent=null){
- const st=await getDoc(env,K.settings,settingsDefault);if(!st.botEnabled||!await hasBot(env))return;
- await drainCaptureQueue(env,{groups:async evt=>{const settings=await getDoc(env,K.settings,settingsDefault);if(!settings.botEnabled||Number(settings.runStartedAt||0)>Number(evt?.at||0)||Number(settings.destinationChangedAt||0)>Number(evt?.at||0)||(evt?.runSession&&String(settings.runSession||'')!==evt.runSession))return [];const owner=await getDoc(env,K.owner,null);return settings.privateOnly===true?(owner?.id?[{id:String(owner.id),private:true,selected:true,admin:true}]:[]):settings.privateOnly===false?(await getDoc(env,K.groups,[])).filter(g=>String(g.id).startsWith('-')):[];},sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:form=>tg(env,'sendPhoto',form)},captureEvent);
+ const st=await getDoc(env,K.settings,settingsDefault);if(mode206(st)==='off'||!await hasBot(env))return;
+ await drainCaptureQueue(env,{groups:async evt=>{const settings=await getDoc(env,K.settings,settingsDefault);if(!enabled206(settings,evt.strategyId===STAT_ID)||Number(settings.runStartedAt||0)>Number(evt?.at||0)||Number(settings.destinationChangedAt||0)>Number(evt?.at||0)||(evt?.runSession&&String(settings.runSession||'')!==evt.runSession))return [];const owner=await getDoc(env,K.owner,null);return settings.privateOnly===true?(owner?.id?[{id:String(owner.id),private:true,selected:true,admin:true}]:[]):settings.privateOnly===false?(await getDoc(env,K.groups,[])).filter(g=>String(g.id).startsWith('-')):[];},sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:form=>tg(env,'sendPhoto',form)},captureEvent);
 }

@@ -33,5 +33,12 @@ function ensurePatterns(dock,doc,win){
  }
  return item;
 }
-function start(doc,win){if(!doc||!win)return;let frame=0;const run=()=>{frame=0;const dock=doc.getElementById('v5-dock');ensurePatterns(dock,doc,win);paint(dock,doc);};const schedule=()=>{if(!frame)frame=win.requestAnimationFrame(run);};const init=()=>{run();const ob=new win.MutationObserver(records=>{const dock=doc.getElementById('v5-dock');if(records.some(r=>dock?.contains(r.target)||Array.from(r.addedNodes).some(n=>n.nodeType===1&&(n.id==='v5-dock'||n.querySelector?.('#v5-dock')))))schedule();});ob.observe(doc.body,{childList:true,subtree:true});win.addEventListener('pageshow',schedule);win.addEventListener('hashchange',schedule);};if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();}
+function ensureStat206(dock,doc,win){
+ if(!dock||dock.querySelector('[data-nx206-dock]'))return;
+ const a=doc.createElement('a');a.className='v5-dock-item';a.dataset.nx206Dock='1';a.href='/adm.html?stat206=1#geral';a.setAttribute('aria-label','Motor estatístico Blitz Cores');
+ const icon=doc.createElement('span');icon.className='v5-dock-icon';icon.innerHTML='<span class="nx206-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';const label=doc.createElement('span');label.textContent='Estatístico';a.append(icon,label);
+ const before=[...dock.querySelectorAll('.v5-dock-item')].find(b=>norm(b.lastElementChild?.textContent)==='PADROES');dock.insertBefore(a,before||null);
+ if(/\/adm(?:\.html)?\/?$/.test(win.location.pathname))a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();doc.dispatchEvent(new Event('nx206-open'));});
+}
+function start(doc,win){if(!doc||!win)return;let frame=0;const run=()=>{frame=0;const dock=doc.getElementById('v5-dock');ensurePatterns(dock,doc,win);ensureStat206(dock,doc,win);paint(dock,doc);};const schedule=()=>{if(!frame)frame=win.requestAnimationFrame(run);};const init=()=>{run();const ob=new win.MutationObserver(records=>{const dock=doc.getElementById('v5-dock');if(records.some(r=>dock?.contains(r.target)||Array.from(r.addedNodes).some(n=>n.nodeType===1&&(n.id==='v5-dock'||n.querySelector?.('#v5-dock')))))schedule();});ob.observe(doc.body,{childList:true,subtree:true});win.addEventListener('pageshow',schedule);win.addEventListener('hashchange',schedule);};if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();}
 return {palette,svg,paint,start,ensurePatterns};});
