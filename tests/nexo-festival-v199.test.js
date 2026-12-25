@@ -34,7 +34,7 @@ test('V199: existing poll loads only one ambience module, owner controls are ind
  const s=src('nexo-season-v107/season.js'),adm=src('nexo-season-adm-v105.js'),c=src('nexo-festival-v199.css'),j=src('nexo-festival-v199.js');
  assert.match(s,/syncFestival199\(j.festival\)/);assert.match(s,/setInterval\(refresh,15000\)/);assert.doesNotMatch(s,/nx109-silent-firework/);
  assert.match(adm,/festival:\{fireworks:fireworks.checked,music:music.checked\}/);
- assert.match(c,/#nx199-fireworks\s*\{[^}]*z-index:-1!important;pointer-events:none!important/s);
+ assert.match(c,/#nx199-fireworks\s*\{[^}]*z-index:44!important;pointer-events:none!important/s);
  assert.match(c,/prefers-reduced-motion:reduce/);assert.match(j,/audio.loop=true/);assert.match(j,/audio.pause\(\)/);assert.match(j,/39000/);
  const mp3=readFileSync(new URL('../worker/public/nexo-festival-v199.mp3',import.meta.url));assert.ok(mp3.length>100000&&mp3.length<1500000);
 });

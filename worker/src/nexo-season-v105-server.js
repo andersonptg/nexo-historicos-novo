@@ -1,7 +1,7 @@
-/* NEXO V204 — owner-only settings; old clients cannot restart the overloaded V199 renderer. */
+/* NEXO V205 — owner-only settings; old clients cannot restart the overloaded V199 renderer. */
 const KEY='nexo-ui/v105/season.json';
 const MODES=new Set(["none","natal","ano2027","carnaval","pascoa","mulher","maes","namorados","junina","pais","independencia","halloween","primavera","verao","outono","inverno","cliente","aniversario","consciencia","finados","proclamacao","trabalhador","professores","outubro-rosa","novembro-azul"]);
-const ENGINE=204;
+const ENGINE=205;
 const validFestival=f=>f!==null&&typeof f==='object'&&!Array.isArray(f)&&Object.keys(f).length===2&&typeof f.fireworks==='boolean'&&typeof f.music==='boolean';
 const defaults=()=>({mode:'none',revision:0});
 const off=()=>({fireworks:false,music:false});
@@ -36,7 +36,7 @@ export async function seasonAdmin(req,env,url,authorize){
  if(!env.R2)return err('Configuração indisponível',503);
  try{
   const old=await read(env);
-  const adminView=s=>({...view(effective(req,env,url,s)),...(emergency(env)?{festivalSuspended:true}:{}),...(gated(env,url)&&!modern(req,url)?{festivalUpdateRequired:true}:{})});
+  const adminView=s=>({...view(effective(req,env,url,s)),...((emergency(env)||gated(env,url)&&!modern(req,url))?{festivalSuspended:true}:{}),...(gated(env,url)&&!modern(req,url)?{festivalUpdateRequired:true}:{})});
   if(req.method==='GET')return json(adminView(old));
   if(!req.headers.get('Content-Type')?.startsWith('application/json'))return err('Formato inválido',415);
   const raw=await req.text();if(raw.length>1000)return err('Dados excessivos',413);

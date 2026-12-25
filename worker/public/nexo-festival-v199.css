@@ -1,11 +1,11 @@
-/* V199: visual layer is behind the interface, not a screen overlay. */
+/* V205: foreground effects above opaque history panels; below dialogs and controls. */
 body.nx199-festival-layer { isolation:isolate; }
 #nx199-fireworks {
  position:fixed!important;inset:0!important;width:100%!important;height:100%!important;
- z-index:-1!important;pointer-events:none!important;user-select:none!important;
- opacity:.88;contain:strict;overflow:hidden;
+ z-index:44!important;pointer-events:none!important;user-select:none!important;
+ opacity:.90;contain:strict;overflow:hidden;background:transparent!important;display:block;
 }
-body.npro-light #nx199-fireworks { opacity:.43; }
+body.npro-light #nx199-fireworks { opacity:.48; }
 @media(prefers-reduced-motion:reduce){#nx199-fireworks{display:none!important;}}
 /* Small, independently usable playback control, clear of bottom navigation. */
 #nx199-music-control {

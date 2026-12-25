@@ -57,12 +57,12 @@ function syncFestival199(f){
  if(window.NexoFestival199){window.NexoFestival199.apply(festival199);return;}
  if(!festival199.fireworks&&!festival199.music||festivalLoading199)return;
  festivalLoading199=true;
- const node=make('script');node.src='/nexo-festival-v199.js?v=204';node.async=true;
+ const node=make('script');node.src='/nexo-festival-v199.js?v=205';node.async=true;
  node.onload=()=>{festivalLoading199=false;window.NexoFestival199?.apply(festival199);};
  node.onerror=()=>{festivalLoading199=false;node.remove();};
  document.head.append(node);
 }
-async function refresh(){if(busy||document.hidden||!catalog)return;busy=true;const ac=new AbortController(),to=setTimeout(()=>ac.abort(),5000);try{const r=await fetch(API,{cache:'no-store',credentials:'same-origin',headers:{'X-Nexo-Festival-Engine':'204'},signal:ac.signal});const j=await r.json();if(r.ok&&j.ok===true&&Object.hasOwn(catalog,j.mode)&&Number.isSafeInteger(j.revision)&&j.revision>=revision){revision=j.revision;apply(j.mode);syncFestival199(j.festival);}}catch{}finally{clearTimeout(to);busy=false;}}
+async function refresh(){if(busy||document.hidden||!catalog)return;busy=true;const ac=new AbortController(),to=setTimeout(()=>ac.abort(),5000);try{const r=await fetch(API,{cache:'no-store',credentials:'same-origin',headers:{'X-Nexo-Festival-Engine':'205'},signal:ac.signal});const j=await r.json();if(r.ok&&j.ok===true&&Object.hasOwn(catalog,j.mode)&&Number.isSafeInteger(j.revision)&&j.revision>=revision){revision=j.revision;apply(j.mode);syncFestival199(j.festival);}}catch{}finally{clearTimeout(to);busy=false;}}
 /* NEXO_V172_ONE_SPLASH */
 function launch(){/* sessionStorage preservado; nao limpar nem reiniciar */return null;}
 const deadline=(promise,ms)=>Promise.race([promise,new Promise(r=>setTimeout(r,ms))]);
