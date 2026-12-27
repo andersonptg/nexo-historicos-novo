@@ -18,7 +18,7 @@ async function open(env,c){return new TextDecoder().decode(await crypto.subtle.d
 function same(a,b){if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let r=0;for(let i=0;i<a.length;i++)r|=a.charCodeAt(i)^b.charCodeAt(i);return r===0;}
 async function tg(token,method,body){
  // Never surface the HTTP URL or Telegram's error (may contain credentials).
- try{const r=await fetch('https://api.telegram.org/bot'+token+'/'+method,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{}),signal:AbortSignal.timeout(9000)});const j=await r.json();if(!r.ok||j.ok!==true)throw Error();return j.result;}catch{throw Error('Telegram '+method+' não confirmou a operação');}
+ try{const r=await fetch('https://api.telegram.org/bot'+token+'/'+method,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{}),signal:AbortSignal.timeout(9000)});const j=await r.json();if(method==='editMessageText'&&j.error_code===400&&String(j.description||'').toLowerCase().includes('message is not modified'))return true;if(!r.ok||j.ok!==true)throw Error();return j.result;}catch{throw Error('Telegram '+method+' não confirmou a operação');}
 }
 const normalized=c=>({...c,allowed:Array.isArray(c.allowed)?c.allowed:[],follow:[0,1,2].includes(c.follow)?c.follow:0,revision:Number(c.revision)||0});
 export async function registry214(env){
@@ -106,19 +106,61 @@ export function colorText214(g,r,follow){
  if(!f)return head+'\nFormação insuficiente. Sem estimativa.';
  const p=(f.colors||[]).map(x=>names[x.color]+' '+Number(x.estimated??x.percentage??0).toFixed(2).replace('.',',')+'%').join('\n');
  const numbers=g.numbers?g.numbers.slice().sort((a,b)=>b.estimated-a.estimated||a.number-b.number).map(x=>x.number+' · '+pct(x.estimated)+' (n='+x.count+')').join('\n'):'Sem distribuição confirmada dos números.';
- return [head,f.validated&&f.target?'Liderança histórica validada: '+names[f.target]:'Sem previsão validada para esta formação.',f.sequence?.length?'Formação: '+stones(f.sequence):'',label214(f.method)+' · '+(f.length||0)+' pedras · '+(f.total||0)+' registros observados','Estimativas de cores (aprendizado):\n'+p,'Distribuição descritiva dos números · não validados individualmente:\n'+numbers,'Amostras sem sobreposição: '+(f.trainTotal||0)+' aprendizado / '+(f.validationTotal||0)+' teste','Acompanhamento observacional: '+(follow+1)+' rodada(s), sem recomendação de repetir aposta.','Frequência histórica não garante a próxima rodada.'].filter(Boolean).join('\n\n');
+ return [head,f.validated&&f.target?'Liderança histórica validada: '+names[f.target]:'Sem previsão validada para esta formação.',f.sequence?.length?'Formação: '+stones(f.sequence):'',label214(f.method)+' · '+(f.length||0)+' pedras · '+(f.total||0)+' registros observados',(f.validated?'Estimativas de cores (aprendizado):\n':'Distribuição histórica / referência (sem previsão validada):\n')+p,'Distribuição descritiva dos números · não validados individualmente:\n'+numbers,'Amostras sem sobreposição: '+(f.trainTotal||0)+' aprendizado / '+(f.validationTotal||0)+' teste','Acompanhamento observacional: '+(follow+1)+' rodada(s), sem recomendação de repetir aposta.','Frequência histórica não garante a próxima rodada.'].filter(Boolean).join('\n\n');
 }
 export function whiteText214(f,r){
  const head='NEXO · BRANCO\nÚltima rodada: '+fmt(r.minute_epoch)+' · #'+r.seq;
  if(!f?.validated||f.target!=='white')return head+'\n\nSem minuto validado. '+(f?.reason||'Amostra insuficiente.');
  return [head,'⚪ Minuto histórico candidato: '+fmt(f.minute),'Formação: '+stones(f.sequence),label214(f.method)+' · '+f.length+' pedras','Estimativa histórica de ao menos um zero nesse minuto: '+pct(f.estimated),'Referência geral: '+pct(f.baseline),'Teste sem janelas sobrepostas: '+f.testHits+'/'+f.testTotal,'Horário de Brasília. Sem garantia de resultado.'].join('\n\n');
 }
-async function updateIndex(env,st){
- const s=await maintain213(env,st);await st.put(STATUS,{ready:s.ready,rows:s.rows,days:s.daySpans.length,lastSeq:s.lastSeq,lastAt:s.lastAt,error:s.error,at:Date.now()});return s;
+// V214.1: keep the independently indexed archive and both estimates warm.
+const CACHE2141='nx214/prepared/';
+const sameHead2141=(a,b)=>!!a&&!!b&&a.seq===b.seq&&a.number===b.number&&a.minute_epoch===b.minute_epoch;
+const headRef2141=r=>({seq:r.seq,number:r.number,minute_epoch:r.minute_epoch});
+const usable2141=(cache,head,mode,now=Date.now())=>cache?.version===2141&&sameHead2141(cache.head,head)&&
+ (mode!=='branco'||!cache.result?.validated||cache.result.minute-now/1000>=30);
+async function readEstimate2141(st,head,mode){
+ const x=await st.get(CACHE2141+mode);
+ return usable2141(x,head,mode)?x:null;
+}
+async function updateIndex(env,st,batches=1){
+ let s,last=-1;
+ for(let i=0;i<batches;i++){
+  s=await maintain213(env,st);
+  await st.put(STATUS,{ready:s.ready,rows:s.rows,days:s.daySpans.length,lastSeq:s.lastSeq,lastAt:s.lastAt,error:s.error,at:Date.now()});
+  if(s.ready||s.rows===last||s.error)break;
+  last=s.rows;
+ }
+ return s;
+}
+async function estimate2141(env,st,s,head,mode){
+ const cached=await readEstimate2141(st,head,mode);if(cached)return cached;
+ if(!s?.ready||s.lastSeq!==head.seq||s.lastAt!==head.minute_epoch||s.corpus[s.corpusLength-1]!==head.number||!recent213(head))return null;
+ const result=mode==='cores'?generateColors214(s):whiteMinutes214(s);
+ if(!sameHead2141(await latest213(env),head)||!recent213(head))return null;
+ const x={version:2141,head:headRef2141(head),at:Date.now(),result};
+ await st.put(CACHE2141+mode,x);return x;
 }
 export async function maintainGenerator214(env,st){
- const r=await registry214(env);if(!r.bots.some(c=>c.enabled))return json({ok:true,paused:true});
- try{await updateIndex(env,st);return json({ok:true});}catch{await st.put(STATUS,{ready:false,error:'Índice não confirmado',at:Date.now()});return fail('Índice não confirmado',503);}
+ const r=await registry214(env);if(!r.bots.some(c=>c.enabled&&c.webhookConfirmed))return json({ok:true,paused:true});
+ try{
+  const head=await latest213(env);
+  if(recent213(head)&&await readEstimate2141(st,head,'cores')&&await readEstimate2141(st,head,'branco'))return json({ok:true,prepared:true,seq:head.seq});
+  // Bounded catch-up (three pages of five dates), no external dependency/download.
+  const s=await updateIndex(env,st,3),current=await latest213(env);
+  const prepared={cores:false,branco:false};
+  if(s.ready&&recent213(current)){
+   for(const mode of ['cores','branco']){
+    try{prepared[mode]=!!await estimate2141(env,st,s,current,mode)}catch{prepared[mode]=false;}
+   }
+  }
+  const status=await st.get(STATUS);
+  await st.put(STATUS,{...status,prepared,preparedSeq:current?.seq??null,at:Date.now()});
+  return json({ok:true,ready:s.ready,rows:s.rows,prepared});
+ }catch{
+  const previous=await st.get(STATUS)||{};
+  await st.put(STATUS,{...previous,ready:false,error:'Índice não confirmado',at:Date.now()});return fail('Índice não confirmado',503);
+ }
 }
 export async function cronGenerator214(env){
  if(env.NEXO_ACTIVE_GAME!=='blitz-double')return;
@@ -170,20 +212,33 @@ export async function telegram214(req,env,st,botId){
   if(!match){await ack('Comando não reconhecido');return json({ok:true});}
   await ack('Consultando histórico confirmado…');
   const mode=match[2],key=chat+':'+mode;let runs=await st.get(runsKey)||(c.legacy?await st.get('nx213/requests'):null)||{},last=runs[key];
-  if(match[1]==='track'){await send(last?await track214(env,last,mode):'Nenhuma análise anterior neste modo.',go(mode,true));return json({ok:true});}
+  if(match[1]==='track'){await edit(last?await track214(env,last,mode):'Nenhuma análise anterior neste modo.',go(mode,true));return json({ok:true});}
   const head=await latest213(env);
-  if(!recent213(head)){await send('Histórico atrasado ou indisponível. Aguarde uma rodada confirmada.',go(mode,true));return json({ok:true});}
-  if(last?.seq===head.seq){await send('Esta rodada já foi analisada. Aguarde a próxima ou acompanhe o resultado.',go(mode,true));return json({ok:true});}
-  const s=await updateIndex(env,st);
-  if(!s.ready||s.lastSeq!==head.seq){await send('Aguardando índice do histórico ('+s.rows+' pedras).',go(mode,true));return json({ok:true});}
-  const cacheKey='nx214/estimate/'+mode,cache=await st.get(cacheKey);
-  let result;if(cache?.seq===head.seq&&Date.now()-cache.at<28000)result=cache.result;
-  else{result=mode==='cores'?generateColors214(s):whiteMinutes214(s);await st.put(cacheKey,{seq:head.seq,at:Date.now(),result});}
+  if(!recent213(head)){await edit('Histórico atrasado ou indisponível. Aguarde uma rodada confirmada.',go(mode,true));return json({ok:true});}
+  // Fast path: no archive reads/writes or recalculation for the already prepared head.
+  let cached=await readEstimate2141(st,head,mode);
+  const repeated=last?.seq===head.seq;
+  if(repeated&&!cached){await edit('Esta rodada já foi analisada. Acompanhe o resultado ou aguarde a próxima.',go(mode,true));return json({ok:true});}
+  if(!cached){
+   const s=await updateIndex(env,st,1);
+   if(!s.ready||s.lastSeq!==head.seq){
+    await edit('Preparando histórico em segundo plano · '+s.rows.toLocaleString('pt-BR')+' pedras indexadas. Assim que concluir, toque em Gerar análise.',go(mode,true));return json({ok:true});
+   }
+   cached=await estimate2141(env,st,s,head,mode);
+  }
+  if(!cached){await edit('A rodada mudou durante a análise. Toque novamente para consultar a mais recente.',go(mode,true));return json({ok:true});}
+  const result=cached.result;
   const current=await latest213(env),fresh=(await registry214(env)).bots.find(x=>x.botId===botId);
-  if(!fresh?.enabled||fresh.revision!==c.revision||current?.seq!==head.seq||!recent213(current)||mode==='branco'&&result.validated&&result.minute-Date.now()/1000<30){await send('A rodada ou configuração mudou. Nenhuma análise antiga foi liberada.',go(mode,true));return json({ok:true});}
+  if(!fresh?.enabled||fresh.revision!==c.revision||!sameHead2141(current,head)||!recent213(current)||mode==='branco'&&result.validated&&result.minute-Date.now()/1000<30){
+   await edit('A rodada ou configuração mudou. Nenhuma análise antiga foi liberada.',go(mode,true));return json({ok:true});
+  }
   const f=mode==='cores'?result.forecast:result,target=f?.validated?f.target:null;
-  runs=Object.fromEntries(Object.entries(runs).filter(([k,v])=>Date.now()-v.at<86400000).slice(-300));
-  runs[key]={seq:head.seq,at:Date.now(),target,minute:mode==='branco'&&target==='white'?f.minute:null,follow:c.follow};await st.put(runsKey,runs);
-  await send(mode==='cores'?colorText214(result,head,c.follow):whiteText214(result,head),go(mode,true));return json({ok:true});
- }catch{try{await send('Não foi possível confirmar a análise agora. Aguarde outra rodada.');}catch{}return json({ok:true,unconfirmed:true});}
+  if(!repeated){
+   runs=Object.fromEntries(Object.entries(runs).filter(([k,v])=>Date.now()-v.at<86400000).slice(-300));
+   runs[key]={seq:head.seq,at:Date.now(),target,minute:mode==='branco'&&target==='white'?f.minute:null,follow:c.follow};await st.put(runsKey,runs);
+  }else if(mode==='branco'&&last.minute!==(target==='white'?f.minute:null)){
+   await edit('Esta rodada já foi analisada. Acompanhe o minuto original ou aguarde a próxima.',go(mode,true));return json({ok:true});
+  }
+  await edit((repeated?'Esta rodada já foi analisada · mesma consulta.\n\n':'')+(mode==='cores'?colorText214(result,head,repeated?last.follow:c.follow):whiteText214(result,head)),go(mode,true));return json({ok:true});
+ }catch{try{if(cb)await edit('Não foi possível confirmar a análise agora. Tente novamente.',menu);else await send('Não foi possível confirmar a análise agora.');}catch{}return json({ok:true,unconfirmed:true});}
 }

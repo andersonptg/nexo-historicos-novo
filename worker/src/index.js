@@ -315,6 +315,7 @@ export class NexoCoordinator {
       if(!response.ok)throw Error('Gravacao principal HTTP '+response.status);
       await storage.put('nexo-cloud-main-v1-initialized',true);
       await storage.delete(key);
+      if(plan.rows.length&&typeof this.state.waitUntil==='function')this.state.waitUntil(cronGenerator214(this.env).catch(()=>console.warn('NEXO V214.1: preparação isolada indisponível')));
      };
      const pending=await storage.get(key);
      if(pending){await complete({...pending,catchup:true},recoverCloud?'termux':origin);}
@@ -329,7 +330,9 @@ export class NexoCoordinator {
    }
    if(path==='/v11/ingest'){
       const queued=Number(await this.state.storage.get('nexo-v18-queued-max')||0);
-      return v11Ingest(request,this.env,true,job=>this.v18_1Enqueue(job),queued);
+      const response=await v11Ingest(request,this.env,true,job=>this.v18_1Enqueue(job),queued);
+      if(response.ok&&typeof this.state.waitUntil==='function')this.state.waitUntil(cronGenerator214(this.env).catch(()=>console.warn('NEXO V214.1: preparação isolada indisponível')));
+      return response;
     }
    if(path==='/v11/queue-health'){
       const pending=await this.state.storage.list({prefix:'nexo-v18-job/',limit:100});
@@ -346,11 +349,11 @@ export class NexoCoordinator {
  }
 }
 export default {
- async fetch(request,env){
+ async fetch(request,env,ctx){
   const url=new URL(request.url);const path=url.pathname;
   try{
    if(path===OLDHOOK214||path.startsWith(HOOK214))return publicHook214(request,env);
-   if(path==='/api/adm/gerador-v214'||path==='/api/adm/gerador-v213'){const stub=stub214(env);return stub?stub.fetch(request):out({ok:false,error:'Gerador indisponível'},503);}
+   if(path==='/api/adm/gerador-v214'||path==='/api/adm/gerador-v213'){const stub=stub214(env);if(!stub)return out({ok:false,error:'Gerador indisponível'},503);const response=await stub.fetch(request);if(path==='/api/adm/gerador-v214'&&request.method==='POST'&&response.ok&&typeof ctx?.waitUntil==='function')ctx.waitUntil(cronGenerator214(env).catch(()=>console.warn('NEXO V214.1: preparação assim que ativado indisponível')));return response;}
    if(path==='/api/public/capture-version-v188'&&request.method==='GET')return out({ok:true,visualVersion:188,revision:'188c'});
    const nx188Capture=await liveCapturePage(request,env,url);if(nx188Capture)return nx188Capture;
    if(path.startsWith("/api/nexo-voice-model-v1026/"))return await voiceModelV1025(request,url);

@@ -133,3 +133,37 @@ test('V214: held-out days that contradict the learning sample suppress the targe
  for(const [j,n] of [1,8,0].entries())observe206(s,row(++seq,n,now-20),j===0);
  const f=forecast214(s);assert.equal(f.target,null);assert.equal(f.validated,false);assert.ok(f.blockers.some(x=>x.startsWith('validation')));
 });
+
+test('V214.1: background prepares both modes and button uses cache without opening daily archives or writing the index',async()=>{
+ const h=fake(),timeOrig=Date.now,t=Math.floor(now/60)*60;
+ try{
+  Date.now=()=>1000*(t+5);
+  const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});let seq=0;
+  for(let d=16;d>=1;d--){const items=[],base=t-d*86400;for(let i=0;i<24;i++)for(let j=0;j<12;j++)for(const n of (j===0?[4,9]:j===1?[0,12]:[2,13]))items.push(row(++seq,n,base+(i*12+j)*60));
+   h.R2.m.set(prefix+'days/'+fmt.format(base*1000)+'.json',{game_id:'blitz-double',items:items.reverse()});
+  }
+  const head=[row(++seq,4,t),row(++seq,9,t)];h.R2.m.set(prefix+'days/'+fmt.format(t*1000)+'.json',{game_id:'blitz-double',items:[...head].reverse()});h.R2.m.set(prefix+'latest.json',{items:[...head].reverse()});
+  const {maintainGenerator214}=await import('../worker/src/nexo-gerador-telegram-v214.js');
+  await h.api({action:'save',token:token(aid)});await h.api({action:'on',botId:aid});
+  const first=await(await maintainGenerator214(h.env,h.st)).json();assert.equal(first.ready,false);assert.ok(first.rows>0);
+  const second=await(await maintainGenerator214(h.env,h.st)).json();assert.equal(second.ready,true);assert.deepEqual(second.prepared,{cores:true,branco:true});
+  const c=(await registry214(h.env)).bots[0],origGet=h.R2.get,origPut=h.st.put;let archiveReads=0,indexWrites=0;
+  h.R2.get=async key=>{if(key.startsWith(prefix+'days/'))archiveReads++;return origGet(key)};
+  h.st.put=async(k,v)=>{if(k.startsWith('nx213/index')||k.startsWith('nx213/chunk/')||k.startsWith('nx214/prepared/'))indexWrites++;return origPut(k,v)};
+  await h.upd(aid,cb(100,'nx214:generate:cores'),c.secret);assert.equal(h.calls.at(-1).method,'editMessageText');assert.match(h.calls.at(-1).body.text,/NEXO · CORES/);
+  await h.upd(aid,cb(101,'nx214:generate:cores'),c.secret);assert.match(h.calls.at(-1).body.text,/mesma consulta/);
+  await h.upd(aid,cb(102,'nx214:generate:branco'),c.secret);assert.match(h.calls.at(-1).body.text,/NEXO · BRANCO/);
+  assert.equal(archiveReads,0);assert.equal(indexWrites,0);assert.ok(!h.calls.some(x=>x.method==='sendMessage'));
+  // A confirmed newer head must invalidate the old prepared result.
+  const n=row(++seq,0,t);h.R2.m.set(prefix+'latest.json',{items:[n,...head].reverse()});
+  await h.upd(aid,cb(103,'nx214:generate:cores'),c.secret);assert.match(h.calls.at(-1).body.text,new RegExp('#'+n.seq+'(?:\\D|$)'));assert.ok(indexWrites>0);
+  // A very old head cannot be returned from cache.
+  Date.now=()=>1000*(t+120);
+  await h.upd(aid,cb(104,'nx214:generate:cores'),c.secret);assert.match(h.calls.at(-1).body.text,/Histórico atrasado/);
+ }finally{Date.now=timeOrig;h.restore();}
+});
+test('V214.1: source persistence wakes the isolated generator; cron remains fallback',()=>{
+ const s=fs.readFileSync(new URL('../worker/src/index.js',import.meta.url),'utf8');
+ assert.match(s,/await storage\.delete\(key\);\s*if\(plan\.rows\.length&&typeof this\.state\.waitUntil==='function'\)this\.state\.waitUntil\(cronGenerator214/);
+ assert.match(s,/async scheduled\(event,env,ctx\)\{\s*ctx\.waitUntil\(cronGenerator214/);
+});
