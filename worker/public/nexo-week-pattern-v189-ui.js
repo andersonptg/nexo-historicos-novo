@@ -14,7 +14,7 @@ function stone(t,game){
  const n=String(t).startsWith('n:')?Number(String(t).slice(2)):null;
  const c=n===null?t:n===0?'white':n<=7?'red':'black';
  const s=el('span','nx189-stone nx189-'+c+(c==='red'&&game==='brabet-double'?' nx189-brabet':''));
- if(c==='white'){if(n===0)s.append(el('span','nx189-zero','0'));}
+ if(c==='white'){s.dataset.nx215Game=game;if(n===0)s.append(el('span','nx189-zero','0'));}
  else s.append(el('span','nx189-stone-ring',n===null?'':String(n)));
  s.title=n===null?stoneNames[c]:String(n)+' · '+stoneNames[c];s.setAttribute('aria-label',s.title);return s;
 }
