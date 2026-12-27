@@ -1,7 +1,7 @@
 // NEXO V211: six variable-length detectors; V206 endpoint and delivery ID preserved.
 import {newCorpus207,append207,hydrate207,persist207} from "./nexo-stat207-patterns.js";
 import {markDay208,localDay208} from "./nexo-stat208-patterns.js";
-import {forecast211,evidence211,evaluate211} from "./nexo-stat211-analise.js";
+import {forecast214,evidence214,auditRound214,auditStatus214} from "./nexo-stat214-analise.js";
 // SQLite-backed DO storage keeps an incremental index; no per-round archive scan.
 export const STAT_KEY='nexo-v206-stat/index';
 export const STAT_ID='stat206';
@@ -45,8 +45,8 @@ export function forecast206(s,min=MIN_MATCH){
 async function read(bucket,key){const o=await bucket.get(key);return o?o.json():null;}
 export async function load206(storage){
  const old=await storage.get(STAT_KEY);if(!old)return null;
- if(old.version===208){try{const hydrated=await hydrate207(storage,old);if(hydrated.forecast?.policy!=='validated-v211'&&hydrated.ready){hydrated.forecast=forecast211(hydrated);hydrated.signalStatus='V211: análise histórica atualizada; aguardando nova rodada.';}return hydrated;}catch(e){
-  const reset=newIndex206();reset.stats=old.stats||reset.stats;reset.audit211=old.audit211||null;if(old.pending)reset.stats.unresolved++;reset.priorStats=old.priorStats||null;reset.priorStats207=old.priorStats207||null;reset.cycles=old.cycles||cycleStats207();if(old.pending)reset.cycles.cancelled++;reset.error=String(e.message).slice(0,150);return reset;
+ if(old.version===208){try{const hydrated=await hydrate207(storage,old);if(hydrated.forecast?.policy!=='validated-v214'&&hydrated.ready){hydrated.forecast=forecast214(hydrated);hydrated.signalStatus='V214: análise histórica atualizada; aguardando nova rodada.';}return hydrated;}catch(e){
+  const reset=newIndex206();reset.stats=old.stats||reset.stats;reset.audit211=old.audit211||null;reset.audit214=old.audit214||null;if(old.pending)reset.stats.unresolved++;reset.priorStats=old.priorStats||null;reset.priorStats207=old.priorStats207||null;reset.cycles=old.cycles||cycleStats207();if(old.pending)reset.cycles.cancelled++;reset.error=String(e.message).slice(0,150);return reset;
  }}
  // Earlier versions have no day evidence. Rebuild while retaining evaluations.
  const reset=newIndex206();
@@ -56,7 +56,7 @@ export async function load206(storage){
 }
 export async function save206(storage,s){s.updatedAt=Date.now();await persist207(storage,STAT_KEY,s);}
 
-export function status206(s,settings){return {mode:mode206(settings),ready:!!s?.ready,requested:!!s?.requested,rows:s?.rows||0,days:s?.days||0,firstAt:s?.firstAt||null,lastAt:s?.lastAt||null,lastSeq:s?.lastSeq||0,transitions:s?.transitions||0,excluded:s?.excluded||0,breaks:s?.breaks||0,forecast:s?.forecast||null,stats:s?.stats||{predictions:0,exact:0,miss:0,unresolved:0},updatedAt:s?.updatedAt||null,criteria:evidence211(s),minMatches:evidence211(s).minMatches,patternVersion:211,options:options207(settings),priorStats:s?.priorStats||null,priorStats207:s?.priorStats207||null,cycles:s?.cycles||cycleStats207(),audit211:s?.audit211||{count:0,exact:0,brierSum:0,baseSum:0},activeCycle:s?.pending?{target:s.pending.target,step:s.pending.step||0,maxGale:s.pending.options?.maxGale||0,method:s.pending.method,length:s.pending.length}:null,signalStatus:s?.signalStatus||null,error:s?.error||null};}
+export function status206(s,settings){return {mode:mode206(settings),ready:!!s?.ready,requested:!!s?.requested,rows:s?.rows||0,days:s?.days||0,firstAt:s?.firstAt||null,lastAt:s?.lastAt||null,lastSeq:s?.lastSeq||0,transitions:s?.transitions||0,excluded:s?.excluded||0,breaks:s?.breaks||0,forecast:s?.forecast||null,stats:s?.stats||{predictions:0,exact:0,miss:0,unresolved:0},updatedAt:s?.updatedAt||null,criteria:evidence214(s),minMatches:evidence214(s).minMatches,patternVersion:214,options:options207(settings),priorStats:s?.priorStats||null,priorStats207:s?.priorStats207||null,cycles:s?.cycles||cycleStats207(),audit211:s?.audit211||{count:0,exact:0,brierSum:0,baseSum:0},audit214:auditStatus214(s?.audit214),activeCycle:s?.pending?{target:s.pending.target,step:s.pending.step||0,maxGale:s.pending.options?.maxGale||0,method:s.pending.method,length:s.pending.length}:null,signalStatus:s?.signalStatus||null,error:s?.error||null};}
 export function settle206(s,r,session){
  const p=s.pending;if(!p)return null;
  const priorSeq=p.lastSeq??p.seq,priorMinute=p.lastMinute??p.minute_epoch;
@@ -101,11 +101,11 @@ export async function build206(env,storage,s,settings={}){
   // bridge the cursor, restart rather than silently claiming full coverage.
   const appended=order(latest?.items||[]).filter(r=>r.seq>s.lastSeq);
   if(s.lastSeq&&appended.length&&appended[0].seq>s.lastSeq+1){
-   const reset=newIndex206();reset.stats=s.stats;reset.audit211=s.audit211||null;reset.cycles=s.cycles;reset.priorStats=s.priorStats;reset.priorStats207=s.priorStats207;reset.lastEntrySeq=s.lastEntrySeq||0;reset.lastCloseSeq=s.lastCloseSeq||0;reset.error='Arquivo avançou durante indexação; reconstruindo.';await save206(storage,reset);return reset;
+   const reset=newIndex206();reset.stats=s.stats;reset.audit211=s.audit211||null;reset.audit214=s.audit214||null;reset.cycles=s.cycles;reset.priorStats=s.priorStats;reset.priorStats207=s.priorStats207;reset.lastEntrySeq=s.lastEntrySeq||0;reset.lastCloseSeq=s.lastCloseSeq||0;reset.error='Arquivo avançou durante indexação; reconstruindo.';await save206(storage,reset);return reset;
   }
   for(const r of appended)observe206(s,r);
   if(!s.days||!head||s.lastSeq!==head.seq){s.error='Histórico diário ou rodada recente indisponível';await save206(storage,s);return s;}
-  s.ready=true;s.error=null;s.forecast=forecast211(s);s.signalStatus='Índice pronto; aguardando nova formação confirmada.';
+  s.ready=true;s.error=null;s.forecast=forecast214(s);s.signalStatus='Índice pronto; aguardando nova formação confirmada.';
  }
  await save206(storage,s);return s;
 }
@@ -113,10 +113,10 @@ export async function sync206(env,storage,s,session=null,breakBefore=false,setti
  if(!s?.ready)return s;
  const latest=await read(env.R2,PREFIX+'latest.json'),rows=order(latest?.items||[]).filter(r=>r.seq>s.lastSeq);
  if(rows.length&&rows[0].seq>s.lastSeq+1){
-  const reset=newIndex206();reset.stats=s.stats;reset.audit211=s.audit211||null;reset.cycles=s.cycles;reset.priorStats=s.priorStats;reset.priorStats207=s.priorStats207;reset.lastEntrySeq=s.lastEntrySeq||0;reset.lastCloseSeq=s.lastCloseSeq||0;cancel206(s);reset.error='Janela recente não cobre o intervalo; reindexando.';await save206(storage,reset);return reset;
+  const reset=newIndex206();reset.stats=s.stats;reset.audit211=s.audit211||null;reset.audit214=s.audit214||null;reset.cycles=s.cycles;reset.priorStats=s.priorStats;reset.priorStats207=s.priorStats207;reset.lastEntrySeq=s.lastEntrySeq||0;reset.lastCloseSeq=s.lastCloseSeq||0;cancel206(s);reset.error='Janela recente não cobre o intervalo; reindexando.';await save206(storage,reset);return reset;
  }
  for(let i=0;i<rows.length;i++){if(breakBefore&&i===0)cancel206(s);else settle206(s,rows[i],session);observe206(s,rows[i],breakBefore&&i===0);}
- if(rows.length){if(analyze){s.forecast=forecast211(s);}await save206(storage,s);}
+ if(rows.length){if(analyze){s.forecast=forecast214(s);}await save206(storage,s);}
  return s;
 }
 // Called only for fresh confirmed job in the single coordinator, never on archive load.
@@ -139,19 +139,20 @@ export async function live206(env,storage,settings,rows,deadline,send,baselineSe
  for(let i=0;i<incoming.length;i++){
   const r=incoming[i];
   if(stale&&i===0){cancel206(s);if(hadPending)s.lastCloseSeq=r.seq;}
-  else if(!stale){if(s.forecast?.auditSession===settings.runSession)s.audit211=evaluate211(s.audit211,s.forecast,r);const p=settle206(s,r,settings.runSession);if(r.seq===current.seq)outcome=p;}
+  else if(!stale){if(s.forecast?.auditSession===settings.runSession)s.audit214=auditRound214(s.audit214,s.forecast,r,localDay208(r.minute_epoch));const p=settle206(s,r,settings.runSession);if(r.seq===current.seq)outcome=p;}
   observe206(s,r,catchup&&i===0);
  }
  const anchor=Math.max(Number(s.lastEntrySeq||0),Number(s.lastCloseSeq||0));
  const freshLength=anchor?Math.max(0,current.seq-anchor):Infinity;
- s.forecast=forecast211(s,freshLength);
+ s.forecast=forecast214(s,freshLength);
  const eligible=!stale&&current.seq>baselineSeq;
  const f=s.forecast;if(f){f.auditEligible=eligible;f.auditSession=settings.runSession||null;}
  // A new signal needs a confirmed pattern whose complete suffix begins AFTER
  // the previous entry. No new entry in a settlement/Gale round. A further
  // fresh round after closure is mandatory, and current heads cannot replay.
  const independent=!!f&&Number.isSafeInteger(f.length)&&current.seq-f.length+1>anchor;
- const mayEnter=eligible&&!hadPending&&!s.pending&&current.seq>Number(s.lastCloseSeq||0)&&independent&&!!f?.target;
+ const quality=auditStatus214(s.audit214);
+ const mayEnter=quality.ready&&eligible&&!hadPending&&!s.pending&&current.seq>Number(s.lastCloseSeq||0)&&independent&&!!f?.target;
  if(mayEnter){
   s.pending={...f,session:settings.runSession,minute_epoch:current.minute_epoch,roundId:current.id,step:0,options:{...opts},galeStones:[],firstEvaluated:false};
   s.lastEntrySeq=current.seq;s.stats.predictions++;
@@ -160,6 +161,7 @@ export async function live206(env,storage,settings,rows,deadline,send,baselineSe
  else if(hadPending||s.pending)s.signalStatus=s.pending?'Ciclo em andamento; nenhuma nova entrada.':'Ciclo encerrado; aguardando nova formação.';
  else if(freshLength<2)s.signalStatus='Aguardando novas pedras após o encerramento do ciclo.';
  else if(!f?.target)s.signalStatus=f?.conflict?'Formações mínimas divergem na cor. Nenhum sinal.':'Padrões comparados; aguardando recorrência e validação em dias separados.';
+ else if(!quality.ready)s.signalStatus='V214: validação prospectiva '+quality.count+'/'+quality.required+'; sem disparo público até superar a referência.';
  else if(!independent)s.signalStatus='Aguardando uma sequência inteira nova, sem reutilizar a entrada anterior.';
  else s.signalStatus='Aguardando nova confirmação.';
  // Persist cursor, cycle, and configuration snapshot BEFORE side effects.

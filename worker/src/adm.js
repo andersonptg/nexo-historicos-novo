@@ -39,7 +39,7 @@ import {routeWhiteAdmin} from './white.js';
 // NEXO_BRANCO_VIP_V1
 import {brancoVipAdmin,openToken as generatorBlitzWhiteToken213} from './branco-vip.js';
 import {openToken as generatorBrabetWhiteToken213} from './brabet-branco.js';
-import {admin213} from './nexo-gerador-telegram-v213.js';
+import {admin214} from './nexo-gerador-telegram-v214.js';
 import {crashAdmin} from './crash-v2.js';
 import {cloudAdmin} from './nexo-cloud-v5.js';
 import {crashV3Admin} from './crash-v3.js';
@@ -856,7 +856,7 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
   if(strategy.id===STAT_ID&&strategy.stat206Forecast&&['entry_black','entry_red','entry_white'].includes(type)){
    const f=strategy.stat206Forecast;
    const o=strategy.stat207Options||options207(settings),extras=[];
-   if(o.showProbability){const p=f.colors.map(c=>({red:'🟠',black:'⚫',white:'⚪'}[c.color])+' '+Number(f.policy==='validated-v211'?c.estimated:c.percentage).toFixed(2).replace('.',',')+'%').join(' | ');extras.push(f.policy==='validated-v211'?'Estimativa histórica ajustada ('+f.total+' ocorrências; teste '+f.validationTotal+'): '+p+' · sem garantia':'Frequência histórica ('+f.total+' ocorrências): '+p);}
+   if(o.showProbability){const p=f.colors.map(c=>({red:'🟠',black:'⚫',white:'⚪'}[c.color])+' '+Number(['validated-v211','validated-v214'].includes(f.policy)?c.estimated:c.percentage).toFixed(2).replace('.',',')+'%').join(' | ');extras.push(['validated-v211','validated-v214'].includes(f.policy)?'Estimativa histórica ajustada ('+f.total+' ocorrências; teste '+f.validationTotal+'): '+p+' · sem garantia':'Frequência histórica ('+f.total+' ocorrências): '+p);}
    if(o.showDetails)extras.push((methodLabels211[f.method]||methodLabels207[f.method]||'Correspondência histórica')+' · '+f.length+' pedras · '+f.total+' ocorrências · '+(f.agreeingDays||0)+' dias concordantes');
    evt.afterPattern=[evt.afterPattern,...extras].filter(Boolean).join('\n');
    // Optional text can all be hidden; keep the actual entry visible.
@@ -1366,9 +1366,11 @@ export async function routeAdmin(req,env,url,coordStorage206=null){
  if(path==='/api/adm/local-control-panel'&&req.method==='GET')return Response.redirect(new URL('/controle-termux',req.url),302); // NEXO_TERMO_CONTROL_PUBLIC_SHELL
  if(!await authenticated(req,env))return err('Entre com a senha de administrador.',401);
  if(path==='/api/adm/nexo-pro-public/edit'){if(req.method!=='GET')return err('Método inválido',405);return readPlatform1692(env,true);}
- if(path==='/api/adm/gerador-v213'){
+ if(path==='/api/adm/gerador-v213')return err('Central substituída pela V214.',410);
+ if(path==='/api/adm/gerador-v214'){
+  if(req.method==='POST'&&req.headers.get('Origin')!==new URL(req.url).origin)return err('Origem inválida.',403);
   if(!coordStorage206)return err('Coordenador do gerador indisponível',503);
-  return admin213(req,env,coordStorage206,async()=>{
+  return admin214(req,env,coordStorage206,async()=>{
    const brabet=await getDoc(env,'nexo-brabet-cores/v64/telegram/bot-encrypted.json',null);
    return Promise.all([botToken(env),env.NEXO_TELEGRAM_BOT_TOKEN||'',generatorBlitzWhiteToken213(env),generatorBrabetWhiteToken213(env),brabet?.ciphertext?openBot(env,brabet):'']);
   });
@@ -1396,7 +1398,7 @@ export async function routeAdmin(req,env,url,coordStorage206=null){
   if(b.action==='rebuild'){
    if(mode206(st)==='stat')return err('Desligue o motor estatístico para reconstruir o índice.',409);
    if(index)cancel206(index);
-   const next=newIndex206();if(index){next.stats=index.stats;next.audit211=index.audit211||null;next.cycles=index.cycles;next.priorStats=index.priorStats;next.priorStats207=index.priorStats207;next.lastEntrySeq=index.lastEntrySeq||0;next.lastCloseSeq=index.lastCloseSeq||0;}await save206(coordStorage206,next);
+   const next=newIndex206();if(index){next.stats=index.stats;next.audit211=index.audit211||null;next.audit214=index.audit214||null;next.cycles=index.cycles;next.priorStats=index.priorStats;next.priorStats207=index.priorStats207;next.lastEntrySeq=index.lastEntrySeq||0;next.lastCloseSeq=index.lastCloseSeq||0;}await save206(coordStorage206,next);
    return json({ok:true,...status206(next,st)});
   }
   if(mode206(st)==='stat')return json({ok:true,...status206(index,st)});

@@ -1,3 +1,4 @@
+import {validatedFixture214} from './nexo-stat214-fixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {method207,forecast207,newCorpus207,append207,GAP207,hydrate207,persist207} from '../worker/src/nexo-stat207-patterns.js';
@@ -82,8 +83,7 @@ test('Gale 0, 1, 2 and optional messages validation',()=>{
 });
 test('real forward cycle: Gale 1 and 2, exact-next score stays separate, no overlapping entries or same-round entry',async()=>{
  const store=storage();const s=newIndex206(),nums=[];
- for(let i=0;i<15;i++)nums.push(1,8,0,4);
- nums.push(1,8);nums.forEach((n,i)=>observe206(s,row(i+1,n,now-10-(i>=60?0:3-Math.floor(i/20))*86400)));s.ready=true;await save206(store,s);
+ validatedFixture214(s,nums,row,now);await save206(store,s);
  let latest=[];const env={R2:{get:async()=>({json:async()=>({items:latest})})}};
  const opts=options207({stat207Options:{maxGale:2,showAfterPattern:false,showProbability:false}});
  let settings={runSession:'session',stat206Enabled:true,stat207Options:opts};
@@ -114,8 +114,7 @@ test('long-color and number search performance is bounded by corpus size, no max
 test('shared coordinator and Telegram delivery: actual entry, Gale and WIN with optional information disabled',async()=>{
  const {stat206Job}=await import('../worker/src/adm.js');
  const st=storage(),s=newIndex206(),nums=[];
- for(let i=0;i<15;i++)nums.push(1,8,0,4);
- nums.push(1,8);nums.forEach((n,i)=>observe206(s,row(i+1,n,now-10-(i>=60?0:3-Math.floor(i/20))*86400)));s.ready=true;await save206(st,s);
+ validatedFixture214(s,nums,row,now);await save206(st,s);
  const docs=new Map(),group='-1001234567890',settings='nexo-v3/admin/settings.json';
  const opts={...options207({}),maxGale:1,showAfterPattern:false,showProbability:false,showDetails:false,showStoneAfter:false,showRegistration:false,showHistoryLink:false,showCapture:false};
  docs.set(settings,{runSession:'stat-session',runStartedAt:now-20,botEnabled:false,stat206Enabled:true,privateOnly:false,stat207Options:opts});
@@ -161,8 +160,7 @@ test('configuration route is authenticated, validates fields, and keeps manual/s
 });
 test('after a cycle closes, the next single stone cannot open another entry; subsequent complete new formations are eligible',async()=>{
  const st=storage(),s=newIndex206(),nums=[];
- for(let i=0;i<15;i++)nums.push(1,8,0,4);
- nums.push(1,8);nums.forEach((n,i)=>observe206(s,row(i+1,n,now-10-(i>=60?0:3-Math.floor(i/20))*86400)));s.ready=true;await save206(st,s);
+ validatedFixture214(s,nums,row,now);await save206(st,s);
  let latest=[],seq=nums.length;const env={R2:{get:async()=>({json:async()=>({items:latest})})}};
  const opts=options207({});const settings={runSession:'session',stat207Options:opts};const calls=[];
  async function go(n){const r=row(++seq,n);latest=[r,...latest].slice(0,200);await live206(env,st,settings,[r],Date.now()+10000,async(type,r,f)=>calls.push({type,seq:r.seq,length:f.length}));}

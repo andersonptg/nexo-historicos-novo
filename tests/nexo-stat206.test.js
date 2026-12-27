@@ -1,3 +1,4 @@
+import {validatedFixture214} from './nexo-stat214-fixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -40,9 +41,7 @@ test('backfill all daily pages, chronological order across midnight, no duplicat
 });
 test('forward-only: fresh live entry, exact result, repeated job cannot send again',async()=>{
  const st=storage();let s=newIndex206();let nums=[];
- for(let i=0;i<12;i++)nums.push(1,8,0,4);
- nums.push(1,8);
- feedDays(s,nums);s.ready=true;await save206(st,s);
+ validatedFixture214(s,nums,row,now);await save206(st,s);
  const docs={};const env={R2:bucket(docs)};const config={runSession:'current',stat206Enabled:true};const sent=[];
  const a=row(nums.length+1,0);
  docs[prefix+'latest.json']={items:[a,...s.tail.slice().reverse()]};
@@ -58,8 +57,7 @@ test('forward-only: fresh live entry, exact result, repeated job cannot send aga
 test('catchup, stale jobs, preactivation seeds and insufficient samples never emit',async()=>{
  for(const reason of ['catchup','expired','baseline','few','newer']){
   const st=storage(),s=newIndex206();const nums=[];
-  for(let i=0;i<(reason==='few'?1:12);i++)nums.push(1,8,0,4);
-  nums.push(1,8);if(reason==='few')feed(s,nums);else feedDays(s,nums);s.ready=true;await save206(st,s);
+  if(reason==='few'){nums.push(1,8,0,4,1,8);feed(s,nums);s.ready=true;}else validatedFixture214(s,nums,row,now);await save206(st,s);
   const a=row(nums.length+1,0);const docs={[prefix+'latest.json']:{items:reason==='newer'?[row(a.seq+1,4),a]:[a]}};
   let calls=0;
   await live206({R2:bucket(docs)},st,{runSession:'s'},[a],reason==='expired'?Date.now()-1:Date.now()+10000,async()=>calls++,reason==='baseline'?a.seq:0,reason==='catchup');

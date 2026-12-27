@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {admin214,telegram214,publicHook214,registry214,HOOK214,OLDHOOK214,colorText214} from '../worker/src/nexo-gerador-telegram-v214.js';
+import {admin213} from '../worker/src/nexo-gerador-telegram-v213.js';
+import {newIndex206,observe206,live206,save206,load206} from '../worker/src/nexo-stat206.js';
+import {forecast214,auditStatus214,auditRound214} from '../worker/src/nexo-stat214-analise.js';
+import {generateColors214,whiteMinutes214} from '../worker/src/nexo-gerador-modelo-v214.js';
+import {validatedFixture214} from './nexo-stat214-fixture.js';
+import {new213,append213} from '../worker/src/nexo-gerador-index-v213.js';
+const now=Math.floor(Date.now()/1000),prefix='nexo-v1/games/blitz-double/',owner='111111111',aid='123456789',bid='987654321',reg='nexo-gerador-v214/registry.json';
+const token=id=>id+':'+('a'.repeat(35));
+const row=(seq,number,minute_epoch=now-20)=>({seq,number,minute_epoch,color:number===0?'white':number<=7?'red':'black',id:String(seq).padStart(32,'0')});
+const store=()=>{const m=new Map();return {get:async k=>structuredClone(m.get(k)),put:async(k,v)=>m.set(k,structuredClone(v)),transaction:async f=>f({put:async(k,v)=>m.set(k,structuredClone(v))})}};
+const bucket=()=>{const m=new Map();return {m,get:async k=>m.has(k)?{json:async()=>structuredClone(m.get(k))}:null,put:async(k,v)=>m.set(k,JSON.parse(v)),list:async({prefix,startAfter,limit=1000})=>{const a=[...m.keys()].filter(k=>k.startsWith(prefix)&&(!startAfter||k>startAfter)).sort();return {objects:a.slice(0,limit).map(key=>({key})),truncated:a.length>limit}}}};
+function fake(){
+ const R2=bucket(),st=store(),env={R2,NEXO_BOT_ENCRYPTION_KEY:'test-secret-'.repeat(4)},calls=[],hooks=new Map(),orig=globalThis.fetch;
+ R2.m.set('nexo-v3/telegram/owner.json',{id:owner});
+ globalThis.fetch=async(url,opts)=>{
+  const [,id,method]=/bot(\d+):[^/]+\/([^/]+)$/.exec(String(url)),body=JSON.parse(opts.body);calls.push({id,method,body});let result=true;
+  if(method==='getMe')result={id:Number(id),is_bot:true,username:'nexo_bot_'+id};
+  if(method==='getWebhookInfo')result={url:hooks.get(id)||''};
+  if(method==='setWebhook')hooks.set(id,body.url);
+  if(method==='deleteWebhook')hooks.delete(id);
+  return Response.json({ok:true,result});
+ };
+ const req=(b,version)=>new Request('https://test.example/api/adm/gerador-v'+version,b?{method:'POST',body:JSON.stringify({...b,confirm:true})}:{});
+ const api=(b,tokens=[])=>admin214(req(b,214),env,st,async()=>tokens);
+ const old=b=>admin213(req(b,213),env,st,async()=>[]);
+ const upd=(id,u,secret)=>telegram214(new Request('https://nexo.internal/v214/telegram/'+id,{method:'POST',body:JSON.stringify(u),headers:{'X-Telegram-Bot-Api-Secret-Token':secret}}),env,st,id);
+ return {env,R2,st,calls,hooks,api,old,upd,restore:()=>globalThis.fetch=orig};
+}
+const msg=(id,n,type='private')=>({update_id:n,message:{chat:{id:Number(id),type},from:{id:Number(id)},text:'/start'}});
+const cb=(n,data)=>({update_id:n,callback_query:{id:'cb'+n,from:{id:Number(owner)},data,message:{message_id:1,chat:{id:Number(owner),type:'private'}}}});
+test('V214: multiple tokens, same verified owner, independent controls and private updates',async()=>{
+ const h=fake();try{
+  const original={botEnabled:true,stat206Enabled:false};h.R2.m.set('nexo-v3/admin/settings.json',original);
+  assert.equal((await h.api({action:'save',token:token(aid)},[token(aid)])).status,409);
+  h.hooks.set(aid,'https://third-party.test/x');assert.equal((await h.api({action:'save',token:token(aid)})).status,409);h.hooks.delete(aid);
+  for(const id of [aid,bid]){assert.equal((await h.api({action:'save',token:token(id)})).status,200);assert.equal((await h.api({action:'on',botId:id})).status,200);}
+  const r=h.R2.m.get(reg),a=r.bots.find(c=>c.botId===aid),b=r.bots.find(c=>c.botId===bid);
+  assert.notEqual(a.secret,b.secret);assert.equal(h.hooks.get(aid),'https://test.example'+HOOK214+aid);
+  const safe=await(await h.api()).json();assert.equal(safe.ownerId,owner);assert.equal(safe.bots.length,2);assert.ok(!JSON.stringify(safe).includes(a.secret));assert.ok(!JSON.stringify(r).includes(token(aid)));
+  assert.equal((await h.upd(aid,msg(owner,1),'wrong')).status,401);
+  await h.upd(aid,msg(owner,1),a.secret);await h.upd(bid,msg(owner,1),b.secret);
+  assert.equal(h.calls.filter(x=>x.method==='sendMessage').length,2);
+  await h.upd(aid,msg(owner,1),a.secret);await h.upd(aid,msg(owner,2,'group'),a.secret);
+  assert.equal(h.calls.filter(x=>x.method==='sendMessage').length,2);
+  await h.upd(aid,msg('222222222',3),a.secret);assert.match(h.calls.at(-1).body.text,/Acesso restrito/);
+  await h.api({action:'configure',botId:aid,allowed:['222222222'],follow:2});await h.upd(aid,msg('222222222',4),a.secret);assert.match(h.calls.at(-1).body.text,/Escolha a análise/);
+  await h.upd(aid,cb(5,'nx214:generate:cores'),a.secret);assert.match(h.calls.at(-1).body.text,/Histórico atrasado/);
+  await h.api({action:'off',botId:aid});await h.upd(aid,msg(owner,6),a.secret);assert.match(h.calls.at(-1).body.text,/pausado/);
+  await h.upd(bid,msg(owner,8),b.secret);assert.match(h.calls.at(-1).body.text,/Escolha a análise/);
+  assert.equal((await h.api({action:'remove',botId:aid})).status,200);assert.equal(h.hooks.has(aid),false);assert.equal(h.hooks.has(bid),true);
+  assert.deepEqual(h.R2.m.get('nexo-v3/admin/settings.json'),original);
+ }finally{h.restore();}
+});
+test('V214: legacy registry and callback migration, replay protection, old webhook retained until explicit recadastro',async()=>{
+ const h=fake();try{
+  assert.equal((await h.old({action:'save',token:token(aid)})).status,200);assert.equal((await h.old({action:'on'})).status,200);
+  const a=(await registry214(h.env)).bots[0];assert.equal(a.enabled,true);assert.equal(a.webhook,'https://test.example'+OLDHOOK214);
+  await h.st.put('nx213/update-ids',[11]);await h.upd(aid,msg(owner,11),a.secret);assert.ok(!h.calls.some(x=>x.method==='sendMessage'));
+  let forwarded='';h.env.NEXO_COORDINATOR={idFromName:x=>x,get:()=>({fetch:(p)=>{forwarded=p;return Response.json({ok:true})}})};
+  const req=new Request('https://test.example'+OLDHOOK214,{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':a.secret},body:'{}'});assert.equal((await publicHook214(req,h.env)).status,200);assert.match(forwarded,new RegExp(aid+'$'));
+  await h.upd(aid,cb(12,'nx213:cores'),a.secret);assert.match(h.calls.at(-1).body.text,/CORES/);
+  await h.api({action:'off',botId:aid});assert.equal((await h.api({action:'save',token:token(aid)})).status,200);
+  assert.equal(h.hooks.get(aid),'https://test.example'+HOOK214+aid);
+ }finally{h.restore();}
+});
+test('V214: existing buttons untouched, old route authenticated, one new central button',async()=>{
+ const {default:worker,NexoCoordinator}=await import('../worker/src/index.js'),st=store(),R2=bucket(),env={R2,NEXO_ACTIVE_GAME:'blitz-double',NEXO_ADM_PASSWORD:'secret-test-'.repeat(4)};
+ const coord=new NexoCoordinator({storage:st},env);env.NEXO_COORDINATOR={idFromName:x=>x,get:()=>({fetch:r=>coord.fetch(r)})};
+ const req=(method,path,b,cookie='',origin='https://test.example')=>new Request('https://test.example'+path,{method,headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},...(b?{body:JSON.stringify(b)}:{})});
+ assert.equal((await worker.fetch(req('GET','/api/adm/gerador-v214'),env)).status,401);
+ const login=await worker.fetch(req('POST','/api/adm/login',{password:env.NEXO_ADM_PASSWORD}),env),cookie=login.headers.get('set-cookie').split(';')[0];
+ assert.equal((await worker.fetch(req('GET','/api/adm/gerador-v214',null,cookie),env)).status,200);
+ assert.equal((await worker.fetch(req('GET','/api/adm/gerador-v213',null,cookie),env)).status,410);
+ assert.equal((await worker.fetch(req('POST','/api/adm/gerador-v214',{action:'off',confirm:true},cookie,'https://wrong.example'),env)).status,403);
+ const html=fs.readFileSync(new URL('../worker/public/adm.html',import.meta.url),'utf8');assert.equal((html.match(/id="nx214-open"/g)||[]).length,1);assert.ok(!html.includes('id="nx213-generator"'));assert.ok(!html.includes('/nexo-gerador-v213.js'));
+});
+test('V214: independent long formation selection, descriptive number probabilities, reserve days and audit gate',async()=>{
+ const s=newIndex206(),nums=[];validatedFixture214(s,nums,row,now);observe206(s,row(nums.length+1,0));const g=generateColors214(s),f=g.forecast;
+ assert.equal(f.target,'red');assert.ok(f.validated);assert.ok(f.length>=3);assert.ok(f.trainTotal>=30&&f.validationTotal>=20);assert.ok(f.validation.score<f.validation.baselineScore);
+ assert.equal(g.numbers.length,15);assert.equal(g.numbers.reduce((a,b)=>a+b.count,0),f.total);assert.ok(Math.abs(g.numbers.reduce((a,b)=>a+b.estimated,0)-1)<1e-9);assert.ok(f.probabilities.every(p=>p>0&&p<1));assert.match(colorText214(g,row(s.lastSeq,0),2),/não validados individualmente/);
+ assert.equal(forecast214(s,Infinity,1).target,null);assert.equal(auditStatus214(null).ready,false);assert.equal(auditStatus214(s.audit214).ready,true);
+ const a=auditRound214(null,{...f,auditEligible:true},row(s.lastSeq+1,4),'2026-12-27');assert.equal(a.items.length,1);assert.equal(auditRound214(a,{...f,auditEligible:true},row(s.lastSeq+1,4),'2026-12-27').items.length,1);
+ // Same qualifying formation without prospective evidence cannot emit.
+ const x=newIndex206(),fresh=[];validatedFixture214(x,fresh,row,now);x.audit214=null;const st=store();await save206(st,x);const r=row(fresh.length+1,0),R2=bucket();R2.m.set(prefix+'latest.json',{items:[r]});
+ let emitted=0;await live206({R2},st,{runSession:'test'},[r],Date.now()+10000,async()=>emitted++);assert.equal(emitted,0);assert.match((await load206(st)).signalStatus,/validação prospectiva/);
+});
+test('V214: actual complete minute, independent historical windows; no past-minute forecast',()=>{
+ const s=new213(),base=Math.floor(now/60)*60-16*86400;let seq=0;
+ for(let d=0;d<16;d++)for(let i=0;i<24;i++)for(let j=0;j<12;j++){
+  const t=base+d*86400+(i*12+j)*60,ds=new Date((base+d*86400)*1000).toISOString().slice(0,10);
+  for(const n of (j===0?[4,9]:j===1?[0,12]:[2,13]))append213(s,row(++seq,n,t),false,ds);
+ }
+ let t=base+16*86400;for(const n of [4,9])append213(s,row(++seq,n,t),false,new Date(t*1000).toISOString().slice(0,10));
+ const f=whiteMinutes214(s,(t+1)*1000);assert.equal(f.target,'white');assert.ok(f.minute>t);assert.ok(f.estimated<1);assert.ok(f.testLoss<f.baseLoss);
+ assert.equal(whiteMinutes214(s,(t+601)*1000).target,null);assert.equal(whiteMinutes214(s,(t+1)*1000,1).target,null);
+});
+test('V214: long patterns beyond 100 compete with shorter formations, no forced small sequence',()=>{
+ const s=newIndex206(),p=[...Array.from({length:104},(_,i)=>8+(i%7)),1,8,0];let seq=0;
+ for(let day=16;day>=1;day--)for(let i=0;i<24;i++)for(const [j,n] of [...p,4].entries())observe206(s,row(++seq,n,now-20-day*86400),j===0);
+ for(const [j,n] of p.entries())observe206(s,row(++seq,n,now-20),j===0);
+ const f=forecast214(s);assert.equal(f.target,'red');assert.ok(f.length>100);assert.ok(f.trainTotal>=30);assert.ok(f.validationTotal>=20);
+});
+test('V214: fresh private analysis, per-mode per-bot deduplication, observed direct and G1 results',async()=>{
+ const h=fake(),timeOrig=Date.now,t=Math.floor(now/60)*60;
+ try{
+  Date.now=()=>1000*(t+5);
+  const s=new213(),fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});let seq=0;
+  for(let d=16;d>=1;d--){const items=[],base=t-d*86400;for(let i=0;i<24;i++)for(let j=0;j<12;j++)for(const n of (j===0?[4,9]:j===1?[0,12]:[2,13])){
+   const r=row(++seq,n,base+(i*12+j)*60);items.push(r);
+  }h.R2.m.set(prefix+'days/'+fmt.format(base*1000)+'.json',{game_id:'blitz-double',items:items.reverse()});}
+  const head=[row(++seq,4,t),row(++seq,9,t)];h.R2.m.set(prefix+'days/'+fmt.format(t*1000)+'.json',{game_id:'blitz-double',items:[...head].reverse()});h.R2.m.set(prefix+'latest.json',{items:[...head].reverse()});
+  const {maintainGenerator214}=await import('../worker/src/nexo-gerador-telegram-v214.js');
+  for(const id of [aid,bid]){await h.api({action:'save',token:token(id)});await h.api({action:'configure',botId:id,allowed:[],follow:2});await h.api({action:'on',botId:id});}
+  for(let i=0;i<5;i++)await maintainGenerator214(h.env,h.st);
+  const r=await registry214(h.env),a=r.bots.find(c=>c.botId===aid),b=r.bots.find(c=>c.botId===bid);
+  await h.upd(aid,cb(30,'nx214:generate:cores'),a.secret);assert.match(h.calls.at(-1).body.text,/NEXO · CORES/);
+  await h.upd(aid,cb(31,'nx214:generate:cores'),a.secret);assert.match(h.calls.at(-1).body.text,/já foi analisada/);
+  await h.upd(bid,cb(30,'nx214:generate:cores'),b.secret);assert.match(h.calls.at(-1).body.text,/NEXO · CORES/);
+  await h.upd(aid,cb(32,'nx214:generate:branco'),a.secret);assert.match(h.calls.at(-1).body.text,/NEXO · BRANCO/);
+  // Synthetic saved analysis to verify tracking only reads the real chronological records.
+  await h.st.put('nx214/runs/'+aid,{[owner+':cores']:{seq,at:Date.now(),target:'black',follow:2}});
+  h.R2.m.set(prefix+'latest.json',{items:[row(seq+2,12,t+60),row(seq+1,4,t),...head].reverse()});
+  await h.upd(aid,cb(33,'nx214:track:cores'),a.secret);assert.match(h.calls.at(-1).body.text,/Resultado direto: 🟠4/);assert.match(h.calls.at(-1).body.text,/G1 \(observação\): ⚫12/);
+ }finally{Date.now=timeOrig;h.restore();}
+});
+test('V214: held-out days that contradict the learning sample suppress the target',()=>{
+ const s=newIndex206();let seq=0;
+ for(let day=16;day>=1;day--)for(let i=0;i<24;i++)for(const [j,n] of [1,8,0,day>4?4:12].entries())observe206(s,row(++seq,n,now-20-day*86400),j===0);
+ for(const [j,n] of [1,8,0].entries())observe206(s,row(++seq,n,now-20),j===0);
+ const f=forecast214(s);assert.equal(f.target,null);assert.equal(f.validated,false);assert.ok(f.blockers.some(x=>x.startsWith('validation')));
+});
