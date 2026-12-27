@@ -1,3 +1,4 @@
+import {HOOK213,stub213,publicHook213,telegram213,maintainGenerator213,cronGenerator213} from './nexo-gerador-telegram-v213.js';
 import {mode206} from './nexo-stat206.js';
 import {stat206Job,stat206Maintenance} from './adm.js';
 import {liveCapturePage} from './nexo-live-capture-v188.js';
@@ -280,6 +281,9 @@ export class NexoCoordinator {
   const run=(isHistory?this.nx209HistorySerial:this.serial).then(async()=>{
    const path=route;
    if(path.startsWith('/api/adm/'))return routeAdmin(request,this.env,new URL(request.url),this.state.storage);
+   if(path==='/v213/telegram')return telegram213(request,this.env,this.state.storage);
+   if(path==='/v213/cron')return maintainGenerator213(this.env,this.state.storage);
+
    if(path==='/v11/brabet-colors-v74'&&request.method==='POST'){const b=await request.json();return brabetLiveControl(this.env,b.action,b.body,evt=>this.state.waitUntil(scheduledBrabetCapture78(this.env,evt).catch(()=>console.warn('V98 captura BRABET imediata: falha isolada'))));}
    if(path==='/v113/source'){
     try{
@@ -345,6 +349,8 @@ export default {
  async fetch(request,env){
   const url=new URL(request.url);const path=url.pathname;
   try{
+   if(path===HOOK213)return publicHook213(request,env);
+   if(path==='/api/adm/gerador-v213'){const stub=stub213(env);return stub?stub.fetch(request):out({ok:false,error:'Gerador indisponível'},503);}
    if(path==='/api/public/capture-version-v188'&&request.method==='GET')return out({ok:true,visualVersion:188,revision:'188c'});
    const nx188Capture=await liveCapturePage(request,env,url);if(nx188Capture)return nx188Capture;
    if(path.startsWith("/api/nexo-voice-model-v1026/"))return await voiceModelV1025(request,url);
@@ -548,6 +554,7 @@ export default {
   }catch(err){console.error('NEXO V1 erro:',String(err?.message||err).slice(0,150));return out({error:'Erro interno; consulte logs do Worker'},500)}
  },
  async scheduled(event,env,ctx){
+   ctx.waitUntil(cronGenerator213(env).catch(()=>console.warn('NEXO V213: manutenção isolada indisponível')));
    ctx.waitUntil(scheduledFree(env).catch(()=>console.warn('NEXO FREE: falha isolada no cron')));
     ctx.waitUntil(scheduledHistoryPublication(env).catch(()=>console.warn('NEXO V146: falha isolada no cron')));
    ctx.waitUntil(scheduledSocialCloud(env).catch(()=>console.warn('NEXO SOCIAL: falha isolada no cron')));

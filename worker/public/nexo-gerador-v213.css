@@ -1,0 +1,13 @@
+#nx213-generator{background:linear-gradient(135deg,#101a2a,#18132b);border:1px solid #43536d;border-radius:18px;padding:20px;margin:16px 0;color:#f5f7fd}
+#nx213-generator h2{margin:0 0 8px;font-size:1.25rem}
+#nx213-generator p{color:#bcc7db;line-height:1.45}
+#nx213-generator label{display:block;margin:12px 0;font-weight:600}
+#nx213-generator input,#nx213-generator textarea{display:block;width:100%;min-height:44px;background:#0c1423;border:1px solid #52617c;color:#f2f5ff;border-radius:10px;padding:10px;font:inherit;box-sizing:border-box;margin-top:6px}
+#nx213-generator .nx213-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:10px}
+#nx213-generator button,#nx213-generator a{min-height:44px;text-align:center;background:#2b3c59;color:#f4f7ff;border:1px solid #586b8d;border-radius:10px;padding:11px;font:inherit;font-weight:700;cursor:pointer;display:grid;place-items:center;text-decoration:none}
+#nx213-generator button[data-main="true"]{background:#6940bb}
+#nx213-generator button:disabled{opacity:.5;cursor:default}
+#nx213-generator .nx213-token,#nx213-generator .nx213-access{border:1px solid #34465d;background:#121c2b;border-radius:14px;padding:15px;margin-top:12px}
+#nx213-generator [role="status"]{overflow-wrap:anywhere}
+
+#nx213-generator [hidden]{display:none!important}

@@ -37,7 +37,9 @@ import {localRetired,effectiveLocalControl,localControlSafety} from './nexo-loca
 // NEXO V13 BRANCO POR MINUTO
 import {routeWhiteAdmin} from './white.js';
 // NEXO_BRANCO_VIP_V1
-import {brancoVipAdmin} from './branco-vip.js';
+import {brancoVipAdmin,openToken as generatorBlitzWhiteToken213} from './branco-vip.js';
+import {openToken as generatorBrabetWhiteToken213} from './brabet-branco.js';
+import {admin213} from './nexo-gerador-telegram-v213.js';
 import {crashAdmin} from './crash-v2.js';
 import {cloudAdmin} from './nexo-cloud-v5.js';
 import {crashV3Admin} from './crash-v3.js';
@@ -1364,6 +1366,14 @@ export async function routeAdmin(req,env,url,coordStorage206=null){
  if(path==='/api/adm/local-control-panel'&&req.method==='GET')return Response.redirect(new URL('/controle-termux',req.url),302); // NEXO_TERMO_CONTROL_PUBLIC_SHELL
  if(!await authenticated(req,env))return err('Entre com a senha de administrador.',401);
  if(path==='/api/adm/nexo-pro-public/edit'){if(req.method!=='GET')return err('Método inválido',405);return readPlatform1692(env,true);}
+ if(path==='/api/adm/gerador-v213'){
+  if(!coordStorage206)return err('Coordenador do gerador indisponível',503);
+  return admin213(req,env,coordStorage206,async()=>{
+   const brabet=await getDoc(env,'nexo-brabet-cores/v64/telegram/bot-encrypted.json',null);
+   return Promise.all([botToken(env),env.NEXO_TELEGRAM_BOT_TOKEN||'',generatorBlitzWhiteToken213(env),generatorBrabetWhiteToken213(env),brabet?.ciphertext?openBot(env,brabet):'']);
+  });
+ }
+
  if(path==='/api/adm/stat206'){
   if(!coordStorage206)return err('Coordenador estatístico indisponível.',503);
   const st=await getDoc(env,K.settings,settingsDefault);
