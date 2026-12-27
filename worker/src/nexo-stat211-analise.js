@@ -1,0 +1,147 @@
+// V211: chronological validation and exact initial-number + color anchors.
+// All forecasts are descriptive estimates from previous results, not certainty.
+import {GAP207} from './nexo-stat207-patterns.js';
+const NAMES=['red','black','white'],FAIR=[7/15,7/15,1/15],PRIOR=15,DELIM=254;
+const color=n=>n===GAP207?GAP207:n===0?2:n<=7?0:1;
+const sum=a=>a[0]+a[1]+a[2];
+const lead=a=>{const i=a.indexOf(Math.max(...a));return a.filter(v=>v===a[i]).length===1?i:-1;};
+const vector=(counts,base)=>counts.map((v,i)=>(v+PRIOR*base[i])/(sum(counts)+PRIOR));
+const dist=(a,p)=>NAMES.map((c,i)=>({color:c,count:a[i],percentage:sum(a)?100*a[i]/sum(a):null,estimated:100*p[i]}));
+const brier=(p,counts)=>sum(counts)?counts.reduce((acc,k,i)=>acc+k*p.reduce((v,x,j)=>v+(x-Number(i===j))**2,0),0)/sum(counts):null;
+export const methodLabels211={number:'Repetição de números',numberMirror:'Espelhamento de números',color:'Repetição de cores',colorMirror:'Espelhamento de cores',anchorColor:'Número inicial + cores',anchorColorMirror:'Número inicial + cores espelhadas'};
+export function evidence211(s){
+ const archiveDays=new Set((s?.daySpans||[]).map(x=>x.day)).size,rows=Math.max(0,Number(s?.rows)||0);
+ const minMatches=Math.max(5,Math.min(12,Math.ceil(Math.sqrt(rows)/40)));
+ return {policy:'validated-v211',archiveDays,minMatches,minDays:2,minShare:.55,minMargin:2,minValidation:Math.max(3,Math.ceil(minMatches/2)),prior:PRIOR,automatic:true};
+}
+function daySplit(s,n){
+ const ids=[...new Set((s.daySpans||[]).map(x=>x.day))].sort(),day=new Uint32Array(n);
+ const map=new Map(ids.map((d,i)=>[d,i+1]));
+ for(let i=0;i<(s.daySpans||[]).length;i++){
+  const span=s.daySpans[i];day.fill(map.get(span.day)||0,span.start,s.daySpans[i+1]?.start??n);
+ }
+ const today=day[n-1]||ids.length,complete=Math.max(0,today-1),recent=complete?Math.max(1,Math.ceil(complete*.25)):0,trainEnd=complete-recent;
+ const global=[0,0,0],partStart=[n,n,n],partEnd=[0,0,0];
+ const part=d=>d<=trainEnd?0:d<today?1:2;
+ for(let i=0;i<n;i++)if(day[i]){
+  const k=part(day[i]);partStart[k]=Math.min(partStart[k],i);partEnd[k]=i+1;
+  if(k===0&&s.corpus[i]!==GAP207)global[color(s.corpus[i])]++;
+ }
+ return {day,today,complete,trainEnd,trainDays:trainEnd,validationDays:recent,base:vector(global,FAIR),partStart,partEnd,part};
+}
+function zfunction(a){
+ const z=new Uint32Array(a.length);let l=0,r=0;
+ for(let i=1;i<a.length;i++){let k=i<r?Math.min(r-i,z[i-l]):0;while(i+k<a.length&&a[k]===a[i+k])k++;z[i]=k;if(i+k>r){l=i;r=i+k;}}
+ return z;
+}
+// A reference and its outcome must be wholly before the current suffix.
+// No round from the suffix may be used as its own precedent.
+function matches(c,n,m,isColor,mirror,split){
+ const day=split.day;
+ const project=isColor?color:v=>v,a=new Uint8Array(m+1+n);
+ for(let k=0;k<m;k++)a[k]=project(c[n-1-k]);a[m]=DELIM;
+ for(let k=0;k<n;k++)a[m+1+k]=project(c[mirror?k:n-1-k]);
+ const z=zfunction(a),heads=new Int32Array(m+1),links=new Int32Array(n);heads.fill(-1);let longest=0;
+ for(let k=0;k<n;k++){
+  const j=mirror?k:n-1-k,at=mirror?j-1:j+1;
+  if(at<0||at>=n||c[at]===GAP207||!day[at])continue;
+  const cap=mirror?Math.floor((n-j)/2):n-2-j;
+  // No training reference may contain held-out stones (or vice versa).
+  const part=split.part(day[at]),within=mirror?split.partEnd[part]-j:j-split.partStart[part]+1;
+  const len=Math.min(m,z[m+1+k],cap,within);
+  if(len<2)continue;
+  links[j]=heads[len];heads[len]=j;if(len>longest)longest=len;
+ }
+ return {heads,links,longest};
+}
+function empty(){return {all:[0,0,0],train:[0,0,0],test:[0,0,0],byDay:new Map()};}
+function add(acc,c,j,mirror,split){
+ const at=mirror?j-1:j+1,d=split.day[at],k=color(c[at]);acc.all[k]++;
+ if(d<=split.trainEnd){
+  acc.train[k]++;let row=acc.byDay.get(d);
+  if(!row){row=[0,0,0];acc.byDay.set(d,row);}row[k]++;
+ }else if(d<split.today)acc.test[k]++;
+}
+function summarize(acc,length,split,rules,maxEligibleLength){
+ const train=acc.train.slice(),test=acc.test.slice(),all=acc.all.slice(),tn=sum(train),vn=sum(test),tt=sum(all),t=lead(train);
+ let supported=0,agree=0;
+ for(const counts of acc.byDay.values())if(sum(counts)>=2){supported++;if(lead(counts)===t&&t>=0)agree++;}
+ const share=t<0?0:train[t]/tn,margin=t<0?0:train[t]-Math.max(...train.filter((v,i)=>i!==t));
+ const checks={sample:tn>=rules.minMatches,days:agree>=rules.minDays,daysAgreement:supported>0&&agree/supported>=.5,leader:t>=0&&t!==2,share:share>=rules.minShare,margin:margin>=rules.minMargin,fresh:length<=maxEligibleLength};
+ const blockers=Object.keys(checks).filter(k=>!checks[k]);
+ const trained=vector(train,split.base),estimate=vector(all,split.base);
+ // Selection NEVER uses test counts, all-count share, or test scores.
+ return {length,total:tt,trainTotal:tn,validationTotal:vn,colors:dist(all,estimate),trainCounts:train,testCounts:test,learned:trained,probabilities:estimate,baseline:split.base,
+  leader:t>=0?NAMES[t]:null,target:blockers.length?null:NAMES[t],agreeingDays:agree,distinctDays:acc.byDay.size,share,margin,blockers};
+}
+function rank(a,b,rules){
+ if(!b)return true;
+ const x=[-a.blockers.length,Number(a.trainTotal>=rules.minMatches),a.agreeingDays,a.share,-a.length,a.trainTotal];
+ const y=[-b.blockers.length,Number(b.trainTotal>=rules.minMatches),b.agreeingDays,b.share,-b.length,b.trainTotal];
+ for(let i=0;i<x.length;i++)if(x[i]!==y[i])return x[i]>y[i];return false;
+}
+function analyze(c,n,m,method,isColor,mirror,anchor,split,rules,maxEligibleLength,matched){
+ const {heads,links,longest}=matched||matches(c,n,m,isColor,mirror,split);
+ let acc=empty(),observed=null,eligible=null,diagnostic=null,active=[],work=0;
+ // For hybrid anchors the numeric first stone must match at EACH length.
+ // Work cap is a fail-closed CPU guard, not a truncated result.
+ const budget=1800000;
+ for(let length=longest;length>=2;length--){
+  for(let j=heads[length];j!==-1;j=links[j]){if(anchor)active.push(j);else add(acc,c,j,mirror,split);}
+  if(anchor){
+   work+=active.length;if(work>budget)return {method,observed:null,eligible:null,diagnostic:null,incomplete:true};
+   acc=empty();
+   for(const j of active){
+    const at=mirror?j+length-1:j-length+1;
+    if(c[at]===c[n-length])add(acc,c,j,mirror,split);
+   }
+  }
+  if(!sum(acc.all))continue;
+  const r=summarize(acc,length,split,rules,maxEligibleLength);
+  if(!observed)observed=r;
+  if(rank(r,diagnostic,rules))diagnostic=r;
+  if(r.target)eligible=r;
+ }
+ return {method,observed,eligible,diagnostic,incomplete:false};
+}
+function preview(c,n,length,kind){
+ const start=n-length,x=[],convert=(v,i)=>kind.startsWith('number')||(kind.startsWith('anchorColor')&&i===start)?v:NAMES[color(v)];
+ if(length<=32)for(let i=start;i<n;i++)x.push(convert(c[i],i));
+ else{for(let i=start;i<start+16;i++)x.push(convert(c[i],i));x.push('…');for(let i=n-16;i<n;i++)x.push(convert(c[i],i));}
+ return x;
+}
+function validate(chosen,rules){
+ const n=chosen.validationTotal,t=NAMES.indexOf(chosen.target);
+ const loss=brier(chosen.learned,chosen.testCounts),baseLoss=brier(chosen.baseline,chosen.testCounts);
+ const reasons=[];
+ if(n<rules.minValidation)reasons.push('validationSample');
+ if(t<0||lead(chosen.testCounts)!==t||chosen.testCounts[t]/Math.max(n,1)<.5)reasons.push('validationLeader');
+ if(loss===null||baseLoss===null||loss>=baseLoss-1e-10)reasons.push('validationBaseline');
+ if(t<0||lead(chosen.probabilities)!==t)reasons.push('recentConflict');
+ return {validated:reasons.length===0,blockers:reasons,count:n,counts:chosen.testCounts,score:loss,baselineScore:baseLoss};
+}
+export function forecast211(s,maxEligibleLength=Infinity){
+ const n=s?.corpusLength||0,m=Math.min(s?.runLength||0,Math.max(0,n-1));if(!s?.corpus||m<2)return null;
+ const c=s.corpus,rules=evidence211(s),split=daySplit(s,n);
+ const forward=matches(c,n,m,true,false,split),reverse=matches(c,n,m,true,true,split);
+ const run=(name,col,rev,anchor,matched)=>analyze(c,n,m,name,col,rev,anchor,split,rules,maxEligibleLength,matched);
+ const methods=[run('number',false,false,false),run('numberMirror',false,true,false),run('color',true,false,false,forward),run('colorMirror',true,true,false,reverse),run('anchorColor',true,false,true,forward),run('anchorColorMirror',true,true,true,reverse)];
+ const eligible=methods.filter(x=>x.eligible).map(x=>({method:x.method,...x.eligible})).sort((a,b)=>a.length-b.length||b.trainTotal-a.trainTotal||b.agreeingDays-a.agreeingDays||b.share-a.share||a.method.localeCompare(b.method));
+ const candidates=methods.filter(x=>x.diagnostic).map(x=>({method:x.method,...x.diagnostic})).sort((a,b)=>a.blockers.length-b.blockers.length||b.agreeingDays-a.agreeingDays||b.share-a.share||a.length-b.length||b.trainTotal-a.trainTotal);
+ const best=eligible[0],chosen=best||candidates[0];
+ const incomplete=methods.some(x=>x.incomplete),conflict=!!best&&eligible.some(x=>x.length===best.length&&x.target!==best.target);
+ const diagnostics=methods.map(x=>({method:x.method,incomplete:x.incomplete,observedLength:x.observed?.length||0,observedTotal:x.observed?.total||0,eligibleLength:x.eligible?.length||0,total:x.eligible?.total||0,agreeingDays:x.eligible?.agreeingDays||0,target:x.eligible?.target||null,
+  candidateLength:x.diagnostic?.length||0,candidateTotal:x.diagnostic?.trainTotal||0,candidateDays:x.diagnostic?.agreeingDays||0,blockers:x.incomplete?['budget']:x.diagnostic?.blockers||['sample']}));
+ if(!chosen)return {policy:rules.policy,seq:s.lastSeq,sequence:preview(c,n,2,'number'),length:2,total:0,colors:dist([0,0,0],split.base),probabilities:split.base,baseline:split.base,target:null,blockers:[incomplete?'budget':'sample'],methods:diagnostics,minimum:rules.minMatches,requiredDays:2,trainDays:split.trainDays,validationDays:split.validationDays};
+ const validation=best?validate(best,rules):{validated:false,blockers:[],count:chosen.validationTotal,counts:chosen.testCounts,score:null,baselineScore:null};
+ const blockers=[...(conflict?['conflict']:[]),...(incomplete?['budget']:[]),...(best?validation.blockers:chosen.blockers)];
+ return {...chosen,policy:rules.policy,seq:s.lastSeq,sequence:preview(c,n,chosen.length,chosen.method),anchorNumber:c[n-chosen.length],anchorColor:NAMES[color(c[n-chosen.length])],
+  target:best&&!blockers.length?best.target:null,validated:!!best&&!blockers.length,validation,conflict,blockers,methods:diagnostics,minimum:rules.minMatches,requiredDays:rules.minDays,trainDays:split.trainDays,validationDays:split.validationDays};
+}
+export function evaluate211(audit,forecast,round){
+ if(forecast?.policy!=='validated-v211'||!forecast.validated||forecast.auditEligible!==true||!forecast.target||round.seq!==forecast.seq+1||!Array.isArray(forecast.probabilities)||!Array.isArray(forecast.baseline))return audit;
+ const i=NAMES.indexOf(round.color);if(i<0)return audit;
+ const counts=[0,0,0];counts[i]=1;
+ const a=audit||{count:0,exact:0,brierSum:0,baseSum:0};
+ return {count:a.count+1,exact:a.exact+Number(round.color===forecast.target),brierSum:a.brierSum+brier(forecast.probabilities,counts),baseSum:a.baseSum+brier(forecast.baseline,counts)};
+}

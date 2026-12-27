@@ -5,9 +5,11 @@ const el=id=>panel.querySelector('#nx206-'+id);
 const format=n=>Number(n||0).toLocaleString('pt-BR');
 const date=n=>n?new Date(n*1000).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—';
 const names={red:'Laranja',black:'Preto',white:'Branco'};
-const methods={number:'Repetição de números',numberMirror:'Espelhamento de números',color:'Repetição de cores',colorMirror:'Espelhamento de cores'};
+const methods={number:'Repetição de números',numberMirror:'Espelhamento de números',color:'Repetição de cores',colorMirror:'Espelhamento de cores',anchorColor:'Número inicial + cores',anchorColorMirror:'Número inicial + cores espelhadas'};
 const toggles={showAfterPattern:'Após pedra',showProbability:'Porcentagens históricas',showDetails:'Tipo, tamanho e ocorrências',showStoneAfter:'Pedra sorteada no resultado',showRegistration:'Link de cadastro',showHistoryLink:'Link do histórico',showCapture:'Imagem de confirmação'};
 
+const reasons={sample:'amostra insuficiente',days:'poucos dias concordantes',daysAgreement:'dias divergentes',leader:'empate ou líder branco (motor Cores)',share:'liderança histórica abaixo do mínimo',margin:'diferença pequena entre cores',fresh:'formação ainda não é inteira e nova',conflict:'métodos de mesmo tamanho discordam',validationSample:'poucas amostras recentes reservadas',validationLeader:'dias de teste não confirmam a liderança',validationBaseline:'teste não superou a referência geral',recentConflict:'histórico completo diverge',budget:'análise extensa; sem resultado parcial'};
+const reason=items=>(items||[]).map(x=>reasons[x]||x).join(' · ');
 const colorOf=n=>n===0?'white':n<=7?'red':'black';
 function mount(){
  if(panel)return;
@@ -18,14 +20,14 @@ function mount(){
  <div class="nx206-grid"><div class="nx206-card"><small>Pedras verificadas</small><b id="nx206-rows">—</b></div><div class="nx206-card"><small>Dias indexados</small><b id="nx206-days">—</b></div><div class="nx206-card"><small>Transições válidas</small><b id="nx206-transitions">—</b></div></div>
  <div class="nx206-section"><h3>Configuração dos sinais</h3>
  <div class="nx207-fields"><label>Quantidade de Gale<select id="nx206-maxGale"><option value="0">Sem Gale</option><option value="1">Até Gale 1</option><option value="2">Até Gale 2</option></select></label></div>
- <p class="nx206-sub">Tamanho do padrão e amostra definidos automaticamente pelo histórico. O motor procura a menor sequência com evidência em dias distintos.</p>
+ <p class="nx206-sub">Seis formas de comparação: número exato, só cores ou número inicial exato com cores seguintes, na mesma ordem e invertidas. Aprendizado em dias antigos, teste em dias recentes separados.</p>
  <div class="nx207-toggles">${Object.entries(toggles).map(([k,v])=>`<label class="nx207-toggle"><input id="nx206-${k}" type="checkbox"><span>${v}</span></label>`).join('')}</div>
  <p class="nx206-sub">Os controles opcionais respeitam as configurações globais existentes. Alterações valem para a próxima entrada; o ciclo aberto conserva suas opções.</p>
  <button id="nx206-save-options" type="button" disabled>Salvar opções de envio</button></div>
  <div class="nx206-section"><h3>Reconhecimento em tempo real</h3><p class="nx206-sub" id="nx206-criteria">Verificando evidência histórica…</p><div id="nx206-methods" class="nx207-methods"></div><p id="nx206-cycle" class="nx206-msg">Nenhum ciclo em andamento.</p><p id="nx206-signal" class="nx206-msg"></p></div>
- <div class="nx206-section"><h3>Última sequência analisada</h3><div class="nx206-seq" id="nx206-seq">—</div><p class="nx206-sub" id="nx206-matches">Aguardando dados do histórico.</p>
+ <div class="nx206-section"><h3>Melhor formação analisada</h3><div class="nx206-seq" id="nx206-seq">—</div><p class="nx206-sub" id="nx206-matches">Aguardando dados do histórico.</p>
  ${Object.keys(names).map(c=>`<div class="nx206-percent"><div class="nx206-percent-row"><span>${names[c]}</span><strong id="nx206-p-${c}">—</strong></div><div class="nx206-track"><div class="nx206-fill" data-color="${c}" id="nx206-bar-${c}"></div></div></div>`).join('')}
- <p id="nx206-target" class="nx206-msg">—</p></div>
+ <p id="nx206-validation" class="nx206-sub">Aguardando validação histórica.</p><p id="nx206-target" class="nx206-msg">—</p></div>
  <div class="nx206-section"><h3>Avaliação da próxima pedra</h3><div class="nx206-grid"><div class="nx206-card"><small>Estimativas geradas</small><b id="nx206-predictions">—</b></div><div class="nx206-card"><small>Cor exata</small><b id="nx206-exact">—</b></div><div class="nx206-card"><small>Cor diferente</small><b id="nx206-miss">—</b></div></div><p class="nx206-sub" id="nx206-accuracy">—</p><p class="nx206-sub" id="nx206-range">—</p><p id="nx206-cycles" class="nx206-sub">—</p><p id="nx206-prior" class="nx206-sub"></p></div>
  <div class="nx206-secondary"><a class="nx206-link" href="/adm.html#telegram" id="nx206-telegram">Telegram e grupos ↗</a><button id="nx206-rebuild" disabled>Reindexar histórico</button><button id="nx206-refresh">Atualizar</button></div>
  <p class="nx206-sub">Usa o histórico realmente disponível. A informação é frequência observada, não certeza da próxima cor. Uma entrada por ciclo, somente após uma formação histórica completa e nova. Ao ligar o automático, o motor manual é desligado; ao desligar, o manual pode ser ligado separadamente. Os modelos de mensagens e mídias existentes são reutilizados.</p>
@@ -52,21 +54,24 @@ function display(j){
  const f=j.forecast;el('seq').replaceChildren();
  if(f?.sequence?.length)for(const n of f.sequence){const stone=document.createElement('span');stone.className='nx206-stone';if(typeof n==='number'){stone.dataset.color=colorOf(n);stone.textContent=n;}else if(n==='…'){stone.textContent='…';}else{stone.dataset.color=n;stone.textContent='●';stone.setAttribute('aria-label',names[n]||'Cor');}el('seq').append(stone);}
  else el('seq').textContent='—';
- el('matches').textContent=f?(methods[f.method]||'Correspondência')+' · '+format(f.length||f.sequence?.length)+' pedras · '+format(f.total)+' ocorrências históricas · '+format(f.agreeingDays)+' dias concordantes'+((f.length||0)>32?' · prévia abreviada':''):'Aguardando índice e sequência confirmada.';
+ el('matches').textContent=f?(methods[f.method]||'Correspondência')+' · '+format(f.length||f.sequence?.length)+' pedras · '+format(f.total)+' ocorrências históricas · '+format(f.agreeingDays)+' dias concordantes'+(f.anchorNumber!=null?' · inicial '+f.anchorNumber+' '+names[f.anchorColor]:'')+((f.length||0)>32?' · prévia abreviada':''):'Aguardando índice e sequência confirmada.';
  el('methods').replaceChildren();for(const [key,label] of Object.entries(methods)){
   const m=f?.methods?.find(v=>v.method===key);const card=document.createElement('div');card.className='nx207-method';
   const title=document.createElement('strong');title.textContent=label;
-  const line=document.createElement('small');line.textContent=m?.eligibleLength?format(m.eligibleLength)+' pedras · '+format(m.total)+' ocorrências · '+format(m.agreeingDays)+' dias · '+names[m.target]:(m?.observedLength?'Maior repetição: '+format(m.observedLength)+' pedras · '+format(m.observedTotal)+' ocorrência(s) · sem elegibilidade':'Aguardando correspondência');
-  card.append(title,line);el('methods').append(card);
+  const line=document.createElement('small');line.textContent=m?.eligibleLength?format(m.eligibleLength)+' pedras · '+format(m.total)+' ocorrências · '+format(m.agreeingDays)+' dias · '+names[m.target]:(m?.candidateLength?'Melhor tentativa: '+format(m.candidateLength)+' pedras · '+format(m.candidateTotal)+' ocorrências · '+format(m.candidateDays)+' dias · '+reason(m.blockers):(m?.observedLength?'Maior repetição: '+format(m.observedLength)+' pedras · '+format(m.observedTotal)+' ocorrência(s) · sem elegibilidade':'Aguardando correspondência'));
+  const direction=document.createElement('small');direction.textContent=(key.startsWith('anchorColor')?'Número inicial exato · ':'')+(key.endsWith('Mirror')?'ordem invertida · resultado anterior':'mesma ordem · resultado seguinte');
+  card.append(title,direction,line);el('methods').append(card);
  }
  const cycle=j.activeCycle;el('cycle').textContent=cycle?'CICLO ATIVO · '+(names[cycle.target]||'')+' · '+(cycle.step?'Gale '+cycle.step:'Entrada')+' / até '+cycle.maxGale:'Nenhum ciclo em andamento.';
  el('signal').textContent=j.signalStatus||'Aguardando nova formação.';
  const cs=j.cycles||{};el('cycles').textContent='Ciclos: '+format(cs.win)+' WIN · '+format(cs.white)+' BRANCO · '+format(cs.red)+' RED · G1 '+format(cs.gale1)+' · G2 '+format(cs.gale2)+' · '+format(cs.cancelled)+' cancelados.';
  el('prior').textContent=[j.priorStats?'V206: '+format(j.priorStats.predictions)+' estimativas':null,j.priorStats207?'V207: '+format(j.priorStats207.predictions)+' estimativas':null].filter(Boolean).join(' · ');
- const rules=j.criteria;el('criteria').textContent=rules?'Todos os tamanhos a partir de 2 · Evidência automática: '+format(rules.minMatches)+' ocorrências e '+format(rules.minDays)+' dias concordantes, com pelo menos 2 ocorrências por dia.':'Verificando evidência histórica…';
+ const rules=j.criteria;el('criteria').textContent=rules?'Todos os tamanhos a partir de 2 · '+format(rules.minMatches)+' exemplos de aprendizado · '+format(rules.minDays)+' dias concordantes · '+format(rules.minValidation||0)+' exemplos de teste separados.':'Verificando evidência histórica…';
 
- for(const c of Object.keys(names)){const r=f?.colors?.find(x=>x.color===c);el('p-'+c).textContent=r?.percentage!=null?r.percentage.toFixed(2).replace('.',',')+'% ('+format(r.count)+')':'—';el('bar-'+c).style.width=(r?.percentage??0)+'%';}
- el('target').textContent=f?.target?'Cor líder na formação selecionada: '+names[f.target]:'Sem estimativa elegível: evidência insuficiente em dias distintos, empate ou conflito.';
+ for(const c of Object.keys(names)){const r=f?.colors?.find(x=>x.color===c);const pct=r?.estimated??r?.percentage;el('p-'+c).textContent=pct!=null?pct.toFixed(2).replace('.',',')+'% estimado'+(r.percentage!=null?' · observado '+r.percentage.toFixed(1).replace('.',',')+'% ('+format(r.count)+')':' · referência geral'):'—';el('bar-'+c).style.width=(pct??0)+'%';}
+ const v=f?.validation,a=j.audit211;
+ el('validation').textContent=f?.policy==='validated-v211'?'Aprendizado: '+format(f.trainTotal)+' exemplos em '+format(f.trainDays)+' dias · teste: '+format(f.validationTotal)+' exemplos em '+format(f.validationDays)+' dias'+(v?.score!=null?' · erro probabilístico '+v.score.toFixed(3)+' vs referência '+v.baselineScore.toFixed(3)+' (menor é melhor)':'')+(f.validated?' · passou no teste histórico':' · sem validação suficiente')+(a?.count?' · teste ao vivo: '+format(a.exact)+'/'+format(a.count)+' acertos, erro '+(a.brierSum/a.count).toFixed(3)+' vs '+(a.baseSum/a.count).toFixed(3):''):'Aguardando a primeira análise V211.';
+ el('target').textContent=f?.target?'Líder da estimativa com validação histórica: '+names[f.target]+' · não garante a próxima rodada':f?.blockers?.length?'Ainda sem entrada: '+reason(f.blockers):'Sem estimativa elegível: aguardando formação histórica suficiente.';
  if(j.error){message(j.error,true);}
  else if(j.requested&&!j.ready)message('Indexação em lotes. Nenhum sinal antes de completar o histórico.');
  else if(!command)message(j.ready?'Índice pronto. Atualização incremental por rodada.':'Ligue para começar a indexação; o robô antigo será desligado.');

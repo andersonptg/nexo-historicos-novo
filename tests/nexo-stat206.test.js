@@ -35,7 +35,7 @@ test('backfill all daily pages, chronological order across midnight, no duplicat
  const store=storage();const rows=[1,8,0,4,1,8,0].map((n,i)=>row(i+1,n));
  const docs={[prefix+'days/2026-12-23.json']:{game_id:'blitz-double',items:rows.slice(0,3).reverse()},[prefix+'days/2026-12-24.json']:{game_id:'blitz-double',items:rows.slice(3).reverse()},[prefix+'latest.json']:{items:[...rows].reverse()}};
  const env={R2:bucket(docs,1)};let s=await build206(env,store,newIndex206());assert.equal(s.ready,false);
- s=await build206(env,store,s);assert.equal(s.ready,true);assert.equal(s.days,2);assert.equal(s.rows,7);assert.equal(s.transitions,4);assert.equal(s.forecast.total,1);assert.equal(s.daySpans.length,2);
+ s=await build206(env,store,s);assert.equal(s.ready,true);assert.equal(s.days,2);assert.equal(s.rows,7);assert.equal(s.transitions,4);assert.equal(s.forecast.total,0);assert.equal(s.forecast.target,null);assert.equal(s.daySpans.length,2); // V211: a reference across training/test boundaries is not independent
  assert.equal((await load206(store)).counts[0],s.counts[0]);
 });
 test('forward-only: fresh live entry, exact result, repeated job cannot send again',async()=>{

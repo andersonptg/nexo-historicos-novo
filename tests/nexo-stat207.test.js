@@ -168,6 +168,7 @@ test('after a cycle closes, the next single stone cannot open another entry; sub
  async function go(n){const r=row(++seq,n);latest=[r,...latest].slice(0,200);await live206(env,st,settings,[r],Date.now()+10000,async(type,r,f)=>calls.push({type,seq:r.seq,length:f.length}));}
  await go(0);await go(4);assert.deepEqual(calls.map(v=>v.type),['entry_red','win_red']);
  const close=seq;await go(1);assert.equal(calls.length,2);assert.match((await load206(st)).signalStatus,/encerramento/);
- await go(8);
- assert.equal(calls.length,3);assert.ok(calls[2].type.startsWith('entry_'));assert.ok(calls[2].seq-calls[2].length+1>close);
+ await go(8);assert.equal(calls.length,2); // The next historical leader is white: Cores cannot send a Branco entry.
+ await go(0);
+ assert.equal(calls.length,3);assert.equal(calls[2].type,'entry_red');assert.ok(calls[2].seq-calls[2].length+1>close);
 });

@@ -8,6 +8,7 @@ import {platformsAdmin} from "./plataformas-v158.js";
 import {seasonAdmin} from "./nexo-season-v105-server.js";
 import {STAT_ID,mode206,enabled206,newIndex206,load206,save206,status206,cancel206,build206,sync206,live206,options207,validOptions207} from './nexo-stat206.js';
 import {methodLabels207} from './nexo-stat207-patterns.js';
+import {methodLabels211} from './nexo-stat211-analise.js';
 import {exportRule104} from "./nexo-simulator-export-v104.js";
 import {SESSION_TTL,readSession145,issueSession145,sessionCookie145,shouldRenew145,revokeSession145} from './nexo-session-v145.js';
 import {reactConfirmed,reactionsAdmin} from './nexo-reactions-v125.js'; // NEXO_REACTIONS_V125
@@ -853,8 +854,8 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
   if(strategy.id===STAT_ID&&strategy.stat206Forecast&&['entry_black','entry_red','entry_white'].includes(type)){
    const f=strategy.stat206Forecast;
    const o=strategy.stat207Options||options207(settings),extras=[];
-   if(o.showProbability){const p=f.colors.map(c=>({red:'🟠',black:'⚫',white:'⚪'}[c.color])+' '+c.percentage.toFixed(2).replace('.',',')+'%').join(' | ');extras.push('Frequência histórica ('+f.total+' ocorrências): '+p);}
-   if(o.showDetails)extras.push((methodLabels207[f.method]||'Correspondência histórica')+' · '+f.length+' pedras · '+f.total+' ocorrências · '+(f.agreeingDays||0)+' dias concordantes');
+   if(o.showProbability){const p=f.colors.map(c=>({red:'🟠',black:'⚫',white:'⚪'}[c.color])+' '+Number(f.policy==='validated-v211'?c.estimated:c.percentage).toFixed(2).replace('.',',')+'%').join(' | ');extras.push(f.policy==='validated-v211'?'Estimativa histórica ajustada ('+f.total+' ocorrências; teste '+f.validationTotal+'): '+p+' · sem garantia':'Frequência histórica ('+f.total+' ocorrências): '+p);}
+   if(o.showDetails)extras.push((methodLabels211[f.method]||methodLabels207[f.method]||'Correspondência histórica')+' · '+f.length+' pedras · '+f.total+' ocorrências · '+(f.agreeingDays||0)+' dias concordantes');
    evt.afterPattern=[evt.afterPattern,...extras].filter(Boolean).join('\n');
    // Optional text can all be hidden; keep the actual entry visible.
    evt.hideMainEntryV102=false; // The automatic cycle always sends its principal entry.
@@ -1385,7 +1386,7 @@ export async function routeAdmin(req,env,url,coordStorage206=null){
   if(b.action==='rebuild'){
    if(mode206(st)==='stat')return err('Desligue o motor estatístico para reconstruir o índice.',409);
    if(index)cancel206(index);
-   const next=newIndex206();if(index){next.stats=index.stats;next.cycles=index.cycles;next.priorStats=index.priorStats;next.priorStats207=index.priorStats207;next.lastEntrySeq=index.lastEntrySeq||0;next.lastCloseSeq=index.lastCloseSeq||0;}await save206(coordStorage206,next);
+   const next=newIndex206();if(index){next.stats=index.stats;next.audit211=index.audit211||null;next.cycles=index.cycles;next.priorStats=index.priorStats;next.priorStats207=index.priorStats207;next.lastEntrySeq=index.lastEntrySeq||0;next.lastCloseSeq=index.lastCloseSeq||0;}await save206(coordStorage206,next);
    return json({ok:true,...status206(next,st)});
   }
   if(mode206(st)==='stat')return json({ok:true,...status206(index,st)});
