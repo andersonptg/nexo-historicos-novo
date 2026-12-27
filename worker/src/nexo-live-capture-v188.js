@@ -37,7 +37,7 @@ export async function captureURL(env,game,rows,direction='right'){
  return url.toString();
 }
 const error=(code=503)=>new Response('Captura NEXO indisponível',{status:code,headers:{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8'}});
-const allowedCSS=new Set(['nexo-v67.css','nexo-v12-historico.css','nexo-pro.css','nexo-pro-v14.css','nexo-pro-v14-2.css','nexo-pro-v15.css','nexo-space-v1.css','nexo-brabet-branco-v1.css','nexo-v130.css','nexo-v134-dark.css','nexo-v135-theme.css','nexo-v136-contrast.css','nexo-v137.css','nexo-v150-ui.css','nexo-v1619-layout.css','nexo-v1620-theme.css','nexo-season-v107/season.css','nexo-v109-polish.css','nexo-v174-ui.css','nexo-v1744-central.css','nexo-visual-v186.css']);
+const allowedCSS=new Set(['nexo-v67.css','nexo-v12-historico.css','nexo-pro.css','nexo-pro-v14.css','nexo-pro-v14-2.css','nexo-pro-v15.css','nexo-space-v1.css','nexo-brabet-branco-v1.css','nexo-v130.css','nexo-v134-dark.css','nexo-v135-theme.css','nexo-v136-contrast.css','nexo-v137.css','nexo-v150-ui.css','nexo-v1619-layout.css','nexo-v1620-theme.css','nexo-season-v107/season.css','nexo-v109-polish.css','nexo-v174-ui.css','nexo-v1744-central.css','nexo-visual-v186.css','nexo-v2161-white.css','nexo-v217-visual.css']);
 /* Read the actual published history's style links, preserving cascade order and asset versions. */
 async function styles(env){
  let r=await env.ASSETS.fetch(new Request('https://nexo-assets.internal/historicos.html'));
@@ -46,9 +46,13 @@ async function styles(env){
  const html=await r.text(),links=[];
  for(const match of html.matchAll(/<link\s+rel="stylesheet"\s+href="(\/[^"]+)"/g)){
   const name=match[1].split('?')[0].slice(1);
-  if(allowedCSS.has(name))links.push(match[1]);
+  // Future local visual layers should follow the live history, not a frozen list.
+  // Only local NEXO CSS assets; no remote stylesheet or untrusted path.
+  const localVisual=/^nexo-[a-z0-9-]+(?:\/[a-z0-9-]+)*\.css$/i.test(name)&&!name.includes('..');
+  if((allowedCSS.has(name)||localVisual)&&/^\/[a-z0-9_./-]+\.css(?:\?[a-z0-9_=&.%~-]+)?$/i.test(match[1]))links.push(match[1]);
  }
- if(!links.some(x=>x.startsWith('/nexo-v67.css?'))||!links.some(x=>x.startsWith('/nexo-visual-v186.css?')))throw Error('Estilo atualizado não encontrado');
+ const required=['nexo-v67.css','nexo-visual-v186.css','nexo-v2161-white.css','nexo-v217-visual.css'];
+ if(required.some(name=>!links.some(x=>x.split('?')[0]==='/'+name)))throw Error('Estilo atualizado não encontrado');
  return links.map(h=>'<link rel="stylesheet" href="'+h.replace(/&/g,'&amp;')+'">').join('');
 }
 export async function liveCapturePage(req,env,url){
@@ -70,7 +74,7 @@ export async function liveCapturePage(req,env,url){
   const {mode}=await seasonRes.json();if(!/^[a-z0-9-]+$/.test(mode))throw Error('Tema inválido');
   const link=await styles(env),model=JSON.stringify(rows.map(r=>({seq:r.seq,number:r.number,minute_epoch:r.minute_epoch})));
   const html='<!doctype html><html lang="pt-BR" data-nx107="'+mode+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>NEXO · Captura do histórico</title>'+link+
-  '<link rel="stylesheet" href="/nexo-capture-v188.css?v=188"><script defer src="/nexo-stone-v188.js?v=188"></script><script defer src="/nexo-capture-v188.js?v=188"></script></head><body class="n67" data-nx174-page="history"><main id="n67-history" data-nexo-game="'+game+'"><section id="nx188-capture" class="n67-board" data-mode="'+(rows.length===1?'single':'triple')+'"><div id="nx6-grid" class="n67-grid"></div></section></main><script type="application/json" id="nx188-data">'+model+'</script></body></html>';
+  '<link rel="stylesheet" href="/nexo-capture-v188.css?v=188"><script defer src="/nexo-stone-v188.js?v=188"></script><script defer src="/nexo-capture-v188.js?v=218"></script></head><body class="n67" data-nx174-page="history"><main id="n67-history" data-nexo-game="'+game+'"><section id="nx188-capture" class="n67-board" data-mode="'+(rows.length===1?'single':'triple')+'"><div id="nx6-grid" class="n67-grid"></div></section></main><script type="application/json" id="nx188-data">'+model+'</script></body></html>';
   return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store, private','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; frame-ancestors 'none'"}});
  }catch{return error();}
 }
@@ -86,3 +90,4 @@ export async function captureLive(env,game,rows,direction='right'){
  if(d.getUint32(16)<360||d.getUint32(20)<180)throw Error('Dimensões inválidas');
  return bytes;
 }
+

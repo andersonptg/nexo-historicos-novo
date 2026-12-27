@@ -91,17 +91,20 @@ export async function advancePrivateWhite2144(env,st,head,forecast,live,registry
  }
  // If a minute isn't close yet, retain the frozen analysis and wait for a confirmed head.
  // A next-round report must never be sent after that round is observed.
- if(!p.ready&&!active.some(c=>c.liveTest===true)||!shouldSend(p.f,Date.now())||p.f.kind==='next'&&!same(p.head,head))return {state:p.ready?'scheduled':'observing'};
+ if(!p.ready&&!active.some(c=>c.liveTest===true))return {state:'observing',reason:'validation-required'};
+ if(!shouldSend(p.f,Date.now())||p.f.kind==='next'&&!same(p.head,head))return {state:p.ready?'scheduled':'observing',reason:'minute-window'};
+ let confirmed=false,uncertain=false,unlinked=false;
  for(const c of active){
   if(!p.ready&&c.liveTest!==true)continue;
   const link=await linkedWhite2144(st,c,owner);
-  if(!link||link.at>p.at||Number(c.liveSince||Infinity)>p.at)continue;
+  if(!link||link.at>p.at||Number(c.liveSince||Infinity)>p.at){unlinked=true;continue;}
   const d=await st.get(deliveryKey(c.botId));
-  if(d?.identity===c.liveIdentity&&d.seq===p.head.seq)continue;
+  if(d?.identity===c.liveIdentity&&d.seq===p.head.seq){confirmed||=d.state==='sent';uncertain||=d.state==='unconfirmed';continue;}
   if(!await freshBot(c))continue;
   const pending={seq:p.head.seq,identity:c.liveIdentity,revision:c.revision,minute:p.f.minute,test:!p.ready,state:'unconfirmed'};
   await st.put(deliveryKey(c.botId),pending); // no automatic retry of ambiguous Telegram delivery
-  try{await send(c,owner,p.ready?whiteReport2144(p.f,p.head):whiteReport2144(p.f,p.head).replace('NEXO · BRANCO AO VIVO','NEXO · BRANCO · OBSERVAÇÃO EXPERIMENTAL\nEm validação prospectiva — não é sinal validado.'));await st.put(deliveryKey(c.botId),{...pending,state:'sent'});}catch{}
+  try{await send(c,owner,p.ready?whiteReport2144(p.f,p.head):whiteReport2144(p.f,p.head).replace('NEXO · BRANCO AO VIVO','NEXO · BRANCO · OBSERVAÇÃO EXPERIMENTAL\nEm validação prospectiva — não é sinal validado.'));await st.put(deliveryKey(c.botId),{...pending,state:'sent'});confirmed=true;}catch{uncertain=true;}
  }
- return {state:'processed'};
+ return {state:'processed',reason:confirmed?'delivery-confirmed':uncertain?'delivery-unconfirmed':unlinked?'waiting-link':null};
 }
+

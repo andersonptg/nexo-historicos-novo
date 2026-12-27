@@ -52,19 +52,23 @@ export function whiteMinutes214(s,now=Date.now(),budget=3000000){
  if(m<2||x.trainEnd<4||x.hold<3)return empty;
  const group=groups(s,x),base=[Array(11).fill(0),Array(11).fill(0)],min=Math.max(30,Math.min(100,Math.ceil(Math.sqrt(s.rows)/5))),minV=Math.max(20,Math.ceil(min/2));
  const baseN=[Array(11).fill(0),Array(11).fill(0)];
- for(let rev=0;rev<1;rev++)for(let j=0;j<n;j++){
-  if(x.part(j)!==0)continue;
-  for(let k=1;k<=10;k++){const h=outcome(group,j,k,!!rev,n);if(h!==null){base[rev][k]+=h;baseN[rev][k]++;}}
+ // All stones in a complete minute have exactly the same forward outcome.
+ // Preserve original per-stone weighting without repeating identical queries.
+ for(const g of group.g){
+  if(g.part!==0)continue;
+  const count=g.end-g.start+1;
+  for(let k=1;k<=10;k++){const h=outcome(group,g.start,k,false,n);if(h!==null){base[0][k]+=h*count;baseN[0][k]+=count;}}
  }
  for(let rev=0;rev<2;rev++)for(let k=1;k<=10;k++)base[rev][k]=(base[rev][k]+1)/(baseN[rev][k]+2);
- let work=0;const candidates=[],c=s.corpus;
+ let work=0;const candidates=[],c=s.corpus,matchCache=new Map();
  for(const method of METHODS){
-  const rev=method.endsWith('Mirror'),col=!method.startsWith('number'),anchor=method.startsWith('anchor'),matched=matches(s,rev,col,x),active=[];
+  const rev=method.endsWith('Mirror'),col=!method.startsWith('number'),anchor=method.startsWith('anchor'),key=Number(rev)+':'+Number(col),active=[];
+  let matched=matchCache.get(key);if(!matched){matched=matches(s,rev,col,x);matchCache.set(key,matched);}
   let chosen=null;
   for(let len=matched.max;len>=2;len--){
-   for(let j=matched.heads[len];j!==-1;j=matched.links[j])active.push(j);
+   const added=matched.heads[len]!==-1;for(let j=matched.heads[len];j!==-1;j=matched.links[j])active.push(j);
    const a=Array.from({length:11},()=>({n:0,k:0,tn:0,tk:0,vn:0,vk:0,days:new Set(),vd:new Set(),lastEnd:-1}));
-   active.sort((a,b)=>a-b);
+   if(added)active.sort((a,b)=>a-b);
    for(const j of active){if(anchor&&c[rev?j+len-1:j-len+1]!==c[n-len])continue;
     const p=x.part(j);if(p<0||j>=n-len||(rev&&j+len-1>=n-len))continue;
     for(let k=1;k<=10;k++){
@@ -111,3 +115,4 @@ export function generateColors214(s){
  return {forecast:f,numbers:counts.map((v,n)=>({number:n,count:v,observed:v/f.total,estimated:f.probabilities[C(n)]*(train[n]+1)/(byColor[C(n)]+(n===0?1:7))}))};
 }
 export const label214=k=>methodLabels214[k]||k||'formação';
+

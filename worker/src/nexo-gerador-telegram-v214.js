@@ -210,8 +210,40 @@ export async function maintainGenerator214(env,st,live=false){
  const whiteActive=r.bots.some(c=>isLiveWhite2144(c)&&c.enabled&&c.webhookConfirmed);
  const health=async data=>{if(whiteActive)try{await st.put('nx2144/health',{at:Date.now(),...data});}catch{}};
  if(!privateActive&&!needed)return json({ok:true,paused:true});
+ const queryActive=r.bots.some(c=>!isLiveWhite2144(c)&&c.enabled&&c.webhookConfirmed);
+ const runWhite=(head,candidate,isLive)=>advancePrivateWhite2144(env,st,head,candidate,isLive,async()=>(await registry214(env)).bots,
+  async(c,id,text)=>tg(await open(env,c),'sendMessage',{chat_id:id,text,disable_web_page_preview:true}));
+ const began=Date.now();
+ const report=async(head,outcome,prepared,validated)=>{
+  const old=await st.get('nx2144/health');
+  const sameRound=sameHead2141(old?.head,head),keep=outcome.state==='unchanged'&&sameRound;
+  await health({head:headRef2141(head),prepared,validated:validated??(keep&&old.validated===true),
+   state:keep?old.state:outcome.state,reason:keep?old.reason||null:outcome.reason||null,processingMs:Date.now()-began});
+ };
  try{
   const h=await latest213(env);
+  let early=null;
+  // First settle a confirmed round or send an ALREADY frozen and eligible minute.
+  // No new statistical signal is allowed through this lane; null only records the live head.
+  if(whiteActive&&recent213(h)){
+   try{early=await runWhite(h,null,live);await report(h,early,null,null);}
+   catch{await health({head:headRef2141(h),state:'error',reason:'preflight-error',processingMs:Date.now()-began});}
+  }
+  // When there is no other active consumer and Branco already has a result/observation,
+  // keep its index current without doing three unused full-archive estimates.
+  if(whiteActive&&!needed&&!queryActive&&early&&early.reason!=='analysis-pending'&&early.state!=='stale'){
+   try{
+    const s=await updateIndex(env,st,1);
+    return json({ok:true,ready:s.ready,rows:s.rows,prepared:{cores:false,branco:false},whitePriority:true});
+   }catch{
+    const previous=await st.get(STATUS)||{};
+    await st.put(STATUS,{...previous,ready:false,error:'Índice não confirmado',at:Date.now()});
+    // An index failure must not erase a separately confirmed Telegram delivery.
+    const recorded=await st.get('nx2144/health');
+    if(recorded)await health({...recorded,indexError:true});
+    return fail('Índice não confirmado',503);
+   }
+  }
   let s=null,shared=recent213(h)?await getShared2143(env,st,h,false):null;
   if(!shared||privateActive&&!await readEstimate2141(st,h,'branco')){
    s=await updateIndex(env,st,3);
@@ -230,7 +262,8 @@ export async function maintainGenerator214(env,st,live=false){
    if(whiteActive){
     try{
      let combined=await st.get('nx2144/prepared');
-     if(combined?.version!==2144||!sameHead2141(combined?.head,current)){
+     const alreadyHandled=early&&sameHead2141(h,current)&&early.reason!=='analysis-pending'&&early.state!=='stale';
+     if(!alreadyHandled&&(combined?.version!==2144||!sameHead2141(combined?.head,current))){
       const minute=await readEstimate2141(st,current,'branco');
       const index=s?.lastSeq===current.seq?s:await load213(st);
       if(shared&&minute&&index.ready&&index.lastSeq===current.seq&&index.lastAt===current.minute_epoch&&index.corpus[index.corpusLength-1]===current.number){
@@ -241,14 +274,10 @@ export async function maintainGenerator214(env,st,live=false){
       }
      }
      const candidate=sameHead2141(combined?.head,current)?combined.result:null;
-     const outcome=await advancePrivateWhite2144(env,st,current,candidate,live,async()=>(await registry214(env)).bots,
-      async(c,id,text)=>tg(await open(env,c),'sendMessage',{chat_id:id,text,disable_web_page_preview:true}));
-     // Keep the most informative reason if subsequent maintenance sees an already examined head.
-     const old=await st.get('nx2144/health');
-     const sameRound=sameHead2141(old?.head,current);
-     await health({head:headRef2141(current),prepared,validated:candidate?.validated===true,
-      state:outcome.state==='unchanged'&&sameRound?old.state:outcome.state,
-      reason:outcome.state==='unchanged'&&sameRound?old.reason||null:outcome.reason||null});
+     // If the first lane already handled this exact head, do not dispatch it twice.
+     // A pending calculation can still be completed now with confirmed evidence.
+     const outcome=early&&sameHead2141(h,current)&&early.reason!=='analysis-pending'&&early.state!=='stale'?early:await runWhite(current,candidate,live);
+     await report(current,outcome,prepared,candidate?.validated===true);
     }catch{await health({head:headRef2141(current),prepared,state:'error'});try{await st.put('nx2144/last-error',{at:Date.now(),error:'Branco ao vivo não confirmado'});}catch{}}
    }
    if(shared){
@@ -290,12 +319,12 @@ async function track214(env,item,mode){
  return 'NEXO · ACOMPANHAMENTO\nAnálise #'+item.seq+' · '+names[item.target]+'\n'+lines.join('\n')+'\nAcompanhamento de resultados reais; não recomenda novas apostas.';
 }
 function describeWhite217(w){
- const h=w.health,labels={'analysis-pending':'Preparando análise da rodada atual','evidence-insufficient':'Sem evidência estatística suficiente','formation-ineligible':'Formação fora dos critérios de validação',stale:'Histórico sem rodada recente',error:'Falha na verificação do Branco','index-error':'Índice não confirmado',observing:'Observação em andamento (sem aprovação definitiva)',scheduled:'Aguardando janela da observação',processed:'Observação processada; veja o estado de envio',done:'Observação encerrada',gap:'Lacuna: observação cancelada',unchanged:'Aguardando nova rodada'};
+ const h=w.health,labels={'analysis-pending':'Preparando análise da rodada atual','evidence-insufficient':'Sem evidência estatística suficiente','formation-ineligible':'Formação fora dos critérios de validação',stale:'Histórico sem rodada recente',error:'Falha na verificação do Branco','index-error':'Índice não confirmado','validation-required':'Aguardando validação prospectiva (sem liberação)','minute-window':'Aguardando a janela do minuto','delivery-confirmed':'Telegram confirmou envio','delivery-unconfirmed':'Telegram não confirmou envio; sem duplicar','waiting-link':'Vínculo privado ou ativação pendente','preflight-error':'Falha na verificação prioritária',observing:'Observação em andamento (sem aprovação definitiva)',scheduled:'Aguardando janela da observação',processed:'Observação processada; veja o estado de envio',done:'Observação encerrada',gap:'Lacuna: observação cancelada',unchanged:'Aguardando nova rodada'};
  if(!h)return 'Última verificação: ainda não registrada.';
  const age=Math.max(0,Math.floor((Date.now()-h.at)/1000));
  const state=age>180?'Supervisão sem confirmação recente':labels[h.reason]||labels[h.state]||'Aguardando confirmação';
  const head=h.head?'\nÚltima pedra verificada: '+h.head.number+' · rodada #'+h.head.seq:'';
- return 'Estado: '+state+'\nÚltima verificação: há '+age+' s.'+head;
+ return 'Estado: '+state+'\nÚltima verificação: há '+age+' s.'+(Number.isFinite(h.processingMs)?' Processamento: '+h.processingMs+' ms.':'')+head;
 }
 export async function telegram214(req,env,st,botId){
  const r=await registry214(env),c=r.bots.find(x=>x.botId===botId);
@@ -369,3 +398,4 @@ export async function telegram214(req,env,st,botId){
   await edit((repeated?'Esta rodada já foi analisada · mesma consulta.\n\n':'')+(mode==='cores'?colorText214(result,head,repeated?last.follow:c.follow):whiteText214(result,head)),go(mode,true,!!(f?.sequenceAbbreviated&&(repeated?last.formation?.generation:f.sequenceRef?.generation))));return json({ok:true});
  }catch{try{if(cb)await edit('Não foi possível confirmar a análise agora. Tente novamente.',menu);else await send('Não foi possível confirmar a análise agora.');}catch{}return json({ok:true,unconfirmed:true});}
 }
+
