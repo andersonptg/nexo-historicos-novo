@@ -1,3 +1,5 @@
+import {whiteControl2143,setWhiteMode2143,liveNeeded2143,auditView2143,recordShared2143,whiteAdvance2143} from './nexo-ao-vivo-v2143.js';
+import {openToken as whiteToken2143} from './branco-vip.js';
 // V214: one central registry, individual bot credentials and webhook/delivery namespaces.
 import {maintain213,latest213,recent213,valid213,load213} from './nexo-gerador-index-v213.js';
 import {generateColors214,whiteMinutes214,label214} from './nexo-gerador-modelo-v214.js';
@@ -29,7 +31,7 @@ export async function registry214(env){
  return {version:214,bots:[]};
 }
 const safe=c=>({enabled:c.enabled===true,username:c.username||'',botId:c.botId,allowed:c.allowed||[],follow:c.follow||0,revision:c.revision||0,webhookConfirmed:c.webhookConfirmed===true});
-const status=async(env,st,r)=>({ok:true,bots:r.bots.map(safe),ownerId:String((await get(env,OWNER))?.id||'')||null,index:await st.get(STATUS)??null});
+const status=async(env,st,r)=>({ok:true,bots:r.bots.map(safe),ownerId:String((await get(env,OWNER))?.id||'')||null,index:await st.get(STATUS)??null,whiteAuto:await whiteControl2143(env).then(x=>({enabled:x.enabled,master:x.master,active:x.active})),liveAudit:await auditView2143(st)});
 const change=(r,next)=>({version:214,bots:[...r.bots.filter(c=>c.botId!==next.botId),next]});
 const webhookPath=c=>{try{return new URL(c.webhook).pathname}catch{return ''}};
 export async function admin214(req,env,st,existingTokens){
@@ -39,6 +41,7 @@ export async function admin214(req,env,st,existingTokens){
   if(req.method!=='POST')return fail('Método inválido',405);
   const b=await req.json().catch(()=>null);
   if(!b||b.confirm!==true)return fail('Confirme a ação');
+  if(b.action==='white-mode'){try{await setWhiteMode2143(env,b.enabled);return json(await status(env,st,r));}catch(e){return fail(String(e.message||'Modo não confirmado'),409);}}
   let id=String(b.botId||''),c=r.bots.find(x=>x.botId===id);
   const commit=async(next)=>{await put(env,REG,next);return json(await status(env,st,next));};
   if(b.action==='save'){
@@ -146,7 +149,7 @@ async function formationPage2142(st,item,mode,page){
 const CACHE2141='nx214/prepared/';
 const sameHead2141=(a,b)=>!!a&&!!b&&a.seq===b.seq&&a.number===b.number&&a.minute_epoch===b.minute_epoch;
 const headRef2141=r=>({seq:r.seq,number:r.number,minute_epoch:r.minute_epoch});
-const usable2141=(cache,head,mode,now=Date.now())=>cache?.version===2142&&sameHead2141(cache.head,head)&&
+const usable2141=(cache,head,mode,now=Date.now())=>cache?.version===2143&&sameHead2141(cache.head,head)&&
  (mode!=='branco'||!cache.result?.validated||cache.result.minute-now/1000>=30);
 async function readEstimate2141(st,head,mode){
  const x=await st.get(CACHE2141+mode);
@@ -167,33 +170,71 @@ async function estimate2141(env,st,s,head,mode){
  if(!s?.ready||s.lastSeq!==head.seq||s.lastAt!==head.minute_epoch||s.corpus[s.corpusLength-1]!==head.number||!recent213(head))return null;
  const result=mode==='cores'?generateColors214(s):whiteMinutes214(s);
  if(!sameHead2141(await latest213(env),head)||!recent213(head))return null;
- const x={version:2142,head:headRef2141(head),at:Date.now(),result};
+ const x={version:2143,head:headRef2141(head),at:Date.now(),result};
  await st.put(CACHE2141+mode,x);return x;
 }
-export async function maintainGenerator214(env,st){
- const r=await registry214(env);if(!r.bots.some(c=>c.enabled&&c.webhookConfirmed))return json({ok:true,paused:true});
+async function getShared2143(env,st,head,allowBuild=true){
+ if(!recent213(head))return null;
+ let cached=await readEstimate2141(st,head,'cores');
+ if(!cached&&allowBuild){
+  const s=await updateIndex(env,st,1);
+  cached=await estimate2141(env,st,s,head,'cores');
+ }
+ if(!cached||!sameHead2141(await latest213(env),head)||!recent213(head))return null;
+ const f=cached.result.forecast;
+ const quality=await recordShared2143(env,st,head,f);
+ return {head:headRef2141(head),forecast:f,numbers:cached.result.numbers,quality};
+}
+export async function sharedAutoRequest2143(req,env,st){
+ if(req.method!=='POST')return fail('Método inválido',405);
+ const head=await latest213(env),b=await req.json().catch(()=>null);
+ if(!sameHead2141(head,b)||!recent213(head))return fail('Rodada não confirmada',409);
+ const result=await getShared2143(env,st,head);
+ return result?json({ok:true,...result}):fail('Análise compartilhada ainda indisponível',503);
+}
+export async function requestSharedAuto2143(env,head){
  try{
-  const head=await latest213(env);
-  if(recent213(head)&&await readEstimate2141(st,head,'cores')&&await readEstimate2141(st,head,'branco'))return json({ok:true,prepared:true,seq:head.seq});
-  // Bounded catch-up (three pages of five dates), no external dependency/download.
-  const s=await updateIndex(env,st,3),current=await latest213(env);
-  const prepared={cores:false,branco:false};
-  if(s.ready&&recent213(current)){
-   for(const mode of ['cores','branco']){
-    try{prepared[mode]=!!await estimate2141(env,st,s,current,mode)}catch{prepared[mode]=false;}
+  const stub=stub214(env);if(!stub||!head)return null;
+  const r=await stub.fetch('https://nexo.internal/v214/auto-forecast',{method:'POST',body:JSON.stringify(headRef2141(head))}),j=await r.json();
+  return r.ok&&j.ok&&sameHead2141(j.head,head)?j:null;
+ }catch{return null;}
+}
+export async function maintainGenerator214(env,st,live=false){
+ const r=await registry214(env),needed=await liveNeeded2143(env),privateActive=r.bots.some(c=>c.enabled&&c.webhookConfirmed);
+ if(!privateActive&&!needed)return json({ok:true,paused:true});
+ try{
+  const h=await latest213(env);
+  let s=null,shared=recent213(h)?await getShared2143(env,st,h,false):null;
+  if(!shared||privateActive&&!await readEstimate2141(st,h,'branco')){
+   s=await updateIndex(env,st,3);
+  }
+  const current=await latest213(env),prepared={cores:false,branco:false};
+  if(recent213(current)){
+   if(!sameHead2141(shared?.head,current))shared=null;
+   if(!shared&&s?.ready){
+    const cache=await estimate2141(env,st,s,current,'cores');
+    if(cache)shared=await getShared2143(env,st,current,false);
+   }
+   prepared.cores=!!shared;
+   if(privateActive){
+    try{prepared.branco=!!(await readEstimate2141(st,current,'branco')||(s?.ready?await estimate2141(env,st,s,current,'branco'):null))}catch{prepared.branco=false;}
+   }
+   if(shared){
+    try{await whiteAdvance2143(env,st,current,shared.forecast,shared.quality.white,live,(token,id,text)=>tg(token,'sendMessage',{chat_id:id,text,disable_web_page_preview:true}),()=>whiteToken2143(env),
+     colorText214({forecast:shared.forecast,numbers:shared.numbers},current,0).replace('NEXO · CORES / BRANCO','NEXO · BRANCO · ANÁLISE AO VIVO'),()=>latest213(env));}catch{/* white failure cannot interrupt history, Cores or private consultations */}
    }
   }
-  const status=await st.get(STATUS);
-  await st.put(STATUS,{...status,prepared,preparedSeq:current?.seq??null,at:Date.now()});
-  return json({ok:true,ready:s.ready,rows:s.rows,prepared});
+  const previous=await st.get(STATUS)||{};
+  await st.put(STATUS,{...previous,prepared,preparedSeq:current?.seq??null,at:Date.now()});
+  return json({ok:true,ready:s?.ready??previous.ready,rows:s?.rows??previous.rows,prepared});
  }catch{
   const previous=await st.get(STATUS)||{};
   await st.put(STATUS,{...previous,ready:false,error:'Índice não confirmado',at:Date.now()});return fail('Índice não confirmado',503);
  }
 }
-export async function cronGenerator214(env){
+export async function cronGenerator214(env,live=false){
  if(env.NEXO_ACTIVE_GAME!=='blitz-double')return;
- const r=await registry214(env);if(r.bots.some(c=>c.enabled)&&stub214(env))await stub214(env).fetch('https://nexo.internal/v214/cron',{method:'POST'});
+ const r=await registry214(env);if((r.bots.some(c=>c.enabled)||await liveNeeded2143(env))&&stub214(env))await stub214(env).fetch('https://nexo.internal/v214/cron'+(live?'?live=1':''),{method:'POST'});
 }
 async function track214(env,item,mode){
  if(mode==='branco'&&!item.minute)return 'A análise anterior não teve minuto validado.';
@@ -263,6 +304,7 @@ export async function telegram214(req,env,st,botId){
   }
   if(!cached){await edit('A rodada mudou durante a análise. Toque novamente para consultar a mais recente.',go(mode,true));return json({ok:true});}
   const result=cached.result;
+  if(mode==='cores')await recordShared2143(env,st,head,result.forecast);
   const current=await latest213(env),fresh=(await registry214(env)).bots.find(x=>x.botId===botId);
   if(!fresh?.enabled||fresh.revision!==c.revision||!sameHead2141(current,head)||!recent213(current)||mode==='branco'&&result.validated&&result.minute-Date.now()/1000<30){
    await edit('A rodada ou configuração mudou. Nenhuma análise antiga foi liberada.',go(mode,true));return json({ok:true});

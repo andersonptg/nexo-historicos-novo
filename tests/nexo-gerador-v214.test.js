@@ -169,7 +169,7 @@ test('V214.1: source persistence wakes the isolated generator; cron remains fall
 });
 
 test('V214.2: private next-stone analysis can validate white; public Cores still excludes white',()=>{
- const s=newIndex206();let seq=0;const pattern=[1,8,2,9,4,13,6];
+ const s=newIndex206();let seq=0;const pattern=[1,8,0,4,12,5];
  for(let day=16;day>=1;day--)for(let i=0;i<24;i++)for(const [j,n] of [...pattern,0].entries())observe206(s,row(++seq,n,now-20-day*86400),j===0);
  for(const [j,n] of pattern.entries())observe206(s,row(++seq,n,now-20),j===0);
  const g=generateColors214(s),f=g.forecast;
@@ -177,20 +177,20 @@ test('V214.2: private next-stone analysis can validate white; public Cores still
  assert.deepEqual(f.numberedSequence,pattern);
  assert.ok(f.colors.find(v=>v.color==='white').estimated>Math.max(...f.colors.filter(v=>v.color!=='white').map(v=>v.estimated)));
  assert.notEqual(forecast214(s).target,'white');
- const report=colorText214(g,row(s.lastSeq,6),2);
- assert.match(report,/Última pedra confirmada: 🟠6/);
- assert.match(report,/🟠1 ⚫8 🟠2 ⚫9 🟠4 ⚫13 🟠6/);
+ const report=colorText214(g,row(s.lastSeq,5),2);
+ assert.match(report,/Última pedra confirmada: 🟠5/);
+ assert.match(report,/🟠1 ⚫8 ⚪0 🟠4 ⚫12 🟠5/);
  assert.match(report,/Maior estimativa histórica validada: ⚪ Branco/);
  for(const m of ['Repetição de números','Espelhamento de números','Repetição de cores','Espelhamento de cores','Número inicial + cores','Número inicial + cores espelhadas'])assert.ok(report.includes(m),m);
  assert.ok(report.length<4096);
 });
-test('V214.2: a genuinely longer formation is displayed with original numbers, even for projected color matching',()=>{
+test('V214.3: all lengths compete on estimated percentage and the selected formation retains original numbers',()=>{
  const s=newIndex206();let seq=0;
  const pattern=[1,9,3,12,7,8,2,11,0,4,13];
  for(let day=16;day>=1;day--)for(let i=0;i<24;i++)for(const [j,n] of [...pattern,5].entries())observe206(s,row(++seq,n,now-20-day*86400),j===0);
  for(const [j,n] of pattern.entries())observe206(s,row(++seq,n,now-20),j===0);
  const {forecast:f}=generateColors214(s);
- assert.ok(f.validated);assert.ok(f.length>3);assert.deepEqual(f.numberedSequence,pattern.slice(-f.length));assert.equal(f.numberedSequence.at(-1),13);
+ assert.ok(f.validated);assert.equal(f.methods.find(m=>m.method==='number').observedLength,pattern.length);assert.deepEqual(f.numberedSequence,pattern.slice(-f.length));assert.equal(f.numberedSequence.at(-1),13);
 });
 test('V214.2: paginated formation retains exact previously indexed numbers; private report is not a new prediction',async()=>{
  const h=fake();try{

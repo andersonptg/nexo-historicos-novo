@@ -1,3 +1,4 @@
+import {whiteMode2143} from './nexo-ao-vivo-v2143.js';
 // NEXO_INDEPENDENTE_V176
 import {isolated176,mainHistory176} from './nexo-independencia-v176.js';
 import {defaultHistory168,validHistory168,historyPayload168} from './nexo-history-link-v168.js'; // NEXO_V168_LINKS
@@ -304,7 +305,7 @@ export async function brancoVipSync(req,env,url,tokenOK){
  if(p==='/api/branco-vip/dispatch-v176'&&req.method==='GET'){
   if(!isolated176(env))return fail('Controle não disponível',409);
   const c=normalizeCfg(await get(env,KEY.cfg,defaults())),h=await mainHistory176(env);
-  return j({ok:true,enabled:c.enabled===true,captureEnabled:c.captureEnabled===true,revision:c.revision,runEpoch:Number(c.runEpoch)||0,historyFresh:h.fresh});
+  return j({ok:true,enabled:c.enabled===true&&!await whiteMode2143(env),autoNext2143:await whiteMode2143(env),captureEnabled:c.captureEnabled===true,revision:c.revision,runEpoch:Number(c.runEpoch)||0,historyFresh:h.fresh});
  }
  if(p==='/api/branco-vip/inteligente-v159')return nx159Ingest(req,env);
  if(p==='/api/branco-vip/analisador-v157')return nx157ingest(req,env);
@@ -336,7 +337,7 @@ export async function brancoVipSync(req,env,url,tokenOK){
  if(p==='/api/branco-vip/sync'&&req.method==='GET'){
   let token=null;try{token=await openToken(env)}catch(e){return fail('Chave de criptografia indisponivel',503)}
   const sumReady=await sumReady165(env);const ready170=await formationReady170(env);const heartbeat=await get(env,ROOT+'heartbeat.json',null);
-  return j({ok:true,reactionsV125:await readReactions(env,'blitz-branco'),motorVersion:156,nx165Version:165,nx166Version:166,nx170Version:170,formationReady170:ready170,requestedEnabled166:cfg.enabled===true,sumReady165:sumReady,motorReport166:heartbeat?{at:heartbeat.at,running:heartbeat.running===true,nx165Motor:heartbeat.nx165Motor===true,nx159Motor:heartbeat.nx159Motor===true,nx164Motor:heartbeat.nx164Motor===true}:null,nx159Version:159,nx159Smart:await nx159Cfg(env),nx159Ready:await nx159Ready(env),motorReadyV155:await motorReadyV155(env),config:{...cfg,enabled:cfg.enabled&&await motorReadyV155(env)&&await nx159Ready(env),strategies:dispatchStrategies166(cfg.strategies,sumReady).map(s=>s.id===formationDef170.id?{...s,enabled:s.enabled===true&&sumReady&&ready170}:s),sendPrivate:cfg.privateOnly===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
+  return j({ok:true,reactionsV125:await readReactions(env,'blitz-branco'),motorVersion:156,nx165Version:165,nx166Version:166,nx170Version:170,formationReady170:ready170,requestedEnabled166:cfg.enabled===true,sumReady165:sumReady,motorReport166:heartbeat?{at:heartbeat.at,running:heartbeat.running===true,nx165Motor:heartbeat.nx165Motor===true,nx159Motor:heartbeat.nx159Motor===true,nx164Motor:heartbeat.nx164Motor===true}:null,nx159Version:159,nx159Smart:await nx159Cfg(env),nx159Ready:await nx159Ready(env),motorReadyV155:await motorReadyV155(env),config:{...cfg,enabled:cfg.enabled&&!await whiteMode2143(env)&&await motorReadyV155(env)&&await nx159Ready(env),strategies:dispatchStrategies166(cfg.strategies,sumReady).map(s=>s.id===formationDef170.id?{...s,enabled:s.enabled===true&&sumReady&&ready170}:s),sendPrivate:cfg.privateOnly===true},groups:cfg.privateOnly===true?[]:groups,media,ownerId:String(owner?.id||''),botToken:token});
  }
  if(p==='/api/branco-vip/photo-v63'&&req.method==='POST'){if(!cfg.enabled||!cfg.captureEnabled)return fail('Captura pausada',409);return whitePhoto(req,env,'blitz-double','right');}
  if(p==='/api/branco-vip/capture-events'&&req.method==='GET'){

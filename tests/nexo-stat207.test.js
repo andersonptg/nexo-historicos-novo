@@ -122,6 +122,8 @@ test('shared coordinator and Telegram delivery: actual entry, Gale and WIN with 
  docs.set('nexo-v3/admin/global-signals.json',{sendMainEntryV102:false,templates:{}});
  const R2={get:async k=>docs.has(k)?{json:async()=>structuredClone(docs.get(k))}:null,put:async(k,v)=>{docs.set(k,JSON.parse(v));return {etag:'x'};},delete:async k=>docs.delete(k),list:async({prefix,limit=100})=>({objects:[...docs.keys()].filter(k=>k.startsWith(prefix)).slice(0,limit).map(key=>({key})),truncated:false})};
  const env={R2,NEXO_HISTORY_INDEPENDENT_V176:'1',NEXO_ACTIVE_GAME:'blitz-double',NEXO_TELEGRAM_BOT_TOKEN:'123456:fake_only_no_actual_calls'};
+ const {generateColors214}=await import('../worker/src/nexo-gerador-modelo-v214.js');
+ env.NEXO_COORDINATOR={idFromName:x=>x,get:()=>({fetch:async(url,opts)=>{assert.match(String(url),/v214\/auto-forecast/);const h=JSON.parse(opts.body),g=generateColors214(s);return Response.json({ok:true,head:h,forecast:g.forecast,numbers:g.numbers,quality:{colors:{ready:true,count:100,days:4,required:100,requiredDays:3}}});}})};
  const calls=[],old=globalThis.fetch;let msg=900;
  globalThis.fetch=async(url,init)=>{
   const method=String(url).split('/').at(-1),args=init?.body instanceof FormData?{}:JSON.parse(init?.body||'{}');calls.push({method,args});
@@ -132,7 +134,7 @@ test('shared coordinator and Telegram delivery: actual entry, Gale and WIN with 
  };
  try{
   let seq=nums.length;let latest=[];
-  async function go(n){const r=row(++seq,n);latest=[r,...latest];docs.set(prefix+'latest.json',{items:latest});assert.equal(await stat206Job(env,st,{id:'blitz-double'},[r],Date.now()+10000,null),true);}
+  async function go(n){const r=row(++seq,n);observe206(s,r);latest=[r,...latest];docs.set(prefix+'latest.json',{items:latest});assert.equal(await stat206Job(env,st,{id:'blitz-double'},[r],Date.now()+10000,null),true);}
   await go(0);await go(12);await go(4);
   const events=[...docs.entries()].filter(([k])=>k.startsWith('nexo-v3/events/')).map(([,v])=>v);
   assert.deepEqual(events.map(e=>e.type),['entry_red','gale1','win_red']);assert.ok(events.every(e=>e.stat207));
@@ -163,7 +165,7 @@ test('after a cycle closes, the next single stone cannot open another entry; sub
  validatedFixture214(s,nums,row,now);await save206(st,s);
  let latest=[],seq=nums.length;const env={R2:{get:async()=>({json:async()=>({items:latest})})}};
  const opts=options207({});const settings={runSession:'session',stat207Options:opts};const calls=[];
- async function go(n){const r=row(++seq,n);latest=[r,...latest].slice(0,200);await live206(env,st,settings,[r],Date.now()+10000,async(type,r,f)=>calls.push({type,seq:r.seq,length:f.length}));}
+ async function go(n){const r=row(++seq,n);observe206(s,r);latest=[r,...latest].slice(0,200);await live206(env,st,settings,[r],Date.now()+10000,async(type,r,f)=>calls.push({type,seq:r.seq,length:f.length}));}
  await go(0);await go(4);assert.deepEqual(calls.map(v=>v.type),['entry_red','win_red']);
  const close=seq;await go(1);assert.equal(calls.length,2);assert.match((await load206(st)).signalStatus,/encerramento/);
  await go(8);assert.equal(calls.length,2); // The next historical leader is white: Cores cannot send a Branco entry.

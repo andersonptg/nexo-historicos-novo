@@ -56,7 +56,7 @@ export async function load206(storage){
 }
 export async function save206(storage,s){s.updatedAt=Date.now();await persist207(storage,STAT_KEY,s);}
 
-export function status206(s,settings){return {mode:mode206(settings),ready:!!s?.ready,requested:!!s?.requested,rows:s?.rows||0,days:s?.days||0,firstAt:s?.firstAt||null,lastAt:s?.lastAt||null,lastSeq:s?.lastSeq||0,transitions:s?.transitions||0,excluded:s?.excluded||0,breaks:s?.breaks||0,forecast:s?.forecast||null,stats:s?.stats||{predictions:0,exact:0,miss:0,unresolved:0},updatedAt:s?.updatedAt||null,criteria:evidence214(s),minMatches:evidence214(s).minMatches,patternVersion:214,options:options207(settings),priorStats:s?.priorStats||null,priorStats207:s?.priorStats207||null,cycles:s?.cycles||cycleStats207(),audit211:s?.audit211||{count:0,exact:0,brierSum:0,baseSum:0},audit214:auditStatus214(s?.audit214),activeCycle:s?.pending?{target:s.pending.target,step:s.pending.step||0,maxGale:s.pending.options?.maxGale||0,method:s.pending.method,length:s.pending.length}:null,signalStatus:s?.signalStatus||null,error:s?.error||null};}
+export function status206(s,settings){return {mode:mode206(settings),ready:!!s?.ready,requested:!!s?.requested,rows:s?.rows||0,days:s?.days||0,firstAt:s?.firstAt||null,lastAt:s?.lastAt||null,lastSeq:s?.lastSeq||0,transitions:s?.transitions||0,excluded:s?.excluded||0,breaks:s?.breaks||0,forecast:s?.forecast||null,stats:s?.stats||{predictions:0,exact:0,miss:0,unresolved:0},updatedAt:s?.updatedAt||null,criteria:evidence214(s),minMatches:evidence214(s).minMatches,patternVersion:214,options:options207(settings),priorStats:s?.priorStats||null,priorStats207:s?.priorStats207||null,cycles:s?.cycles||cycleStats207(),audit211:s?.audit211||{count:0,exact:0,brierSum:0,baseSum:0},audit214:s?.sharedAudit2143||auditStatus214(s?.audit214),activeCycle:s?.pending?{target:s.pending.target,step:s.pending.step||0,maxGale:s.pending.options?.maxGale||0,method:s.pending.method,length:s.pending.length}:null,signalStatus:s?.signalStatus||null,error:s?.error||null};}
 export function settle206(s,r,session){
  const p=s.pending;if(!p)return null;
  const priorSeq=p.lastSeq??p.seq,priorMinute=p.lastMinute??p.minute_epoch;
@@ -120,7 +120,7 @@ export async function sync206(env,storage,s,session=null,breakBefore=false,setti
  return s;
 }
 // Called only for fresh confirmed job in the single coordinator, never on archive load.
-export async function live206(env,storage,settings,rows,deadline,send,baselineSeq=0,catchup=false){
+export async function live206(env,storage,settings,rows,deadline,send,baselineSeq=0,catchup=false,shared=undefined){
  let s=await load206(storage);
  if(!s){s=newIndex206();await save206(storage,s);return;}
  if(!s.ready)return;
@@ -139,20 +139,21 @@ export async function live206(env,storage,settings,rows,deadline,send,baselineSe
  for(let i=0;i<incoming.length;i++){
   const r=incoming[i];
   if(stale&&i===0){cancel206(s);if(hadPending)s.lastCloseSeq=r.seq;}
-  else if(!stale){if(s.forecast?.auditSession===settings.runSession)s.audit214=auditRound214(s.audit214,s.forecast,r,localDay208(r.minute_epoch));const p=settle206(s,r,settings.runSession);if(r.seq===current.seq)outcome=p;}
+  else if(!stale){if(shared===undefined&&s.forecast?.auditSession===settings.runSession)s.audit214=auditRound214(s.audit214,s.forecast,r,localDay208(r.minute_epoch));const p=settle206(s,r,settings.runSession);if(r.seq===current.seq)outcome=p;}
   observe206(s,r,catchup&&i===0);
  }
  const anchor=Math.max(Number(s.lastEntrySeq||0),Number(s.lastCloseSeq||0));
  const freshLength=anchor?Math.max(0,current.seq-anchor):Infinity;
- s.forecast=forecast214(s,freshLength);
+ s.forecast=shared===undefined?forecast214(s,freshLength):(shared?.forecast?.seq===current.seq?{...shared.forecast,shared2143:true,numberEstimates:shared.numbers||null}:null);
+ if(shared!==undefined)s.sharedAudit2143=shared?.quality?.colors||{ready:false,count:0,required:100,days:0,requiredDays:3};
  const eligible=!stale&&current.seq>baselineSeq;
  const f=s.forecast;if(f){f.auditEligible=eligible;f.auditSession=settings.runSession||null;}
  // A new signal needs a confirmed pattern whose complete suffix begins AFTER
  // the previous entry. No new entry in a settlement/Gale round. A further
  // fresh round after closure is mandatory, and current heads cannot replay.
  const independent=!!f&&Number.isSafeInteger(f.length)&&current.seq-f.length+1>anchor;
- const quality=auditStatus214(s.audit214);
- const mayEnter=quality.ready&&eligible&&!hadPending&&!s.pending&&current.seq>Number(s.lastCloseSeq||0)&&independent&&!!f?.target;
+ const quality=shared===undefined?auditStatus214(s.audit214):s.sharedAudit2143;
+ const mayEnter=quality.ready&&eligible&&!hadPending&&!s.pending&&current.seq>Number(s.lastCloseSeq||0)&&independent&&!!f?.target&&f.target!=='white';
  if(mayEnter){
   s.pending={...f,session:settings.runSession,minute_epoch:current.minute_epoch,roundId:current.id,step:0,options:{...opts},galeStones:[],firstEvaluated:false};
   s.lastEntrySeq=current.seq;s.stats.predictions++;
@@ -160,6 +161,8 @@ export async function live206(env,storage,settings,rows,deadline,send,baselineSe
  }else if(stale)s.signalStatus='Rodada agrupada, atrasada ou desatualizada; sem envio.';
  else if(hadPending||s.pending)s.signalStatus=s.pending?'Ciclo em andamento; nenhuma nova entrada.':'Ciclo encerrado; aguardando nova formação.';
  else if(freshLength<2)s.signalStatus='Aguardando novas pedras após o encerramento do ciclo.';
+ else if(shared!==undefined&&f?.target==='white')s.signalStatus='Branco lidera a análise compartilhada; somente o modo Branco pode publicar.';
+ else if(shared!==undefined&&!f)s.signalStatus='Aguardando análise compartilhada do gerador.';
  else if(!f?.target)s.signalStatus=f?.conflict?'Formações mínimas divergem na cor. Nenhum sinal.':'Padrões comparados; aguardando recorrência e validação em dias separados.';
  else if(!quality.ready)s.signalStatus='V214: validação prospectiva '+quality.count+'/'+quality.required+'; sem disparo público até superar a referência.';
  else if(!independent)s.signalStatus='Aguardando uma sequência inteira nova, sem reutilizar a entrada anterior.';

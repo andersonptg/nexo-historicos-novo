@@ -86,8 +86,8 @@ const better=(a,b)=>!b||a.edge>b.edge+1e-12||Math.abs(a.edge-b.edge)<=1e-12&&(a.
 function rank(a,b){if(!b)return true;return a.blockers.length<b.blockers.length||a.blockers.length===b.blockers.length&&better(a,b);}
 function analyze(c,n,m,method,isColor,mirror,anchor,split,rules,maxEligibleLength,matched,budget,tests){
  const {heads,links,longest}=matched||matches(c,n,m,isColor,mirror,split);
- let observed=null,eligible=null,diagnostic=null,active=[];
- const privatePool=[],bestEdgeByTarget=new Map();
+ let observed=null,eligible=null,diagnostic=null,active=[],highest=null;
+
  for(let length=longest;length>=2;length--){
   for(let j=heads[length];j!==-1;j=links[j])active.push(j);
   budget.left-=active.length;
@@ -107,14 +107,11 @@ function analyze(c,n,m,method,isColor,mirror,anchor,split,rules,maxEligibleLengt
   if(rank(r,diagnostic))diagnostic=r;
   if(r.target){
    if(better(r,eligible))eligible=r;
-   if(rules.privateReport){
-    const edge=Math.max(bestEdgeByTarget.get(r.target)??-Infinity,r.edge);bestEdgeByTarget.set(r.target,edge);
-    // Retain comparable longer candidates; all lengths still compete on training evidence.
-    if(edge-r.edge<=.075+1e-12)privatePool.push(r);
-   }
+   if(rules.privateReport&&(!highest||r.learned[NAMES.indexOf(r.target)]>highest.learned[NAMES.indexOf(highest.target)]+1e-12||Math.abs(r.learned[NAMES.indexOf(r.target)]-highest.learned[NAMES.indexOf(highest.target)])<=1e-12&&(r.length>highest.length||r.length===highest.length&&better(r,highest))))highest=r;
+
   }
  }
- return {method,observed,eligible,diagnostic,privatePool:privatePool.filter(x=>bestEdgeByTarget.get(x.target)-x.edge<=.075+1e-12),incomplete:false};
+ return {method,observed,eligible,diagnostic,highest,incomplete:false};
 }
 function preview(c,n,length,kind){
  const start=n-length,x=[],convert=(v,i)=>kind.startsWith('number')||(kind.startsWith('anchorColor')&&i===start)?v:NAMES[color(v)];
@@ -144,22 +141,10 @@ export function forecast214(s,maxEligibleLength=Infinity,workBudget=1800000,opti
  const candidates=methods.filter(x=>x.diagnostic).map(x=>({method:x.method,...x.diagnostic})).sort((a,b)=>rules.privateReport?
   a.blockers.length-b.blockers.length||b.edge-a.edge||b.trainTotal-a.trainTotal||b.length-a.length||a.method.localeCompare(b.method):
   a.blockers.length-b.blockers.length||b.agreeingDays-a.agreeingDays||b.share-a.share||a.length-b.length||b.trainTotal-a.trainTotal);
- const strongest=eligible[0];
- // Private report: if a longer formation has the SAME leader, similarly high
- // adjusted probability (within 3 points), and comparable conservative edge
- // (within 7.5 points), prefer its specificity. This is training-only; the
- // selected formation is then tested once, without seeking a favorable holdout.
  const preference={number:0,anchorColor:1,color:2,numberMirror:3,anchorColorMirror:4,colorMirror:5};
- let best=strongest;
- if(rules.privateReport&&strongest){
-  const t=NAMES.indexOf(strongest.target);
-  const compatible=methods.flatMap(x=>(x.privatePool||[]).map(v=>({method:x.method,...v})))
-   .filter(v=>v.target===strongest.target&&strongest.edge-v.edge<=.075+1e-12&&strongest.learned[t]-v.learned[t]<=.03+1e-12)
-   .sort((a,b)=>b.length-a.length||b.edge-a.edge||preference[a.method]-preference[b.method]||b.trainTotal-a.trainTotal);
-  best=compatible[0]||strongest;
- }
- const chosen=best||candidates[0];
- const incomplete=methods.some(x=>x.incomplete),conflict=!!strongest&&eligible.some(x=>x.target!==strongest.target&&strongest.edge-x.edge<=.02);
+ const privateCandidates=rules.privateReport?methods.filter(x=>x.highest).map(x=>({method:x.method,...x.highest})).sort((a,b)=>b.learned[NAMES.indexOf(b.target)]-a.learned[NAMES.indexOf(a.target)]||b.length-a.length||b.edge-a.edge||preference[a.method]-preference[b.method]):[];
+ const best=rules.privateReport?privateCandidates[0]:eligible[0],chosen=best||candidates[0];
+ const incomplete=methods.some(x=>x.incomplete),conflict=!!best&&(rules.privateReport?privateCandidates.some(x=>x.target!==best.target&&best.learned[NAMES.indexOf(best.target)]-x.learned[NAMES.indexOf(x.target)]<=.02):eligible.some(x=>x.target!==best.target&&best.edge-x.edge<=.02));
  const diagnostics=methods.map(x=>({method:x.method,incomplete:x.incomplete,observedLength:x.observed?.length||0,observedTotal:x.observed?.total||0,eligibleLength:x.eligible?.length||0,total:x.eligible?.total||0,agreeingDays:x.eligible?.agreeingDays||0,target:x.eligible?.target||null,
   candidateLength:x.diagnostic?.length||0,candidateTotal:x.diagnostic?.trainTotal||0,candidateDays:x.diagnostic?.agreeingDays||0,blockers:x.incomplete?['budget']:x.diagnostic?.blockers||['sample']}));
  if(!chosen)return {policy:rules.policy,seq:s.lastSeq,sequence:preview(c,n,2,'number'),length:2,total:0,colors:dist([0,0,0],split.base),probabilities:split.base,baseline:split.base,target:null,blockers:[incomplete?'budget':'sample'],methods:diagnostics,minimum:rules.minMatches,requiredDays:rules.minDays,trainDays:split.trainDays,validationDays:split.validationDays};

@@ -1,4 +1,4 @@
-import {HOOK214,OLDHOOK214,stub214,publicHook214,telegram214,maintainGenerator214,cronGenerator214} from './nexo-gerador-telegram-v214.js';
+import {HOOK214,OLDHOOK214,stub214,publicHook214,telegram214,maintainGenerator214,cronGenerator214,sharedAutoRequest2143} from './nexo-gerador-telegram-v214.js';
 import {mode206} from './nexo-stat206.js';
 import {stat206Job,stat206Maintenance} from './adm.js';
 import {liveCapturePage} from './nexo-live-capture-v188.js';
@@ -282,7 +282,8 @@ export class NexoCoordinator {
    const path=route;
    if(path.startsWith('/api/adm/'))return routeAdmin(request,this.env,new URL(request.url),this.state.storage);
    if(path.startsWith('/v214/telegram/'))return telegram214(request,this.env,this.state.storage,path.slice('/v214/telegram/'.length));
-   if(path==='/v214/cron')return maintainGenerator214(this.env,this.state.storage);
+   if(path==='/v214/cron')return maintainGenerator214(this.env,this.state.storage,new URL(request.url).searchParams.get('live')==='1');
+   if(path==='/v214/auto-forecast')return sharedAutoRequest2143(request,this.env,this.state.storage);
 
    if(path==='/v11/brabet-colors-v74'&&request.method==='POST'){const b=await request.json();return brabetLiveControl(this.env,b.action,b.body,evt=>this.state.waitUntil(scheduledBrabetCapture78(this.env,evt).catch(()=>console.warn('V98 captura BRABET imediata: falha isolada'))));}
    if(path==='/v113/source'){
@@ -315,7 +316,7 @@ export class NexoCoordinator {
       if(!response.ok)throw Error('Gravacao principal HTTP '+response.status);
       await storage.put('nexo-cloud-main-v1-initialized',true);
       await storage.delete(key);
-      if(plan.rows.length&&typeof this.state.waitUntil==='function')this.state.waitUntil(cronGenerator214(this.env).catch(()=>console.warn('NEXO V214.1: preparação isolada indisponível')));
+      if(plan.rows.length&&typeof this.state.waitUntil==='function')this.state.waitUntil(cronGenerator214(this.env,true).catch(()=>console.warn('NEXO V214.3: preparação isolada indisponível')));
      };
      const pending=await storage.get(key);
      if(pending){await complete({...pending,catchup:true},recoverCloud?'termux':origin);}
@@ -331,7 +332,7 @@ export class NexoCoordinator {
    if(path==='/v11/ingest'){
       const queued=Number(await this.state.storage.get('nexo-v18-queued-max')||0);
       const response=await v11Ingest(request,this.env,true,job=>this.v18_1Enqueue(job),queued);
-      if(response.ok&&typeof this.state.waitUntil==='function')this.state.waitUntil(cronGenerator214(this.env).catch(()=>console.warn('NEXO V214.1: preparação isolada indisponível')));
+      if(response.ok&&typeof this.state.waitUntil==='function')this.state.waitUntil(cronGenerator214(this.env,true).catch(()=>console.warn('NEXO V214.3: preparação isolada indisponível')));
       return response;
     }
    if(path==='/v11/queue-health'){
