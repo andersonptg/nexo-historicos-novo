@@ -36,18 +36,18 @@ function zfunction(a){
 }
 // A reference and its outcome must be wholly before the current suffix.
 // No round from the suffix may be used as its own precedent.
-function matches(c,n,m,isColor,mirror,split){
+function matches(c,n,m,isColor,mirror,split,mirrorAfter=false){
  const day=split.day;
  const project=isColor?color:v=>v,a=new Uint8Array(m+1+n);
  for(let k=0;k<m;k++)a[k]=project(c[n-1-k]);a[m]=DELIM;
  for(let k=0;k<n;k++)a[m+1+k]=project(c[mirror?k:n-1-k]);
  const z=zfunction(a),heads=new Int32Array(m+1),links=new Int32Array(n);heads.fill(-1);let longest=0;
  for(let k=0;k<n;k++){
-  const j=mirror?k:n-1-k,at=mirror?j-1:j+1;
+  const j=mirror?k:n-1-k,at=mirror?(mirrorAfter?j:j-1):j+1;
   if(at<0||at>=n||c[at]===GAP207||!day[at])continue;
-  const cap=mirror?Math.floor((n-j)/2):n-2-j;
+  const cap=mirror?Math.floor((n-j-(mirrorAfter?1:0))/2):n-2-j;
   // No training reference may contain held-out stones (or vice versa).
-  const part=split.part(day[at]),within=mirror?split.partEnd[part]-j:j-split.partStart[part]+1;
+  const part=split.part(day[at]),within=mirror?split.partEnd[part]-j-(mirrorAfter?1:0):j-split.partStart[part]+1;
   const len=Math.min(m,z[m+1+k],cap,within);
   if(len<2)continue;
   links[j]=heads[len];heads[len]=j;if(len>longest)longest=len;
@@ -55,8 +55,8 @@ function matches(c,n,m,isColor,mirror,split){
  return {heads,links,longest};
 }
 function empty(){return {all:[0,0,0],allNumbers:Array(15).fill(0),trainNumbers:Array(15).fill(0),train:[0,0,0],test:[0,0,0],byDay:new Map(),testByDay:new Map()};}
-function add(acc,c,j,mirror,split,independent){
- const at=mirror?j-1:j+1,d=split.day[at],k=color(c[at]);acc.all[k]++;acc.allNumbers[c[at]]++;
+function add(acc,c,j,mirror,split,independent,actual=null){
+ const at=actual??(mirror?j-1:j+1),d=split.day[at],k=color(c[at]);acc.all[k]++;acc.allNumbers[c[at]]++;
  if(!independent)return;
  if(d<=split.trainEnd){
   acc.train[k]++;acc.trainNumbers[c[at]]++;let row=acc.byDay.get(d);if(!row){row=[0,0,0];acc.byDay.set(d,row);}row[k]++;
@@ -68,15 +68,15 @@ function add(acc,c,j,mirror,split,independent){
 // Disjoint windows reduce overlap, but do not establish independence.
 export const lower214=(k,n,tests=1)=>n?Math.max(0,k/n-Math.sqrt(Math.log(Math.max(1,tests)/.05)/(2*n))):0;
 function summarize(acc,length,split,rules,maxEligibleLength,tests){
- const train=acc.train.slice(),test=acc.test.slice(),all=acc.all.slice(),tn=sum(train),vn=sum(test),tt=sum(all),t=lead(train);
+ const train=acc.train.slice(),test=acc.test.slice(),all=acc.all.slice(),tn=sum(train),vn=sum(test),tt=sum(all),t=rules.whiteOnly?2:lead(train);
  let supported=0,agree=0;
- for(const counts of acc.byDay.values())if(sum(counts)>=2){supported++;if(lead(counts)===t&&t>=0)agree++;}
- let validationAgreement=0;for(const counts of acc.testByDay.values())if(sum(counts)>=2&&lead(counts)===t)validationAgreement++;
+ for(const counts of acc.byDay.values())if(sum(counts)>=2){supported++;if(rules.whiteOnly?counts[2]/sum(counts)>split.base[2]:lead(counts)===t&&t>=0)agree++;}
+ let validationAgreement=0;for(const counts of acc.testByDay.values())if(sum(counts)>=2&&(rules.whiteOnly?counts[2]/sum(counts)>split.base[2]:lead(counts)===t))validationAgreement++;
  const share=t<0?0:train[t]/tn,margin=t<0?0:train[t]-Math.max(...train.filter((v,i)=>i!==t));
  const lower=t<0?0:lower214(train[t],tn,tests),edge=t<0?-1:lower-split.base[t];
  const trained=vector(train,split.base);
- const checks={sample:tn>=rules.minMatches,days:agree>=rules.minDays,daysAgreement:supported>0&&agree/supported>=.67,leader:t>=0&&(rules.allowWhite===true||t!==2),share:share>=rules.minShare,margin:margin>=rules.minMargin,fresh:length<=maxEligibleLength,trainingReference:edge>0};
- if(rules.privateReport)checks.adjustedLeader=t>=0&&lead(trained)===t;
+ const checks={sample:tn>=rules.minMatches,days:agree>=rules.minDays,daysAgreement:supported>0&&agree/supported>=.67,leader:t>=0&&(rules.allowWhite===true||t!==2),share:rules.whiteOnly?train[2]>=5&&share>split.base[2]:share>=rules.minShare,margin:rules.whiteOnly||margin>=rules.minMargin,fresh:length<=maxEligibleLength,trainingReference:edge>0};
+ if(rules.privateReport&&!rules.whiteOnly)checks.adjustedLeader=t>=0&&lead(trained)===t;
  const blockers=Object.keys(checks).filter(k=>!checks[k]);
  // Freeze the estimate from training. All-occurrence frequencies are descriptive only.
  return {length,total:tt,trainTotal:tn,validationTotal:vn,colors:dist(all,trained),numberCounts:acc.allNumbers,trainNumberCounts:acc.trainNumbers,trainCounts:train,testCounts:test,learned:trained,probabilities:trained,baseline:split.base,lower,edge,
@@ -85,7 +85,8 @@ function summarize(acc,length,split,rules,maxEligibleLength,tests){
 const better=(a,b)=>!b||a.edge>b.edge+1e-12||Math.abs(a.edge-b.edge)<=1e-12&&(a.trainTotal>b.trainTotal||a.trainTotal===b.trainTotal&&a.length>b.length);
 function rank(a,b){if(!b)return true;return a.blockers.length<b.blockers.length||a.blockers.length===b.blockers.length&&better(a,b);}
 function analyze(c,n,m,method,isColor,mirror,anchor,split,rules,maxEligibleLength,matched,budget,tests){
- const {heads,links,longest}=matched||matches(c,n,m,isColor,mirror,split);
+ const mirrorAfter=rules.whiteOnly&&mirror;
+ const {heads,links,longest}=matched||matches(c,n,m,isColor,mirror,split,mirrorAfter);
  let observed=null,eligible=null,diagnostic=null,active=[],highest=null;
 
  for(let length=longest;length>=2;length--){
@@ -96,10 +97,11 @@ function analyze(c,n,m,method,isColor,mirror,anchor,split,rules,maxEligibleLengt
   active.sort((a,b)=>a-b);const acc=empty();let lastEnd=-1;
   for(const j of active){
    if(anchor&&c[mirror?j+length-1:j-length+1]!==c[n-length])continue;
-   const start=mirror?j-1:j-length+1,end=mirror?j+length-1:j+1;
+   const start=mirror?(mirrorAfter?j:j-1):j-length+1,end=mirror?(mirrorAfter?j+length:j+length-1):j+1;
+   if(mirrorAfter&&(end>=n-length||c[end]===GAP207||!split.day[end]))continue;
    const independent=start>lastEnd;
    if(independent)lastEnd=end;
-   add(acc,c,j,mirror,split,independent);
+   add(acc,c,j,mirror,split,independent,mirrorAfter?end:null);
   }
   if(!sum(acc.all))continue;
   const r=summarize(acc,length,split,rules,maxEligibleLength,tests);
@@ -121,19 +123,20 @@ function preview(c,n,length,kind){
 }
 function validate(chosen,rules){
  const n=chosen.validationTotal,t=NAMES.indexOf(chosen.target);
- const loss=brier(chosen.learned,chosen.testCounts),baseLoss=brier(chosen.baseline,chosen.testCounts);
+ const binary=p=>n?(chosen.testCounts[2]*(1-p)**2+(n-chosen.testCounts[2])*p*p)/n:null;
+ const loss=rules.whiteOnly?binary(chosen.learned[2]):brier(chosen.learned,chosen.testCounts),baseLoss=rules.whiteOnly?binary(chosen.baseline[2]):brier(chosen.baseline,chosen.testCounts);
  const reasons=[],lower=t<0?0:lower214(chosen.testCounts[t],n);
  if(n<rules.minValidation)reasons.push('validationSample');
  if(chosen.validationAgreement<rules.minValidationDays||chosen.validationAgreement/Math.max(1,chosen.validationDistinctDays)<.67)reasons.push('validationDays');
- if(t<0||lead(chosen.testCounts)!==t||chosen.testCounts[t]/Math.max(n,1)<.5)reasons.push('validationLeader');
+ if(rules.whiteOnly?chosen.testCounts[2]<3||chosen.testCounts[2]/Math.max(n,1)<=chosen.baseline[2]:t<0||lead(chosen.testCounts)!==t||chosen.testCounts[t]/Math.max(n,1)<.5)reasons.push('validationLeader');
  if(t<0||lower<=chosen.baseline[t])reasons.push('validationReference');
  if(loss===null||baseLoss===null||loss>=baseLoss-1e-10)reasons.push('validationBaseline');
  return {validated:reasons.length===0,blockers:reasons,count:n,counts:chosen.testCounts,score:loss,baselineScore:baseLoss,lower};
 }
 export function forecast214(s,maxEligibleLength=Infinity,workBudget=1800000,options={}){
  const n=s?.corpusLength||0,m=Math.min(s?.runLength||0,Math.max(0,n-1));if(!s?.corpus||m<2)return null;
- const c=s.corpus,rules={...evidence214(s),allowWhite:options.allowWhite===true,privateReport:options.privateReport===true},split=daySplit(s,n);
- const forward=matches(c,n,m,true,false,split),reverse=matches(c,n,m,true,true,split);
+ const c=s.corpus,rules={...evidence214(s),allowWhite:options.allowWhite===true||options.whiteOnly===true,whiteOnly:options.whiteOnly===true,privateReport:options.privateReport===true},split=daySplit(s,n);
+ const forward=matches(c,n,m,true,false,split),reverse=matches(c,n,m,true,true,split,rules.whiteOnly);
  const budget={left:workBudget},tests=Math.max(1,12*(m-1));
  const run=(name,col,rev,anchor,matched)=>analyze(c,n,m,name,col,rev,anchor,split,rules,maxEligibleLength,matched,budget,tests);
  const methods=[run('number',false,false,false),run('numberMirror',false,true,false),run('color',true,false,false,forward),run('colorMirror',true,true,false,reverse),run('anchorColor',true,false,true,forward),run('anchorColorMirror',true,true,true,reverse)];

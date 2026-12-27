@@ -1,4 +1,4 @@
-#nx214-open{border:1px solid #8068bd;border-radius:12px;padding:10px 16px;background:#28203e;color:#fff;font-weight:700}
+#nx214-open,#nx2144-white-open{border:1px solid #8068bd;border-radius:12px;padding:10px 16px;background:#28203e;color:#fff;font-weight:700}
 #nx214-dialog{box-sizing:border-box;width:min(94vw,860px);max-height:90dvh;overflow:auto;color:#f0edf9;background:#141321;border:1px solid #51466e;border-radius:22px;padding:clamp(16px,3vw,30px);box-shadow:0 24px 100px #000b}
 #nx214-dialog::backdrop{background:#05040cbb;backdrop-filter:blur(5px)}
 #nx214-dialog h2,#nx214-dialog h3,#nx214-dialog p{margin:0}
@@ -15,4 +15,6 @@
 #nx214-dialog .nx214-form{display:grid;grid-template-columns:1fr auto;align-items:end;gap:10px}
 #nx214-dialog .nx214-status,#nx214-dialog a{color:#b6a7ff;overflow-wrap:anywhere}
 #nx214-dialog .nx214-on{color:#7be6bb}#nx214-dialog .nx214-off{color:#c4bbc9}
-@media(max-width:540px){#nx214-dialog .nx214-form{grid-template-columns:1fr}#nx214-open{padding:8px 10px;font-size:.85rem}}
+@media(max-width:540px){#nx214-dialog .nx214-form{grid-template-columns:1fr}#nx214-open,#nx2144-white-open{padding:8px 10px;font-size:.85rem}}
+
+#nx2144-white-open{background:#202e39;border-color:#84b4c5;color:#f0fbff} .top .right:has(#nx2144-white-open){flex-wrap:wrap;justify-content:center;gap:8px}

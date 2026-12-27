@@ -18,7 +18,7 @@ function matches(s,rev,col,x){
  const a=new Uint8Array(m+1+n);for(let i=0;i<m;i++)a[i]=project(c[n-1-i]);a[m]=DELIM;for(let i=0;i<n;i++)a[m+1+i]=project(c[rev?i:n-1-i]);
  const zz=z(a),heads=new Int32Array(m+1),links=new Int32Array(n);heads.fill(-1);let max=0;
  for(let k=0;k<n;k++){const j=rev?k:n-1-k,p=x.part(j);if(p<0||c[j]===GAP)continue;
-  const limit=rev?Math.floor((n-j)/2):n-1-j,within=rev?x.hi[p]-j:j-x.lo[p]+1;
+  const limit=rev?Math.floor((n-j-1)/2):n-1-j,within=rev?x.hi[p]-j:j-x.lo[p]+1;
   const l=Math.min(m,zz[m+1+k],limit,within);if(l<2)continue;links[j]=heads[l];heads[l]=j;if(l>max)max=l;
  }return {heads,links,max};
 }
@@ -52,17 +52,17 @@ export function whiteMinutes214(s,now=Date.now(),budget=3000000){
  if(m<2||x.trainEnd<4||x.hold<3)return empty;
  const group=groups(s,x),base=[Array(11).fill(0),Array(11).fill(0)],min=Math.max(30,Math.min(100,Math.ceil(Math.sqrt(s.rows)/5))),minV=Math.max(20,Math.ceil(min/2));
  const baseN=[Array(11).fill(0),Array(11).fill(0)];
- for(let rev=0;rev<2;rev++)for(let j=0;j<n;j++){
+ for(let rev=0;rev<1;rev++)for(let j=0;j<n;j++){
   if(x.part(j)!==0)continue;
   for(let k=1;k<=10;k++){const h=outcome(group,j,k,!!rev,n);if(h!==null){base[rev][k]+=h;baseN[rev][k]++;}}
  }
  for(let rev=0;rev<2;rev++)for(let k=1;k<=10;k++)base[rev][k]=(base[rev][k]+1)/(baseN[rev][k]+2);
  let work=0;const candidates=[],c=s.corpus;
  for(const method of METHODS){
-  const rev=method.endsWith('Mirror'),col=!method.startsWith('number'),anchor=method.startsWith('anchor'),m=matches(s,rev,col,x),active=[];
+  const rev=method.endsWith('Mirror'),col=!method.startsWith('number'),anchor=method.startsWith('anchor'),matched=matches(s,rev,col,x),active=[];
   let chosen=null;
-  for(let len=m.max;len>=2;len--){
-   for(let j=m.heads[len];j!==-1;j=m.links[j])active.push(j);
+  for(let len=matched.max;len>=2;len--){
+   for(let j=matched.heads[len];j!==-1;j=matched.links[j])active.push(j);
    const a=Array.from({length:11},()=>({n:0,k:0,tn:0,tk:0,vn:0,vk:0,days:new Set(),vd:new Set(),lastEnd:-1}));
    active.sort((a,b)=>a-b);
    for(const j of active){if(anchor&&c[rev?j+len-1:j-len+1]!==c[n-len])continue;
@@ -70,17 +70,18 @@ export function whiteMinutes214(s,now=Date.now(),budget=3000000){
     for(let k=1;k<=10;k++){
      if(++work>budget)return {...empty,reason:'Análise extensa; sem estimativa parcial'};
      if(s.lastAt+k*60-now/1000<45)continue;
-     const h=outcome(group,j,k,rev,n-len);if(h===null)continue;const v=a[k];v.n++;v.k+=h;
-     const boundary=group.g[group.by[j]+(rev?-1:1)*(k+1)];
-     const start=rev?boundary.start:j-len+1,end=rev?j+len-1:boundary.end;
+     const anchorEnd=rev?j+len-1:j;
+     const h=outcome(group,anchorEnd,k,false,n-len);if(h===null)continue;const v=a[k];v.n++;v.k+=h;
+     const boundary=group.g[group.by[anchorEnd]+k+1];
+     const start=rev?j:j-len+1,end=boundary.end;
      if(start<=v.lastEnd)continue;v.lastEnd=end;
      if(p===0){v.tn++;v.tk+=h;if(h)v.days.add(x.d[j]);}else if(p===1){v.vn++;v.vk+=h;v.vd.add(x.d[j]);}
     }
    }
    const local=[];
    for(let k=1;k<=10;k++){
-    const v=a[k],b=base[Number(rev)][k],low=lower214(v.tk,v.tn,Math.max(1,60*(m-1)));
-    if(baseN[Number(rev)][k]<100||v.tn<min||v.tk<5||v.days.size<4||low<=b)continue;
+    const v=a[k],b=base[0][k],low=lower214(v.tk,v.tn,Math.max(1,60*(m-1)));
+    if(baseN[0][k]<100||v.tn<min||v.tk<5||v.days.size<4||low<=b)continue;
     local.push({method,length:len,offset:k,minute:s.lastAt+k*60,total:v.n,hits:v.k,trainTotal:v.tn,trainHits:v.tk,testTotal:v.vn,testHits:v.vk,testDays:v.vd.size,baseline:b,lower:low,learned:smooth(v.tk,v.tn,b),estimated:smooth(v.tk,v.tn,b)});
    }
    if(local.length){const next=local.sort(compare214)[0];if(!chosen||compare214(next,chosen)<0)chosen=next;}

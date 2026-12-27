@@ -1,3 +1,5 @@
+import {combineWhite2144} from './nexo-branco-inteligente-v2144.js';
+import {isLiveWhite2144,linkWhite2144,whiteLiveStatus2144,advancePrivateWhite2144} from './nexo-branco-privado-live-v2144.js';
 import {whiteControl2143,setWhiteMode2143,liveNeeded2143,auditView2143,recordShared2143,whiteAdvance2143} from './nexo-ao-vivo-v2143.js';
 import {openToken as whiteToken2143} from './branco-vip.js';
 // V214: one central registry, individual bot credentials and webhook/delivery namespaces.
@@ -22,7 +24,7 @@ async function tg(token,method,body){
  // Never surface the HTTP URL or Telegram's error (may contain credentials).
  try{const r=await fetch('https://api.telegram.org/bot'+token+'/'+method,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{}),signal:AbortSignal.timeout(9000)});const j=await r.json();if(method==='editMessageText'&&j.error_code===400&&String(j.description||'').toLowerCase().includes('message is not modified'))return true;if(!r.ok||j.ok!==true)throw Error();return j.result;}catch{throw Error('Telegram '+method+' não confirmou a operação');}
 }
-const normalized=c=>({...c,allowed:Array.isArray(c.allowed)?c.allowed:[],follow:[0,1,2].includes(c.follow)?c.follow:0,revision:Number(c.revision)||0});
+const normalized=c=>({...c,role:c.role==='white-live'?'white-live':'query',allowed:Array.isArray(c.allowed)?c.allowed:[],follow:[0,1,2].includes(c.follow)?c.follow:0,revision:Number(c.revision)||0});
 export async function registry214(env){
  const r=await get(env,REG);
  if(r){if(r.version!==214||!Array.isArray(r.bots)||r.bots.some(c=>!botIds(c.botId)||!c.encrypted)||new Set(r.bots.map(c=>c.botId)).size!==r.bots.length)throw Error('Cadastro inválido');return {version:214,bots:r.bots.map(normalized)};}
@@ -30,8 +32,8 @@ export async function registry214(env){
  if(legacy?.encrypted){if(!botIds(legacy.botId))throw Error('Cadastro anterior inválido');return {version:214,bots:[normalized({...legacy,legacy:true})]};}
  return {version:214,bots:[]};
 }
-const safe=c=>({enabled:c.enabled===true,username:c.username||'',botId:c.botId,allowed:c.allowed||[],follow:c.follow||0,revision:c.revision||0,webhookConfirmed:c.webhookConfirmed===true});
-const status=async(env,st,r)=>({ok:true,bots:r.bots.map(safe),ownerId:String((await get(env,OWNER))?.id||'')||null,index:await st.get(STATUS)??null,whiteAuto:await whiteControl2143(env).then(x=>({enabled:x.enabled,master:x.master,active:x.active})),liveAudit:await auditView2143(st)});
+const safe=c=>({role:c.role||'query',liveTest:c.liveTest===true,enabled:c.enabled===true,username:c.username||'',botId:c.botId,allowed:c.allowed||[],follow:c.follow||0,revision:c.revision||0,webhookConfirmed:c.webhookConfirmed===true});
+const status=async(env,st,r)=>({ok:true,bots:await Promise.all(r.bots.map(async c=>({...safe(c),...(isLiveWhite2144(c)?{live:await whiteLiveStatus2144(st,c,String((await get(env,OWNER))?.id||''))}: {})}))),ownerId:String((await get(env,OWNER))?.id||'')||null,index:await st.get(STATUS)??null,whiteAuto:await whiteControl2143(env).then(x=>({enabled:x.enabled,master:x.master,active:x.active})),liveAudit:await auditView2143(st)});
 const change=(r,next)=>({version:214,bots:[...r.bots.filter(c=>c.botId!==next.botId),next]});
 const webhookPath=c=>{try{return new URL(c.webhook).pathname}catch{return ''}};
 export async function admin214(req,env,st,existingTokens){
@@ -48,6 +50,8 @@ export async function admin214(req,env,st,existingTokens){
    const token=String(b.token||'').trim();
    if(!/^\d{5,15}:[A-Za-z0-9_-]{20,}$/.test(token)||token.length>256)return fail('Token inválido');
    const botId=token.split(':')[0];c=r.bots.find(x=>x.botId===botId);
+   const role=b.role??c?.role??'query';if(!['query','white-live'].includes(role))return fail('Tipo de bot inválido');
+   if(c&&c.role!==role)return fail('Este token já está cadastrado em outro modo. Use um bot exclusivo.',409);
    if(c?.enabled)return fail('Pause esse bot antes de atualizar o token',409);
    if((await existingTokens()).some(t=>t&&String(t).split(':')[0]===botId))return fail('Bot já usado por outro módulo do NEXO',409);
    const who=await tg(token,'getMe',{});if(who?.is_bot!==true||String(who.id)!==botId||!/^\w{5,64}$/.test(who.username||''))return fail('Identidade do bot não confirmada');
@@ -56,7 +60,7 @@ export async function admin214(req,env,st,existingTokens){
    if(prev?.url&&(!c||prev.url!==c.webhook&&prev.url!==c.previousWebhook))return fail('Bot vinculado a outro webhook; nenhuma troca feita',409);
    const secret=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
    // Store encrypted credentials in a paused record before the network side effect.
-   const next=normalized({...c,enabled:false,botId,username:who.username,encrypted:await seal(env,token),secret,webhook,previousWebhook:prev?.url||c?.previousWebhook||'',webhookConfirmed:false,revision:(c?.revision||0)+1});
+   const next=normalized({...c,enabled:false,role,...(role==='white-live'?{liveIdentity:crypto.randomUUID(),liveSince:0,liveTest:c?.liveTest===true,allowed:[],follow:0}:{}),botId,username:who.username,encrypted:await seal(env,token),secret,webhook,previousWebhook:prev?.url||c?.previousWebhook||'',webhookConfirmed:false,revision:(c?.revision||0)+1});
    r=change(r,next);await put(env,REG,r);
    await tg(token,'setWebhook',{url:webhook,secret_token:secret,allowed_updates:['message','callback_query'],drop_pending_updates:false,max_connections:1});
    const info=await tg(token,'getWebhookInfo',{});
@@ -66,16 +70,18 @@ export async function admin214(req,env,st,existingTokens){
   if(!c)return fail('Bot não encontrado',404);
   const next={...c,revision:c.revision+1};
   if(b.action==='configure'){
+   if(isLiveWhite2144(c))return fail('Branco ao vivo usa somente o ID do proprietário e não tem Gale.',409);
    if(!Array.isArray(b.allowed)||b.allowed.length>100||b.allowed.some(x=>!ids(x))||![0,1,2].includes(b.follow))return fail('IDs ou acompanhamento inválidos (até 100 IDs adicionais por bot)');
    return commit(change(r,{...next,allowed:[...new Set(b.allowed)],follow:b.follow}));
   }
+  if(b.action==='white-test'){if(!isLiveWhite2144(c)||typeof b.enabled!=='boolean')return fail('Modo de teste inválido');return commit(change(r,{...next,liveTest:b.enabled,liveSince:Date.now()}));}
   if(b.action==='off')return commit(change(r,{...next,enabled:false}));
   if(b.action==='on'||b.action==='verify'){
    const token=await open(env,c),info=await tg(token,'getWebhookInfo',{});
    if(info?.url!==c.webhook||!c.webhookConfirmed){await put(env,REG,change(r,{...next,enabled:false,webhookConfirmed:false}));return fail('Webhook não confirmado; recadastre o mesmo token com o bot pausado.',409);}
    if(b.action==='verify')return json(await status(env,st,r));
-   if(!ids(String((await get(env,OWNER))?.id||''))&&!c.allowed.length)return fail('Vincule o ID do proprietário no NEXO ou autorize um ID adicional',409);
-   return commit(change(r,{...next,enabled:true}));
+   if(!ids(String((await get(env,OWNER))?.id||''))&&(isLiveWhite2144(c)||!c.allowed.length))return fail('Vincule o ID do proprietário no NEXO ou autorize um ID adicional',409);
+   return commit(change(r,{...next,enabled:true,...(isLiveWhite2144(c)?{liveSince:Date.now()}: {})}));
   }
   if(b.action==='remove'){
    if(c.enabled)return fail('Pause somente esse bot antes de remover',409);
@@ -149,7 +155,7 @@ async function formationPage2142(st,item,mode,page){
 const CACHE2141='nx214/prepared/';
 const sameHead2141=(a,b)=>!!a&&!!b&&a.seq===b.seq&&a.number===b.number&&a.minute_epoch===b.minute_epoch;
 const headRef2141=r=>({seq:r.seq,number:r.number,minute_epoch:r.minute_epoch});
-const usable2141=(cache,head,mode,now=Date.now())=>cache?.version===2143&&sameHead2141(cache.head,head)&&
+const usable2141=(cache,head,mode,now=Date.now())=>cache?.version===2144&&sameHead2141(cache.head,head)&&
  (mode!=='branco'||!cache.result?.validated||cache.result.minute-now/1000>=30);
 async function readEstimate2141(st,head,mode){
  const x=await st.get(CACHE2141+mode);
@@ -170,7 +176,7 @@ async function estimate2141(env,st,s,head,mode){
  if(!s?.ready||s.lastSeq!==head.seq||s.lastAt!==head.minute_epoch||s.corpus[s.corpusLength-1]!==head.number||!recent213(head))return null;
  const result=mode==='cores'?generateColors214(s):whiteMinutes214(s);
  if(!sameHead2141(await latest213(env),head)||!recent213(head))return null;
- const x={version:2143,head:headRef2141(head),at:Date.now(),result};
+ const x={version:2144,head:headRef2141(head),at:Date.now(),result};
  await st.put(CACHE2141+mode,x);return x;
 }
 async function getShared2143(env,st,head,allowBuild=true){
@@ -218,6 +224,23 @@ export async function maintainGenerator214(env,st,live=false){
    prepared.cores=!!shared;
    if(privateActive){
     try{prepared.branco=!!(await readEstimate2141(st,current,'branco')||(s?.ready?await estimate2141(env,st,s,current,'branco'):null))}catch{prepared.branco=false;}
+   }
+   if(r.bots.some(c=>isLiveWhite2144(c)&&c.enabled)){
+    try{
+     let combined=await st.get('nx2144/prepared');
+     if(combined?.version!==2144||!sameHead2141(combined?.head,current)){
+      const minute=await readEstimate2141(st,current,'branco');
+      const index=s?.lastSeq===current.seq?s:await load213(st);
+      if(shared&&minute&&index.ready&&index.lastSeq===current.seq&&index.lastAt===current.minute_epoch&&index.corpus[index.corpusLength-1]===current.number){
+       const result=combineWhite2144(index,{forecast:shared.forecast,numbers:shared.numbers},minute.result);
+       if(sameHead2141(await latest213(env),current)&&recent213(current)){
+        combined={version:2144,head:headRef2141(current),result};await st.put('nx2144/prepared',combined);
+       }
+      }
+     }
+     await advancePrivateWhite2144(env,st,current,sameHead2141(combined?.head,current)?combined.result:null,live,async()=>(await registry214(env)).bots,
+      async(c,id,text)=>tg(await open(env,c),'sendMessage',{chat_id:id,text,disable_web_page_preview:true}));
+    }catch{await st.put('nx2144/last-error',{at:Date.now(),error:'Branco ao vivo não confirmado'});}
    }
    if(shared){
     try{await whiteAdvance2143(env,st,current,shared.forecast,shared.quality.white,live,(token,id,text)=>tg(token,'sendMessage',{chat_id:id,text,disable_web_page_preview:true}),()=>whiteToken2143(env),
@@ -271,6 +294,15 @@ export async function telegram214(req,env,st,botId){
  const ack=text=>cb?tg(token,'answerCallbackQuery',{callback_query_id:cb.id,text}):Promise.resolve();
  const edit=(text,reply_markup)=>cb?tg(token,'editMessageText',{chat_id:chat,message_id:msg.message_id,text,reply_markup}):send(text,reply_markup);
  try{
+  if(isLiveWhite2144(c)){
+   if(String(owner?.id||'')!==chat)return json({ok:true});
+   if(!cb&&/^\/(start|status)(?:\s|$)/.test(msg.text||'')){
+    if(/^\/start(?:\s|$)/.test(msg.text||''))await linkWhite2144(st,c,chat);
+    const w=await whiteLiveStatus2144(st,c,chat);
+    await send('NEXO · BRANCO AO VIVO\n'+(c.enabled?'Robô ativo':'Robô pausado no ADM')+' · '+(w.linked?'Privado confirmado':'Use /start para vincular')+'\nPróxima rodada: '+w.next.count+'/100 observações · Minutos: '+w.minute.count+'/100 observações.\nOs avisos são automáticos após validação; nenhuma previsão é garantida.');
+   }else if(cb)await ack('Este bot publica somente análises de Branco ao vivo.');
+   return json({ok:true});
+  }
   if(!allowed){if(cb)await ack('Acesso não autorizado.');else if(/^\/(start|sinais)(?:\s|$)/.test(msg.text||''))await send('Acesso restrito. Informe seu ID ao ADM NEXO: '+chat);return json({ok:true});}
   if(!c.enabled||!c.webhookConfirmed){if(cb)await ack('Gerador pausado.');else await send('Gerador pausado pelo ADM.');return json({ok:true});}
   if(!cb){if(/^\/(start|sinais)(?:\s|$)/.test(msg.text||''))await send('NEXO · Gerador inteligente\nEscolha a análise.',menu);return json({ok:true});}

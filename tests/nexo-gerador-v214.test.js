@@ -216,3 +216,39 @@ test('V214.2: reversed archival formation is independently compared, current seq
  assert.deepEqual(f.numberedSequence,p.slice(-f.length));
  assert.equal(f.numberedSequence.at(-1),13);
 });
+
+test('V214.4 independent White live role: own token, same owner, private /start verified even paused, no additional IDs or role collision',async()=>{
+ const h=fake();try{
+  const settings={botEnabled:true},whiteCfg={enabled:true};h.R2.m.set('nexo-v3/admin/settings.json',settings);h.R2.m.set('nexo-branco-vip/v1/config.json',whiteCfg);
+  assert.equal((await h.api({action:'save',token:token(aid)})).status,200);
+  assert.equal((await h.api({action:'save',token:token(aid),role:'white-live'})).status,409);
+  assert.equal((await h.api({action:'save',token:token(bid),role:'white-live'},[token(bid)])).status,409);
+  assert.equal((await h.api({action:'save',token:token(bid),role:'white-live'})).status,200);
+  let c=(await registry214(h.env)).bots.find(x=>x.botId===bid);assert.equal(c.role,'white-live');assert.equal(c.enabled,false);
+  await h.upd(bid,msg('222222222',20),c.secret);assert.ok(!h.calls.some(x=>x.method==='sendMessage'));
+  await h.upd(bid,msg(owner,21,'group'),c.secret);assert.ok(!h.calls.some(x=>x.method==='sendMessage'));
+  await h.upd(bid,msg(owner,22),c.secret);assert.match(h.calls.at(-1).body.text,/BRANCO AO VIVO/);
+  let j=await(await h.api()).json();assert.equal(j.bots.find(x=>x.botId===bid).live.linked,true);assert.ok(!JSON.stringify(j).includes(c.secret));
+  assert.equal((await h.api({action:'configure',botId:bid,allowed:['222222222'],follow:2})).status,409);
+  assert.equal((await h.api({action:'on',botId:bid})).status,200);assert.equal((await registry214(h.env)).bots.find(x=>x.botId===aid).enabled,false);
+  assert.equal((await h.api({action:'off',botId:bid})).status,200);assert.deepEqual(h.R2.m.get('nexo-v3/admin/settings.json'),settings);assert.deepEqual(h.R2.m.get('nexo-branco-vip/v1/config.json'),whiteCfg);
+  assert.equal((await h.api({action:'save',token:token(bid),role:'white-live'})).status,200);j=await(await h.api()).json();assert.equal(j.bots.find(x=>x.botId===bid).live.linked,false);
+ }finally{h.restore();}
+});
+
+test('V214.4 background prepares both analysis sources with only dedicated White bot enabled, without sending public or unvalidated reports',async()=>{
+ const h=fake(),old=Date.now,t=Math.floor(now/60)*60;
+ try{
+  Date.now=()=>1000*(t+5);
+  const {save213}=await import('../worker/src/nexo-gerador-index-v213.js'),{maintainGenerator214}=await import('../worker/src/nexo-gerador-telegram-v214.js');
+  const s=new213(),base=t-16*86400;let seq=0;
+  for(let d=0;d<16;d++)for(let i=0;i<120;i++){const b=base+d*86400+i*180,dy=new Date(b*1000).toISOString().slice(0,10);for(const [j,n] of [1,8,5,i%3===0?0:4,12,12,8,2].entries())append213(s,row(++seq,n,b+Math.floor(j/3)*60),j===0,dy);}
+  const rows=[1,8,5].map(n=>row(++seq,n,t));for(const r of rows)append213(s,r,false,new Date(t*1000).toISOString().slice(0,10));
+  s.ready=true;s.gapsReady=true;s.lastKey='indexed';await save213(h.st,s);h.R2.m.set(prefix+'latest.json',{items:rows.slice().reverse()});
+  await h.api({action:'save',token:token(bid),role:'white-live'});const c=(await registry214(h.env)).bots[0];await h.upd(bid,msg(owner,30),c.secret);await h.api({action:'on',botId:bid});
+  const before=h.calls.filter(c=>c.method==='sendMessage').length,res=await(await maintainGenerator214(h.env,h.st,true)).json();assert.equal(res.ready,true);
+  const combined=await h.st.get('nx2144/prepared');assert.equal(combined.head.seq,seq);assert.equal(combined.result.validated,true);
+  assert.equal(h.calls.filter(c=>c.method==='sendMessage').length,before);
+  assert.ok((await h.st.get('nx2144/audit')).previous);
+ }finally{Date.now=old;h.restore();}
+});
