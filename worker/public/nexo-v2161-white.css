@@ -1,0 +1,106 @@
+/* NEXO V216.1 — arte autorizada Branco Blitz, somente apresentação. */
+:root {
+  --nx215-blitz-white:url('/nexo-v216-blitz-white.png?v=216');
+  --nx215-blitz-outline:#e4e7eb;
+  --nx215-legacy-white:url('/nexo-v186-white.png?rev=b');
+  --nx215-legacy-outline:#ac3d54;
+}
+/* Escopo de jogo dinâmico; histórico de outras plataformas mantém a arte anterior. */
+html body[data-nx174-page="adm"]:not(.nx-brabet72),
+html body[data-nx174-page="white"]:not(.nx-brabet72),
+html body.n67:has(#n67-history[data-nexo-game="blitz-double"]:not([hidden])),
+html body.n67:not(:has(#n67-history[data-nexo-game]:not([hidden]))),
+html body #n67-history[data-nexo-game="blitz-double"],
+html body .nexo-recent-preview[data-game="blitz-double"] {
+  --nx186-branco:var(--nx215-blitz-white);
+  --nx186-outline:var(--nx215-blitz-outline);
+  --nx186-white-size:116%;
+  --nx186-white-view:inset(6.3% 5.8% 5.4% 5.8%);
+}
+/* Não propagar o tema Blitz para um painel Brabet dentro de uma tela geral. */
+html body :is([data-game="brabet-double"],[data-game-id="brabet-double"],
+              [data-nexo-game="brabet-double"],.nx-brabet72),
+html body img[src$="/nexo-brabet-branco-v1.png"] {
+  --nx186-branco:var(--nx215-legacy-white);
+  --nx186-outline:var(--nx215-legacy-outline);
+  --nx186-white-size:67%;
+  --nx186-white-view:none;
+}
+
+/* V216.1: camada de dimensao sobre os seletores V186 originais. */
+html body :is(.n67-stone-tile.n67-stone-white,
+  .n67-latest-tile.n67-stone-white,
+  .nexo-blitz-v5-white,
+  .nexo-v7-white,
+  .nexo-blitz-white,
+  .v6-stone.white:not(:has(> .nexo-blitz-tile)),
+  .v12-ball.white:not(:has(.nexo-blitz-tile)),
+  .v17-stone.white:not(:has(.nexo-blitz-tile)),
+  .v11-stone.white:not(:has(.nexo-blitz-tile)),
+  .v11-stone-box.white:not(:has(.nexo-blitz-tile)),
+  .v12-stone-white:not(:has(.nexo-blitz-tile)),
+  .wh14-chip.white,
+  .wh14-whiteball,
+  .pattern-pill.white:not(:has(.nexo-blitz-tile)),
+  .nx153-stone.white,
+  .nxr-tile.nxr-white,
+  .nxv7-stone.white,
+  .nx108-demo-white,
+  .ball.white,
+  .nx1615-belt > .nx1615-stone:nth-child(15n+4),
+  .nx5-white .nx5-circle,
+  .nx151-stone[aria-label^="Pedra 0,"],
+  #stones .stone.white:not(:has(.nexo-blitz-tile)),
+  #pattern-palette [data-stone="white"]:not(:has(.nexo-blitz-tile)),
+  .builder-palette .stone.white:not(:has(.nexo-blitz-tile)),
+  .balls .stone.white > .circle:not(:has(.nexo-blitz-tile)),
+  .nexo-blitz-png:has(> img:is([src$="/blitz_branco_raio.png"],[src$="/blitz_cor_branco_sem_numero.png"],[src$="/pedras-v19/00.png"],[src$="/cor_white.png"]))):not(#n67-history,#n67-start,#shell) {
+  background-size:var(--nx186-white-size,67%) auto!important;
+}
+html body img:is([src$="/blitz_branco_raio.png"],[src$="/blitz_cor_branco_sem_numero.png"],[src$="/pedras-v19/00.png"],[src$="/cor_white.png"],[src$="/nexo-pro-white.png"],[src$="/nexo-brabet-branco-v1.png"]),
+html body img:is([src$="/nexo-brand-v1-192.png"],[src$="/nexo-v135-icon-192.png"],[src$="/nexo-v130-icon-192.png"],[src$="/nexo-v1619-icon-192.png"]) {
+  object-view-box:var(--nx186-white-view,none);
+}
+/* O histórico recente possui CSS próprio: o símbolo central deve ser único. */
+html body .nexo-recent-preview[data-game="blitz-double"] .n67-stone-tile.n67-stone-white,
+html body #n67-history[data-nexo-game="blitz-double"] :is(.n67-stone-tile.n67-stone-white,.n67-latest-tile.n67-stone-white) {
+  background:#fcfcfc var(--nx215-blitz-white) center/116% auto no-repeat!important;
+  border-color:var(--nx215-blitz-outline)!important;
+  color:transparent!important;
+}
+html body .nexo-recent-preview[data-game="blitz-double"] .n67-stone-tile.n67-stone-white::after,
+html body #n67-history[data-nexo-game="blitz-double"] :is(.n67-stone-tile.n67-stone-white,.n67-latest-tile.n67-stone-white)::after {
+  content:none!important;display:none!important;
+}
+html body .nexo-recent-preview[data-game="blitz-double"] .n67-stone-tile.n67-stone-white > :is(.n67-circle,.n67-white-bolt,svg,img) {
+  visibility:hidden!important;
+}
+/* O editor semanal recebe o jogo real do seu renderizador, não da tela pai. */
+html body #nx189-week .nx189-stone.nx189-white[data-nx215-game="blitz-double"],
+html body #nx206-panel .nx206-stone[data-color="white"] {
+  background:#fcfcfc var(--nx215-blitz-white) center/116% auto no-repeat!important;
+  border-color:var(--nx215-blitz-outline)!important;
+  color:transparent!important;text-shadow:none!important;
+}
+html body #nx189-week .nx189-stone.nx189-white[data-nx215-game="blitz-double"] > .nx189-zero {
+  visibility:hidden!important;
+}
+/* Ícone de navegação, incluindo telas Brabet que têm o atalho para Blitz. */
+html body .v5-dock-icon[data-nx179="BLITZ BRANCO"] {
+  background:#fcfcfc var(--nx215-blitz-white) center/116% auto no-repeat!important;
+  border:1px solid var(--nx215-blitz-outline)!important;
+  border-radius:12%!important;box-sizing:border-box!important;
+}
+html body .v5-dock-icon[data-nx179="BLITZ BRANCO"] > :is(svg,img) {
+  visibility:hidden!important;
+}
+/* White Show: não interfere em reprodução, animação ou gatilho de resultado. */
+html body.n67:has(#n67-history[data-nexo-game="blitz-double"]:not([hidden]))
+#nx180-white-show > div > div:first-child {
+  background:#fcfcfc var(--nx215-blitz-white) center/116% auto no-repeat!important;
+  color:transparent!important;text-shadow:none!important;
+}
+/* O arquivo aprovado permanece intacto. A margem externa escura é recortada
+   por CSS no fundo e, nos elementos img, pela janela de visualização.
+   O enfeite sazonal ::before permanece livre. */
+
