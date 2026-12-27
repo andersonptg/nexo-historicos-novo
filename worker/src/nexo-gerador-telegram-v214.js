@@ -1,5 +1,5 @@
 // V214: one central registry, individual bot credentials and webhook/delivery namespaces.
-import {maintain213,latest213,recent213,valid213} from './nexo-gerador-index-v213.js';
+import {maintain213,latest213,recent213,valid213,load213} from './nexo-gerador-index-v213.js';
 import {generateColors214,whiteMinutes214,label214} from './nexo-gerador-modelo-v214.js';
 const LEGACY='nexo-gerador-v213/config.json',REG='nexo-gerador-v214/registry.json',OWNER='nexo-v3/telegram/owner.json',STATUS='nx213/status',PREFIX='nexo-v1/games/blitz-double/';
 export const HOOK214='/api/telegram/gerador-v214/',OLDHOOK214='/api/telegram/gerador-v213';
@@ -95,29 +95,58 @@ export async function publicHook214(req,env){
  return stub.fetch('https://nexo.internal/v214/telegram/'+c.botId,{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':c.secret},body});
 }
 const menu={inline_keyboard:[[{text:'🟠⚫ CORES',callback_data:'nx214:cores'},{text:'⚪ BRANCO',callback_data:'nx214:branco'}]]};
-const go=(mode,track=false)=>({inline_keyboard:[[{text:'Gerar análise',callback_data:'nx214:generate:'+mode}],...(track?[[{text:'Acompanhar resultado',callback_data:'nx214:track:'+mode}]]:[]),[{text:'Voltar',callback_data:'nx214:menu'}]]});
+const go=(mode,track=false,formation=false)=>({inline_keyboard:[[{text:'Gerar análise',callback_data:'nx214:generate:'+mode}],...(track?[[{text:'Acompanhar resultado',callback_data:'nx214:track:'+mode}]]:[]),...(formation?[[{text:'Ver formação completa',callback_data:'nx214:formation:'+mode+':0'}]]:[]),[{text:'Voltar',callback_data:'nx214:menu'}]]});
 const pct=v=>Number.isFinite(v)?(100*v).toFixed(2).replace('.',',')+'%':'—';
 const fmt=t=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(t*1000);
 const names={red:'🟠 Laranja',black:'⚫ Preto',white:'⚪ Branco'};
 const stone=n=>n==='…'?'…':typeof n==='number'?(n===0?'⚪':n<=7?'🟠':'⚫')+n:({red:'🟠',black:'⚫',white:'⚪'}[n]||'');
 const stones=ns=>(ns||[]).map(stone).join(' ');
+const latestText2142=r=>'Última pedra confirmada: '+stone(r.number)+' · '+fmt(r.minute_epoch)+' · rodada #'+r.seq;
+function formationText2142(f){
+ const seq=f.numberedSequence||f.sequence;
+ if(!seq?.length)return 'Sem formação contínua confirmada.';
+ const label=f.total>0?'Formação atual ('+f.length+' pedras, antiga → recente)':'Pedras recentes (sem correspondência suficiente)';
+ return label+':\n'+stones(seq)+(f.sequenceAbbreviated?'\nTrecho inicial e final; abra a formação completa para todas as pedras.':'');
+}
+function methodText2142(f){
+ const ms=f.methods||[];
+ if(!ms.length)return '';
+ return 'Métodos comparados · maior formação encontrada:\n'+ms.map(m=>label214(m.method)+': '+(m.incomplete?'análise incompleta':m.observedLength?m.observedLength+' pedras · '+m.observedTotal+' ocorrências':'sem correspondência')).join('\n');
+}
 export function colorText214(g,r,follow){
- const f=g.forecast,head='NEXO · CORES\nÚltima rodada: '+fmt(r.minute_epoch)+' · #'+r.seq;
+ const f=g.forecast,head='NEXO · CORES / BRANCO\n'+latestText2142(r);
  if(!f)return head+'\nFormação insuficiente. Sem estimativa.';
- const p=(f.colors||[]).map(x=>names[x.color]+' '+Number(x.estimated??x.percentage??0).toFixed(2).replace('.',',')+'%').join('\n');
- const numbers=g.numbers?g.numbers.slice().sort((a,b)=>b.estimated-a.estimated||a.number-b.number).map(x=>x.number+' · '+pct(x.estimated)+' (n='+x.count+')').join('\n'):'Sem distribuição confirmada dos números.';
- return [head,f.validated&&f.target?'Liderança histórica validada: '+names[f.target]:'Sem previsão validada para esta formação.',f.sequence?.length?'Formação: '+stones(f.sequence):'',label214(f.method)+' · '+(f.length||0)+' pedras · '+(f.total||0)+' registros observados',(f.validated?'Estimativas de cores (aprendizado):\n':'Distribuição histórica / referência (sem previsão validada):\n')+p,'Distribuição descritiva dos números · não validados individualmente:\n'+numbers,'Amostras sem sobreposição: '+(f.trainTotal||0)+' aprendizado / '+(f.validationTotal||0)+' teste','Acompanhamento observacional: '+(follow+1)+' rodada(s), sem recomendação de repetir aposta.','Frequência histórica não garante a próxima rodada.'].filter(Boolean).join('\n\n');
+ const ranked=[...(f.colors||[])].sort((a,b)=>(b.estimated??b.percentage??0)-(a.estimated??a.percentage??0));
+ const top=ranked[0],second=ranked[1],tie=!!top&&!!second&&Math.abs((top.estimated??top.percentage)-(second.estimated??second.percentage))<0.005;
+ const p=ranked.map(x=>names[x.color]+' '+Number(x.estimated??x.percentage??0).toFixed(2).replace('.',',')+'%'+(x.percentage!=null?' · '+x.count+' ocorrências':'')).join('\n');
+ const numbers=g.numbers?g.numbers.slice().sort((a,b)=>b.estimated-a.estimated||a.number-b.number).map(x=>stone(x.number)+' · '+pct(x.estimated)+' (n='+x.count+')').join('\n'):'Sem distribuição confirmada dos números.';
+ const lead=f.validated&&f.target?'Maior estimativa histórica validada: '+names[f.target]+' · '+Number(ranked.find(x=>x.color===f.target)?.estimated??0).toFixed(2).replace('.',',')+'%':
+  tie?'Empate na referência; sem previsão validada.':top?'Maior estimativa histórica (não validada): '+names[top.color]+' · '+Number(top.estimated??top.percentage??0).toFixed(2).replace('.',',')+'%':'Sem previsão validada para esta formação.';
+ return [head,formationText2142(f),f.method?'Método selecionado: '+label214(f.method)+' · '+f.length+' pedras · '+(f.total||0)+' registros observados':'Nenhum método com correspondência suficiente',lead,(f.total>0?'Estimativas de cores (aprendizado):\n':'Referência geral (sem padrão histórico):\n')+p,methodText2142(f),'Distribuição descritiva dos números · não validados individualmente:\n'+numbers,'Amostras sem sobreposição: '+(f.trainTotal||0)+' aprendizado / '+(f.validationTotal||0)+' teste','Acompanhamento observacional: '+(follow+1)+' rodada(s).','Frequência histórica não garante a próxima rodada.'].filter(Boolean).join('\n\n');
 }
 export function whiteText214(f,r){
- const head='NEXO · BRANCO\nÚltima rodada: '+fmt(r.minute_epoch)+' · #'+r.seq;
- if(!f?.validated||f.target!=='white')return head+'\n\nSem minuto validado. '+(f?.reason||'Amostra insuficiente.');
- return [head,'⚪ Minuto histórico candidato: '+fmt(f.minute),'Formação: '+stones(f.sequence),label214(f.method)+' · '+f.length+' pedras','Estimativa histórica de ao menos um zero nesse minuto: '+pct(f.estimated),'Referência geral: '+pct(f.baseline),'Teste sem janelas sobrepostas: '+f.testHits+'/'+f.testTotal,'Horário de Brasília. Sem garantia de resultado.'].join('\n\n');
+ const head='NEXO · BRANCO\n'+latestText2142(r);
+ if(!f?.validated||f.target!=='white')return [head,f?.numberedSequence?formationText2142(f):'', 'Sem minuto validado. '+(f?.reason||'Amostra insuficiente.')].filter(Boolean).join('\n\n');
+ return [head,'⚪ Minuto histórico candidato: '+fmt(f.minute),formationText2142(f),label214(f.method)+' · '+f.length+' pedras','Estimativa histórica de ao menos um zero nesse minuto: '+pct(f.estimated),'Referência geral: '+pct(f.baseline),'Teste sem janelas sobrepostas: '+f.testHits+'/'+f.testTotal,'Horário de Brasília. Sem garantia de resultado.'].join('\n\n');
+}
+async function formationPage2142(st,item,mode,page){
+ const ref=item?.formation;
+ if(!ref||!Number.isSafeInteger(ref.length)||ref.length<2||!Number.isSafeInteger(page)||page<0)return null;
+ const s=await load213(st),start=ref.end-ref.length,size=80;
+ const pages=Math.ceil(ref.length/size);
+ if(!ref.generation||s.generation!==ref.generation||start<0||ref.end>s.corpusLength||page>=pages)return null;
+ const lo=start+page*size,hi=Math.min(ref.end,lo+size),ns=Array.from(s.corpus.subarray(lo,hi));
+ if(ns.some(n=>!Number.isInteger(n)||n<0||n>14))return null;
+ const nav=[];
+ if(page>0)nav.push({text:'Anterior',callback_data:'nx214:formation:'+mode+':'+(page-1)});
+ if(page+1<pages)nav.push({text:'Próxima',callback_data:'nx214:formation:'+mode+':'+(page+1)});
+ return {text:'NEXO · FORMAÇÃO ORIGINAL #' + item.seq + '\n'+(lo-start+1)+'–'+(hi-start)+' de '+ref.length+' pedras · página '+(page+1)+'/'+pages+'\n\n'+stones(ns)+'\n\nOrdem cronológica – mais antiga para mais recente.',markup:{inline_keyboard:[...(nav.length?[nav]:[]),[{text:'Gerar análise',callback_data:'nx214:generate:'+mode}],[{text:'Acompanhar resultado',callback_data:'nx214:track:'+mode}],[{text:'Voltar',callback_data:'nx214:menu'}]]}};
 }
 // V214.1: keep the independently indexed archive and both estimates warm.
 const CACHE2141='nx214/prepared/';
 const sameHead2141=(a,b)=>!!a&&!!b&&a.seq===b.seq&&a.number===b.number&&a.minute_epoch===b.minute_epoch;
 const headRef2141=r=>({seq:r.seq,number:r.number,minute_epoch:r.minute_epoch});
-const usable2141=(cache,head,mode,now=Date.now())=>cache?.version===2141&&sameHead2141(cache.head,head)&&
+const usable2141=(cache,head,mode,now=Date.now())=>cache?.version===2142&&sameHead2141(cache.head,head)&&
  (mode!=='branco'||!cache.result?.validated||cache.result.minute-now/1000>=30);
 async function readEstimate2141(st,head,mode){
  const x=await st.get(CACHE2141+mode);
@@ -138,7 +167,7 @@ async function estimate2141(env,st,s,head,mode){
  if(!s?.ready||s.lastSeq!==head.seq||s.lastAt!==head.minute_epoch||s.corpus[s.corpusLength-1]!==head.number||!recent213(head))return null;
  const result=mode==='cores'?generateColors214(s):whiteMinutes214(s);
  if(!sameHead2141(await latest213(env),head)||!recent213(head))return null;
- const x={version:2141,head:headRef2141(head),at:Date.now(),result};
+ const x={version:2142,head:headRef2141(head),at:Date.now(),result};
  await st.put(CACHE2141+mode,x);return x;
 }
 export async function maintainGenerator214(env,st){
@@ -208,11 +237,17 @@ export async function telegram214(req,env,st,botId){
   if(['nx214:cores','nx214:branco','nx214:menu'].includes(action)){
    await ack('Seleção atualizada');const mode=action.split(':')[1];await edit(mode==='menu'?'Escolha a análise.':mode.toUpperCase()+'\nToque em Gerar análise após uma rodada confirmada.',mode==='menu'?menu:go(mode,true));return json({ok:true});
   }
+  const pageMatch=/^nx214:formation:(cores|branco):(\d{1,7})$/.exec(action);
+  if(pageMatch){
+   await ack('Consultando formação…');const mode=pageMatch[1],runs=await st.get(runsKey)||{};
+   const page=await formationPage2142(st,runs[chat+':'+mode],mode,Number(pageMatch[2]));
+   await edit(page?.text||'Formação original indisponível. Gere uma nova análise.',page?.markup||go(mode,true));return json({ok:true});
+  }
   const match=/^nx214:(generate|track):(cores|branco)$/.exec(action);
   if(!match){await ack('Comando não reconhecido');return json({ok:true});}
   await ack('Consultando histórico confirmado…');
   const mode=match[2],key=chat+':'+mode;let runs=await st.get(runsKey)||(c.legacy?await st.get('nx213/requests'):null)||{},last=runs[key];
-  if(match[1]==='track'){await edit(last?await track214(env,last,mode):'Nenhuma análise anterior neste modo.',go(mode,true));return json({ok:true});}
+  if(match[1]==='track'){await edit(last?await track214(env,last,mode):'Nenhuma análise anterior neste modo.',go(mode,true,(last?.formation?.length||0)>120));return json({ok:true});}
   const head=await latest213(env);
   if(!recent213(head)){await edit('Histórico atrasado ou indisponível. Aguarde uma rodada confirmada.',go(mode,true));return json({ok:true});}
   // Fast path: no archive reads/writes or recalculation for the already prepared head.
@@ -235,10 +270,10 @@ export async function telegram214(req,env,st,botId){
   const f=mode==='cores'?result.forecast:result,target=f?.validated?f.target:null;
   if(!repeated){
    runs=Object.fromEntries(Object.entries(runs).filter(([k,v])=>Date.now()-v.at<86400000).slice(-300));
-   runs[key]={seq:head.seq,at:Date.now(),target,minute:mode==='branco'&&target==='white'?f.minute:null,follow:c.follow};await st.put(runsKey,runs);
-  }else if(mode==='branco'&&last.minute!==(target==='white'?f.minute:null)){
-   await edit('Esta rodada já foi analisada. Acompanhe o minuto original ou aguarde a próxima.',go(mode,true));return json({ok:true});
+   runs[key]={seq:head.seq,at:Date.now(),target,minute:mode==='branco'&&target==='white'?f.minute:null,follow:c.follow,formation:f?.sequenceRef||null};await st.put(runsKey,runs);
+  }else if(last.target!==target||mode==='branco'&&last.minute!==(target==='white'?f.minute:null)){
+   await edit('Esta rodada já foi analisada. Acompanhe o resultado original ou aguarde a próxima.',go(mode,true));return json({ok:true});
   }
-  await edit((repeated?'Esta rodada já foi analisada · mesma consulta.\n\n':'')+(mode==='cores'?colorText214(result,head,repeated?last.follow:c.follow):whiteText214(result,head)),go(mode,true));return json({ok:true});
+  await edit((repeated?'Esta rodada já foi analisada · mesma consulta.\n\n':'')+(mode==='cores'?colorText214(result,head,repeated?last.follow:c.follow):whiteText214(result,head)),go(mode,true,!!(f?.sequenceAbbreviated&&(repeated?last.formation?.generation:f.sequenceRef?.generation))));return json({ok:true});
  }catch{try{if(cb)await edit('Não foi possível confirmar a análise agora. Tente novamente.',menu);else await send('Não foi possível confirmar a análise agora.');}catch{}return json({ok:true,unconfirmed:true});}
 }

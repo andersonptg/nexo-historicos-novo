@@ -167,3 +167,52 @@ test('V214.1: source persistence wakes the isolated generator; cron remains fall
  assert.match(s,/await storage\.delete\(key\);\s*if\(plan\.rows\.length&&typeof this\.state\.waitUntil==='function'\)this\.state\.waitUntil\(cronGenerator214/);
  assert.match(s,/async scheduled\(event,env,ctx\)\{\s*ctx\.waitUntil\(cronGenerator214/);
 });
+
+test('V214.2: private next-stone analysis can validate white; public Cores still excludes white',()=>{
+ const s=newIndex206();let seq=0;const pattern=[1,8,2,9,4,13,6];
+ for(let day=16;day>=1;day--)for(let i=0;i<24;i++)for(const [j,n] of [...pattern,0].entries())observe206(s,row(++seq,n,now-20-day*86400),j===0);
+ for(const [j,n] of pattern.entries())observe206(s,row(++seq,n,now-20),j===0);
+ const g=generateColors214(s),f=g.forecast;
+ assert.equal(f.target,'white');assert.equal(f.validated,true);assert.equal(f.length,pattern.length);
+ assert.deepEqual(f.numberedSequence,pattern);
+ assert.ok(f.colors.find(v=>v.color==='white').estimated>Math.max(...f.colors.filter(v=>v.color!=='white').map(v=>v.estimated)));
+ assert.notEqual(forecast214(s).target,'white');
+ const report=colorText214(g,row(s.lastSeq,6),2);
+ assert.match(report,/Última pedra confirmada: 🟠6/);
+ assert.match(report,/🟠1 ⚫8 🟠2 ⚫9 🟠4 ⚫13 🟠6/);
+ assert.match(report,/Maior estimativa histórica validada: ⚪ Branco/);
+ for(const m of ['Repetição de números','Espelhamento de números','Repetição de cores','Espelhamento de cores','Número inicial + cores','Número inicial + cores espelhadas'])assert.ok(report.includes(m),m);
+ assert.ok(report.length<4096);
+});
+test('V214.2: a genuinely longer formation is displayed with original numbers, even for projected color matching',()=>{
+ const s=newIndex206();let seq=0;
+ const pattern=[1,9,3,12,7,8,2,11,0,4,13];
+ for(let day=16;day>=1;day--)for(let i=0;i<24;i++)for(const [j,n] of [...pattern,5].entries())observe206(s,row(++seq,n,now-20-day*86400),j===0);
+ for(const [j,n] of pattern.entries())observe206(s,row(++seq,n,now-20),j===0);
+ const {forecast:f}=generateColors214(s);
+ assert.ok(f.validated);assert.ok(f.length>3);assert.deepEqual(f.numberedSequence,pattern.slice(-f.length));assert.equal(f.numberedSequence.at(-1),13);
+});
+test('V214.2: paginated formation retains exact previously indexed numbers; private report is not a new prediction',async()=>{
+ const h=fake();try{
+  const {save213}=await import('../worker/src/nexo-gerador-index-v213.js');
+  const s=new213(),t=Math.floor(now/60)*60,nums=Array.from({length:190},(_,i)=>i%15);
+  for(const [i,n] of nums.entries())append213(s,row(i+1,n,t),false,'2026-12-27');
+  await save213(h.st,s);
+  await h.api({action:'save',token:token(aid)});await h.api({action:'on',botId:aid});const c=(await registry214(h.env)).bots[0];
+  const original={seq:190,at:Date.now(),target:'white',follow:0,formation:{generation:s.generation,end:s.corpusLength,length:190}};
+  await h.st.put('nx214/runs/'+aid,{[owner+':cores']:original});
+  await h.upd(aid,cb(200,'nx214:formation:cores:0'),c.secret);assert.match(h.calls.at(-1).body.text,/1–80 de 190/);
+  await h.upd(aid,cb(201,'nx214:formation:cores:2'),c.secret);assert.match(h.calls.at(-1).body.text,/161–190 de 190/);
+  assert.deepEqual((await h.st.get('nx214/runs/'+aid))[owner+':cores'],original);
+  await h.upd(aid,cb(202,'nx214:formation:cores:3'),c.secret);assert.match(h.calls.at(-1).body.text,/indisponível/);
+ }finally{h.restore();}
+});
+test('V214.2: reversed archival formation is independently compared, current sequence remains in real chronological order',()=>{
+ const s=newIndex206();let seq=0,p=[1,8,0,11,4,12,5,13];
+ for(let d=16;d>=1;d--)for(let i=0;i<24;i++)for(const [j,n] of [6,...p.slice().reverse()].entries())observe206(s,row(++seq,n,now-20-d*86400),j===0);
+ for(const [j,n] of p.entries())observe206(s,row(++seq,n,now-20),j===0);
+ const f=generateColors214(s).forecast;
+ assert.equal(f.methods.find(m=>m.method==='numberMirror').observedLength,p.length);
+ assert.deepEqual(f.numberedSequence,p.slice(-f.length));
+ assert.equal(f.numberedSequence.at(-1),13);
+});

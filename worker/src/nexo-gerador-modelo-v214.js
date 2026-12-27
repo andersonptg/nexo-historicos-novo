@@ -91,10 +91,20 @@ export function whiteMinutes214(s,now=Date.now(),budget=3000000){
  const f=candidates[0];if(!f)return {...empty,reason:'Nenhum minuto superou a referência de aprendizado'};
  const testLoss=loss(f.learned,f.testHits,f.testTotal),baseLoss=loss(f.baseline,f.testHits,f.testTotal);
  const validated=f.testTotal>=minV&&f.testDays>=3&&f.testHits>=3&&lower214(f.testHits,f.testTotal)>f.baseline&&testLoss<baseLoss&&f.estimated>f.baseline;
- const seq=[];for(let i=Math.max(n-f.length,n-32);i<n;i++)seq.push(s.corpus[i]);return {...f,sequence:seq,validated,target:validated?'white':null,testLoss,baseLoss,reason:validated?'Minuto passou no teste histórico; sem garantia':'Minuto não confirmado nos dias reservados'};
+ const seq=[];for(let i=Math.max(n-f.length,n-32);i<n;i++)seq.push(s.corpus[i]);return {...f,sequence:seq,...numberedFormation2142(s,f.length),validated,target:validated?'white':null,testLoss,baseLoss,reason:validated?'Minuto passou no teste histórico; sem garantia':'Minuto não confirmado nos dias reservados'};
+}
+export function numberedFormation2142(s,length){
+ const end=s?.corpusLength||0;
+ if(!Number.isSafeInteger(length)||length<2||length>Math.min(end,s.runLength||0))return {};
+ // Preserve the exact newest suffix in chronological order regardless of the matching projection.
+ const start=end-length,limit=120;
+ const numberedSequence=length<=limit?Array.from(s.corpus.subarray(start,end)):
+  [...s.corpus.subarray(start,start+60),'…',...s.corpus.subarray(end-60,end)];
+ return {numberedSequence,sequenceRef:{generation:s.generation||null,end,length},sequenceAbbreviated:length>limit};
 }
 export function generateColors214(s){
- const f=forecast214(s),counts=f?.numberCounts,train=f?.trainNumberCounts;
+ const raw=forecast214(s,Infinity,1800000,{allowWhite:true,privateReport:true});
+ const f=raw?{...raw,...numberedFormation2142(s,raw.length)}:null,counts=f?.numberCounts,train=f?.trainNumberCounts;
  if(!counts||!train||!f.total||counts.reduce((a,b)=>a+b,0)!==f.total)return {forecast:f,numbers:null};
  const byColor=[0,0,0];train.forEach((v,n)=>byColor[C(n)]+=v);
  return {forecast:f,numbers:counts.map((v,n)=>({number:n,count:v,observed:v/f.total,estimated:f.probabilities[C(n)]*(train[n]+1)/(byColor[C(n)]+(n===0?1:7))}))};
