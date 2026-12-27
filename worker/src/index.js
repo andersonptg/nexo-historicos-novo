@@ -1,3 +1,4 @@
+import {publicAnalytics219} from './nexo-public-analytics-v219.js';
 import {HOOK214,OLDHOOK214,stub214,publicHook214,telegram214,maintainGenerator214,cronGenerator214,sharedAutoRequest2143} from './nexo-gerador-telegram-v214.js';
 import {mode206} from './nexo-stat206.js';
 import {stat206Job,stat206Maintenance} from './adm.js';
@@ -525,6 +526,7 @@ export default {
      })));
      return out({games,checked_at:now()});
    }
+   if(path.startsWith('/api/analytics-v219/'))return await publicAnalytics219(request,env);
    // NEXO_DAY_V129: read the entire existing daily archive. No ingestion or signals.
    if(path==='/api/history-day-v129'){
      if(request.method!=='GET')return out({error:'Metodo invalido'},405);
