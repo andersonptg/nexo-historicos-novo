@@ -1,0 +1,52 @@
+/* NEXO V217 · independent visual overrides; original V186 and V216.1 intact. */
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind] {--nx217-accent:#aebcfa;--nx217-symbol:none;min-width:84px;align-items:center!important;justify-content:center!important;text-align:center!important;}
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind="home"]{--nx217-accent:#b69cff;--nx217-symbol:url('/nexo-v217-icons/home.svg')}
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind="vip"]{--nx217-accent:#46d6b0;--nx217-symbol:url('/nexo-v217-icons/vip.svg')}
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind="blitz-colors"],html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind="blitz-white"]{--nx217-accent:#f5c545}
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind="brabet-colors"],html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind="brabet-white"]{--nx217-accent:#ff5577}
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind="brabet-white"]{--nx217-symbol:url('/nexo-v217-icons/brabet-white.svg')}
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind="stat"]{--nx217-accent:#49d9f3;--nx217-symbol:url('/nexo-v217-icons/stat.svg')}
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind="patterns"]{--nx217-accent:#a889ff;--nx217-symbol:url('/nexo-v217-icons/patterns.svg')}
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind="media"]{--nx217-accent:#8dc6ff;--nx217-symbol:url('/nexo-v217-icons/media.svg')}
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind="themes"]{--nx217-accent:#f5cd7b;--nx217-symbol:url('/nexo-v217-icons/themes.svg')}
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind="history"]{--nx217-accent:#53d5d1;--nx217-symbol:url('/nexo-v217-icons/history.svg')}
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind] .v5-dock-icon {position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:3px!important;width:50px!important;height:38px!important;min-width:50px!important;max-width:50px!important;min-height:38px!important;max-height:38px!important;border:0!important;border-radius:11px!important;background:transparent!important;box-shadow:none!important;overflow:visible!important;padding:0!important;}
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind] .v5-dock-icon > * {display:none!important}
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind] .v5-dock-icon::before {content:""!important;position:static!important;display:block!important;inset:auto!important;transform:none!important;width:29px!important;height:29px!important;border:0!important;background:var(--nx217-accent)!important;mask:var(--nx217-symbol) center/contain no-repeat;-webkit-mask:var(--nx217-symbol) center/contain no-repeat;opacity:1!important;filter:none!important}
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind] .v5-dock-icon::after {content:none!important}
+html body #v5-dock#v5-dock .v5-dock-item:is([data-nx217-kind="blitz-colors"],[data-nx217-kind="brabet-colors"]) .v5-dock-icon::before,
+html body #v5-dock#v5-dock .v5-dock-item:is([data-nx217-kind="blitz-colors"],[data-nx217-kind="brabet-colors"]) .v5-dock-icon::after{
+ mask:none!important;-webkit-mask:none!important;position:static!important;display:grid!important;place-items:center!important;inset:auto!important;transform:none!important;width:23px!important;height:29px!important;border-radius:6px!important;font:700 11px/1 system-ui,sans-serif!important;box-sizing:border-box!important;opacity:1!important;color:#fff!important;
+}
+html body #v5-dock#v5-dock .v5-dock-item:is([data-nx217-kind="blitz-colors"],[data-nx217-kind="brabet-colors"]) .v5-dock-icon::before{content:"11"!important;background:#26313f!important;border:1px solid #8793a5!important}
+html body #v5-dock#v5-dock .v5-dock-item:is([data-nx217-kind="blitz-colors"],[data-nx217-kind="brabet-colors"]) .v5-dock-icon::after{content:"4"!important;background:var(--nx217-accent)!important;border:1px solid #ffffff55!important;color:#191927!important}
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind="blitz-white"] .v5-dock-icon::before{mask:none!important;-webkit-mask:none!important;background:#fff url('/nexo-v216-blitz-white.png?v=216') center/100% auto no-repeat!important;border-radius:7px!important;width:34px!important;height:34px!important}
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind]:is([aria-current="page"],.active,.is-active){border-color:var(--nx217-accent)!important;box-shadow:inset 0 0 16px color-mix(in srgb,var(--nx217-accent) 14%,transparent)!important}
+html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind]:focus-visible{outline:2px solid var(--nx217-accent)!important;outline-offset:-3px}
+@media(min-width:1000px) and (orientation:landscape){html body #v5-dock{max-width:none!important;overflow-x:auto!important;justify-content:safe center!important}html body #v5-dock#v5-dock .v5-dock-item[data-nx217-kind]{flex:1 1 84px!important;max-width:152px!important}}
+/* Brand supplied by the project owner: use the existing approved asset; no built-in black backdrop. */
+html body img[data-nx217-replaced="1"]{display:none!important}
+html body .nx217-brand {display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:clamp(5px,1vw,10px);background:transparent!important;border:0!important;box-shadow:none!important;max-width:100%;flex:none;white-space:nowrap;color:#fff;z-index:1;position:relative}
+html body .nx217-brand-mark {display:block!important;width:var(--nx217-mark-size,clamp(27px,5vw,48px));aspect-ratio:1;flex:none;border-radius:22%;background:#f2c645 url('/nexo-v216-blitz-white.png?v=216') center/273% auto no-repeat!important}
+html body .nx217-brand-word {display:flex;align-items:center;gap:.24em;font:900 clamp(17px,3.4vw,32px)/1 system-ui,sans-serif;letter-spacing:-.045em;color:inherit;text-shadow:0 1px 5px #0004}
+html body .nx217-brand-word b{font:inherit;color:#f1c645;letter-spacing:-.04em}
+html[data-nexo-theme="light"] body .nx217-brand,html[data-theme="light"] body .nx217-brand,html body:is(.npro-light,.light,.theme-light,[data-theme="light"]) .nx217-brand{color:#172132}
+html[data-nexo-theme="light"] body .nx217-brand-word b,html[data-theme="light"] body .nx217-brand-word b{color:#846000}
+html body :is(#n67-brand,.n67-brand,.compact-brand,.brand,.nx70-brand,.fv-brand,.logo):has(>.nx217-brand){background:transparent!important;box-shadow:none!important}
+html body #nx1742-splash .nx186-splash-logo{background:transparent!important;display:grid!important;place-items:center!important}
+html body #nx1742-splash .nx186-splash-logo .nx217-brand {color:#fff!important}
+/* New Year's theme only. No new polling, sound or per-stone effect. */
+html[data-nx107="ano2027"] body .nx108-landscape{--nx108-scene:url('/nexo-v217-reveillon.webp?v=217')!important;background-image:linear-gradient(180deg,#070c16a0,#070c16b8),url('/nexo-v217-reveillon.webp?v=217')!important;background-size:cover!important;background-position:center!important}
+html[data-nx107="ano2027"] body .nx107-banner{background:linear-gradient(90deg,#0a101a70,#070a16a0,#0a101a70),url('/nexo-v217-reveillon.webp?v=217') center 43%/cover no-repeat!important;min-height:clamp(100px,15vw,185px)!important;border:1px solid #e5c07880!important;position:relative!important;isolation:isolate;overflow:hidden!important;display:flex!important;align-items:center!important;justify-content:center!important;flex-direction:column!important;gap:8px!important;text-align:center!important}
+html[data-nx107="ano2027"] body .nx107-banner::before,html[data-nx107="ano2027"] body .nx107-banner::after{content:none!important}
+html[data-nx107="ano2027"] body .nx107-banner :is(.nx107-kicker,.nx107-title){opacity:1!important;visibility:visible!important;position:relative!important;z-index:2!important;color:#fff5df!important;text-shadow:0 2px 12px #000!important}
+html[data-nx107="ano2027"] body .nx107-banner .nx107-kicker{font:600 10px/1.4 system-ui,sans-serif!important;letter-spacing:.2em!important}
+html[data-nx107="ano2027"] body .nx107-banner .nx107-title{font:700 clamp(25px,5vw,48px)/1.15 Georgia,serif!important;letter-spacing:0!important}
+.nx217-year-fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.nx217-year-fx i{position:absolute;display:block;left:11%;top:15%;width:clamp(44px,12vw,135px);aspect-ratio:1;background:url('/nexo-season-v107/backgrounds/firework.svg') center/contain no-repeat;opacity:0;animation:nx217-burst 8s ease-out infinite;pointer-events:none}
+.nx217-year-fx i:nth-child(2){left:auto;right:13%;top:1%;animation-delay:-3s}
+.nx217-year-fx i:nth-child(3){left:27%;top:40%;width:clamp(32px,8vw,88px);animation-delay:-6s}
+@keyframes nx217-burst{0%,19%{transform:scale(.25);opacity:0}27%{opacity:.75}55%,100%{transform:scale(1.35);opacity:0}}
+html[data-nx217-hidden="true"] .nx217-year-fx i{animation-play-state:paused}
+html[data-nx199-fireworks="true"] .nx217-year-fx{display:none}
+@media(prefers-reduced-motion:reduce){.nx217-year-fx{display:none!important}}

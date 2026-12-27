@@ -8,7 +8,11 @@ const linkKey=id=>'nx2144/link/'+id,deliveryKey=id=>'nx2144/delivery/'+id;
 const day=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(t*1000);
 const ownerId=async env=>String((await get(env,OWNER))?.id||'');
 export const isLiveWhite2144=c=>c?.role==='white-live';
-export async function linkWhite2144(st,c,chat){await st.put(linkKey(c.botId),{chat,identity:c.liveIdentity,at:Date.now()});}
+export async function linkWhite2144(st,c,chat){
+ const existing=await st.get(linkKey(c.botId));
+ if(existing?.chat===chat&&existing.identity===c.liveIdentity)return;
+ await st.put(linkKey(c.botId),{chat,identity:c.liveIdentity,at:Date.now()});
+}
 export async function linkedWhite2144(st,c,owner){const x=await st.get(linkKey(c.botId));return !!x&&x.identity===c.liveIdentity&&x.chat===String(owner)&&/^[1-9]\d{4,19}$/.test(x.chat)?x:null;}
 export function auditScore2144(items=[]){
  const n=items.length,days=new Set(items.map(x=>x.day)).size,exact=items.reduce((a,b)=>a+b.hit,0),expected=items.reduce((a,b)=>a+b.base,0),loss=items.reduce((a,b)=>a+b.loss,0),baseLoss=items.reduce((a,b)=>a+b.baseLoss,0);
@@ -16,7 +20,7 @@ export function auditScore2144(items=[]){
 }
 export async function whiteLiveStatus2144(st,c,owner){
  const a=await st.get(AUDIT)||{},link=await linkedWhite2144(st,c,owner),d=await st.get(deliveryKey(c.botId));
- return {linked:!!link,next:auditScore2144(a.next),minute:auditScore2144(a.minute),last:d?.identity===c.liveIdentity?{state:d.state,seq:d.seq,minute:d.minute}:null};
+ return {health:await st.get('nx2144/health')||null,pending:!!a.previous,linked:!!link,next:auditScore2144(a.next),minute:auditScore2144(a.minute),last:d?.identity===c.liveIdentity?{state:d.state,seq:d.seq,minute:d.minute}:null};
 }
 const headRef=h=>({seq:h.seq,number:h.number,minute_epoch:h.minute_epoch});
 const same=(a,b)=>a&&b&&a.seq===b.seq&&a.number===b.number&&a.minute_epoch===b.minute_epoch;
@@ -70,11 +74,17 @@ export async function advancePrivateWhite2144(env,st,head,forecast,live,registry
    return {state:outcome.state};
   }
  }else{
-  if(!live||head.seq<=a.lastHead)return {state:'unchanged'};
+  // A confirmed live head can be retried while current; never use a historical head as a new observation.
+  if(head.seq<=a.lastHead||(!live&&!same(a.liveHead,head)))return {state:'unchanged'};
+  if(live)a.liveHead=headRef(head);
+  if(!forecast||forecast.seq!==head.seq){
+   if(live)await st.put(AUDIT,a);
+   return {state:'waiting',reason:'analysis-pending'};
+  }
   a.lastHead=head.seq;
   if(!forecast?.validated||forecast.seq!==head.seq||!['next','minute'].includes(forecast.kind)||!Number.isSafeInteger(forecast.length)||head.seq-forecast.length+1<=a.lastClose||
    !(forecast.estimated>forecast.baseline&&forecast.baseline>=0&&forecast.estimated<1)||forecast.kind==='minute'&&forecast.minute-Date.now()/1000<45){
-   await st.put(AUDIT,a);return {state:'waiting'};
+   await st.put(AUDIT,a);return {state:'waiting',reason:forecast.validated?'formation-ineligible':'evidence-insufficient'};
   }
   const ready=auditScore2144(a[forecast.kind]).ready;
   p={head:headRef(head),f:forecast,at:Date.now(),ready};a.previous=p;await st.put(AUDIT,a);

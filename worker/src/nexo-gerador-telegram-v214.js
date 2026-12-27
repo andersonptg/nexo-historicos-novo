@@ -207,6 +207,8 @@ export async function requestSharedAuto2143(env,head){
 }
 export async function maintainGenerator214(env,st,live=false){
  const r=await registry214(env),needed=await liveNeeded2143(env),privateActive=r.bots.some(c=>c.enabled&&c.webhookConfirmed);
+ const whiteActive=r.bots.some(c=>isLiveWhite2144(c)&&c.enabled&&c.webhookConfirmed);
+ const health=async data=>{if(whiteActive)try{await st.put('nx2144/health',{at:Date.now(),...data});}catch{}};
  if(!privateActive&&!needed)return json({ok:true,paused:true});
  try{
   const h=await latest213(env);
@@ -225,7 +227,7 @@ export async function maintainGenerator214(env,st,live=false){
    if(privateActive){
     try{prepared.branco=!!(await readEstimate2141(st,current,'branco')||(s?.ready?await estimate2141(env,st,s,current,'branco'):null))}catch{prepared.branco=false;}
    }
-   if(r.bots.some(c=>isLiveWhite2144(c)&&c.enabled)){
+   if(whiteActive){
     try{
      let combined=await st.get('nx2144/prepared');
      if(combined?.version!==2144||!sameHead2141(combined?.head,current)){
@@ -238,19 +240,27 @@ export async function maintainGenerator214(env,st,live=false){
        }
       }
      }
-     await advancePrivateWhite2144(env,st,current,sameHead2141(combined?.head,current)?combined.result:null,live,async()=>(await registry214(env)).bots,
+     const candidate=sameHead2141(combined?.head,current)?combined.result:null;
+     const outcome=await advancePrivateWhite2144(env,st,current,candidate,live,async()=>(await registry214(env)).bots,
       async(c,id,text)=>tg(await open(env,c),'sendMessage',{chat_id:id,text,disable_web_page_preview:true}));
-    }catch{await st.put('nx2144/last-error',{at:Date.now(),error:'Branco ao vivo não confirmado'});}
+     // Keep the most informative reason if subsequent maintenance sees an already examined head.
+     const old=await st.get('nx2144/health');
+     const sameRound=sameHead2141(old?.head,current);
+     await health({head:headRef2141(current),prepared,validated:candidate?.validated===true,
+      state:outcome.state==='unchanged'&&sameRound?old.state:outcome.state,
+      reason:outcome.state==='unchanged'&&sameRound?old.reason||null:outcome.reason||null});
+    }catch{await health({head:headRef2141(current),prepared,state:'error'});try{await st.put('nx2144/last-error',{at:Date.now(),error:'Branco ao vivo não confirmado'});}catch{}}
    }
    if(shared){
     try{await whiteAdvance2143(env,st,current,shared.forecast,shared.quality.white,live,(token,id,text)=>tg(token,'sendMessage',{chat_id:id,text,disable_web_page_preview:true}),()=>whiteToken2143(env),
      colorText214({forecast:shared.forecast,numbers:shared.numbers},current,0).replace('NEXO · CORES / BRANCO','NEXO · BRANCO · ANÁLISE AO VIVO'),()=>latest213(env));}catch{/* white failure cannot interrupt history, Cores or private consultations */}
    }
-  }
+  }else await health({state:"stale",head:current?headRef2141(current):null,prepared});
   const previous=await st.get(STATUS)||{};
   await st.put(STATUS,{...previous,prepared,preparedSeq:current?.seq??null,at:Date.now()});
   return json({ok:true,ready:s?.ready??previous.ready,rows:s?.rows??previous.rows,prepared});
  }catch{
+  await health({state:'index-error'});
   const previous=await st.get(STATUS)||{};
   await st.put(STATUS,{...previous,ready:false,error:'Índice não confirmado',at:Date.now()});return fail('Índice não confirmado',503);
  }
@@ -279,6 +289,14 @@ async function track214(env,item,mode){
  for(let k=0;k<confirmed.length;k++){const r=confirmed[k],hit=r.color===item.target||r.color==='white';lines.push(labels[k]+': '+stone(r.number)+' · '+(r.color===item.target?'cor indicada observada':r.color==='white'?'branco observado':'cor diferente'));if(hit)break;}
  return 'NEXO · ACOMPANHAMENTO\nAnálise #'+item.seq+' · '+names[item.target]+'\n'+lines.join('\n')+'\nAcompanhamento de resultados reais; não recomenda novas apostas.';
 }
+function describeWhite217(w){
+ const h=w.health,labels={'analysis-pending':'Preparando análise da rodada atual','evidence-insufficient':'Sem evidência estatística suficiente','formation-ineligible':'Formação fora dos critérios de validação',stale:'Histórico sem rodada recente',error:'Falha na verificação do Branco','index-error':'Índice não confirmado',observing:'Observação em andamento (sem aprovação definitiva)',scheduled:'Aguardando janela da observação',processed:'Observação processada; veja o estado de envio',done:'Observação encerrada',gap:'Lacuna: observação cancelada',unchanged:'Aguardando nova rodada'};
+ if(!h)return 'Última verificação: ainda não registrada.';
+ const age=Math.max(0,Math.floor((Date.now()-h.at)/1000));
+ const state=age>180?'Supervisão sem confirmação recente':labels[h.reason]||labels[h.state]||'Aguardando confirmação';
+ const head=h.head?'\nÚltima pedra verificada: '+h.head.number+' · rodada #'+h.head.seq:'';
+ return 'Estado: '+state+'\nÚltima verificação: há '+age+' s.'+head;
+}
 export async function telegram214(req,env,st,botId){
  const r=await registry214(env),c=r.bots.find(x=>x.botId===botId);
  if(!c||!same(req.headers.get('X-Telegram-Bot-Api-Secret-Token'),c.secret))return fail('Não autorizado',401);
@@ -299,7 +317,7 @@ export async function telegram214(req,env,st,botId){
    if(!cb&&/^\/(start|status)(?:\s|$)/.test(msg.text||'')){
     if(/^\/start(?:\s|$)/.test(msg.text||''))await linkWhite2144(st,c,chat);
     const w=await whiteLiveStatus2144(st,c,chat);
-    await send('NEXO · BRANCO AO VIVO\n'+(c.enabled?'Robô ativo':'Robô pausado no ADM')+' · '+(w.linked?'Privado confirmado':'Use /start para vincular')+'\nPróxima rodada: '+w.next.count+'/100 observações · Minutos: '+w.minute.count+'/100 observações.\nOs avisos são automáticos após validação; nenhuma previsão é garantida.');
+    await send('NEXO · BRANCO AO VIVO\n'+(c.enabled?'Robô ativo':'Robô pausado no ADM')+' · '+(w.linked?'Privado confirmado':'Use /start para vincular')+'\nPróxima rodada: '+w.next.count+'/100 observações · Minutos: '+w.minute.count+'/100 observações concluídas.\n'+describeWhite217(w)+'\nO contador registra somente observações elegíveis encerradas; não mede todas as pedras. Nenhuma previsão é garantida.');
    }else if(cb)await ack('Este bot publica somente análises de Branco ao vivo.');
    return json({ok:true});
   }
