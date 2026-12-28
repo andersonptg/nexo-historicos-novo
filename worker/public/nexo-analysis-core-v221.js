@@ -121,6 +121,9 @@ export function analyze221(days,gaps=[],options={}){
   const id=method+':'+k;let v=all.get(id);
   if(!v){v={method,length:k,raw:[empty(),empty(),empty()],ev:[empty(),empty()],next:0,...(scope?{scope}: {})};all.set(id,v);}
   record(v.raw[p],s.a,at,s.day,false);
+  // V225: deterministic, latest chronological historical occurrence, never
+  // selected by its outcome. Store a pointer, not a duplicate of the stones.
+  if(options.trace225&&p<2&&(!v.example||s.seq+at>v.example.s.seq+v.example.at))v.example={s,at};
   if(observe&&p<2&&k>=2)observer?.match(method,k,s,at,p);
   const start=s.seq+at-k,end=s.seq+at+3;
   if(p<2&&start>=v.next){v.next=end+1;record(v.ev[p],s.a,at,s.day,true,time);}
@@ -187,7 +190,10 @@ export function analyze221(days,gaps=[],options={}){
    if(options.extraContexts)for(const x of observer?.contextMatches(i)||[])add(x.method,x.length,s,i+1,part);
   }
  }
- const items=[...all.values()],full=v=>({method:v.method,length:v.length,sequence:tail.slice(-v.length),...(v.scope?{scope:v.scope}:{}),train:mapped(v.raw[0]),test:mapped(v.raw[1]),all:combined(v.raw),evidence:{train:mapped(v.ev[0]),test:mapped(v.ev[1])}});
+ const items=[...all.values()],full=v=>{
+  const x=v.example,example=x?{day:x.s.day,sequence:Array.from(x.s.a.slice(x.at-v.length,x.at)),anchor:x.s.times[x.at-1],next:x.s.a[x.at],nextTime:x.s.times[x.at],nextSeq:x.s.seq+x.at}:null;
+  return {method:v.method,length:v.length,sequence:tail.slice(-v.length),...(v.scope?{scope:v.scope}:{}),train:mapped(v.raw[0]),test:mapped(v.raw[1]),all:combined(v.raw),evidence:{train:mapped(v.ev[0]),test:mapped(v.ev[1])},...(options.trace225?{history:combined(v.raw.slice(0,2)),example}:{})};
+ };
  // Pick a single candidate/target using the old period only. Evaluate once on reserved days.
  const choose=isWhite=>{
   const h=isWhite?3:0,rank=[];
@@ -223,5 +229,5 @@ export function analyze221(days,gaps=[],options={}){
  const fallback=timedFallback||items.filter(v=>v.method==='color'&&(time?v.raw[0].n:v.raw.reduce((n,a)=>n+a.n,0))>=30).sort((a,b)=>b.length-a.length)[0];
  const shown=colorResult||(fallback?{...full(fallback),target:0,validated:false,benchmark:baseEv[1].n?baseEv[1].hits[0][0]/baseEv[1].n:0,descriptiveOnly:true,concordant:0}:null);
  if(shown?.descriptiveOnly)shown.target=options.colorTargets?[...options.colorTargets].sort((a,b)=>shown.all.hits[0][b]-shown.all.hits[0][a]||a-b)[0]:shown.all.hits[0][1]>shown.all.hits[0][0]?1:0;
- return {version:221,head:{seq:headSeq,number:last,minute:live.times.at(-1)},tail:tail.slice(-12),rows,days:dates.length,from:dates[0],to:liveDay,split,limit:LIMIT,maxFormation:L,configurations:tested,matched:items.length,baseline:{train:mapped(base[0]),test:mapped(base[1]),all:combined(base)},color:shown,white,exact:modes.find(v=>v?.method==='number')||null,modes,labels,clock:options.compact?null:clockWindows(segs,split,liveDay,minute),...(options.numberFit?{numberCandidates:options.numberFit(items,baseEv,full,reference)}:{}),...(observer?{jointWhite:observer.finish()}: {}),...(time?{clockContext:{minute,scopes:scopeData.map(q=>({id:q.id,label:q.label,all:combined(q.raw.slice(0,2))}))}}:{})};
+ return {version:221,head:{seq:headSeq,number:last,minute:live.times.at(-1)},tail:tail.slice(-12),rows,days:dates.length,from:dates[0],to:liveDay,split,limit:LIMIT,maxFormation:L,configurations:tested,matched:items.length,baseline:{train:mapped(base[0]),test:mapped(base[1]),all:combined(base)},color:shown,white,exact:modes.find(v=>v?.method==='number')||null,modes,labels,clock:options.compact?null:clockWindows(segs,split,liveDay,minute),...(options.numberFit?{numberCandidates:options.numberFit(items,baseEv,full,reference)}:{}),...(observer?{jointWhite:observer.finish()}: {}),...(options.patternEvidence?{patterns:options.patternEvidence(items,full)}:{}),...(time?{clockContext:{minute,scopes:scopeData.map(q=>({id:q.id,label:q.label,all:combined(q.raw.slice(0,2))}))}}:{})};
 }
