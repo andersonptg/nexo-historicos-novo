@@ -108,8 +108,19 @@ export function analyze221(days,gaps=[],options={}){
  const tail=Array.from(live.a.slice(-LIMIT)),L=tail.length,last=tail.at(-1),headSeq=live.seq+live.a.length-1,liveDay=live.day,minute=live.minutes.at(-1),liveCtx=contextState(live.a),wd=weekday(liveDay);
  const dates=[...new Set(segs.map(s=>s.day))],past=dates.filter(d=>d<liveDay),split=past[Math.max(1,Math.floor(past.length*.8))]||liveDay;
  const all=new Map(),base=[empty(),empty(),empty()],baseEv=[empty(),empty(),empty()];
- const time=options.timeAnalysis===true,scopeData=time?TIME_SCOPES224.map(x=>({...x,raw:[empty(),empty(),empty()],ev:[empty(),empty()],next:0})):[],timeMethods=new Set([...patternMethods,'windowSum','colorCounts']),maxTimed=Math.min(32,L);
+ const time=options.timeAnalysis===true,extra=options.extraTime226||[],scopeData=time?[...TIME_SCOPES224,...extra].map(x=>({...x,raw:[empty(),empty(),empty()],ev:[empty(),empty()],next:0})):[],timeMethods=new Set([...patternMethods,'windowSum','colorCounts']),maxTimed=Math.min(32,L);
  let scopeAt=null;
+ // V226: compare the actual sequence of minute transitions. Relative timings
+ // are mirrored together with the stones, never with their following outcomes.
+ const aligned=(s,at,k,method)=>{
+  const mirror=method.endsWith('Mirror')||method.startsWith('mirrorAnchor'),a=live.minutes,b=s.minutes,L=a.length;
+  for(let j=1;j<k;j++){
+   const d=mirror?a[L-j]-a[L-j-1]:a[L-k+j]-a[L-k+j-1];
+   if(b[at-k+j]-b[at-k+j-1]!==d)return false;
+  }
+  return true;
+ };
+
  const reference=v=>scopeData.find(x=>x.id===v.scope)?.ev||baseEv;
  const oldScopes={clock:'exact',clockNumber:'exact',colorClock:'exact',numberClock:'exact',hour:'hour',hourNumber:'hour',colorHour:'hour',numberHour:'hour',mirrorColorHour:'hour',mirrorNumberHour:'hour'};
 
@@ -135,6 +146,7 @@ export function analyze221(days,gaps=[],options={}){
    for(let j=0;j<scopeData.length;j++)if(mask&(1<<j)){
     const id=scopeData[j].id;
     addOne('t224_'+id+'_'+method,k,s,at,p,id,false);
+    if(options.align226&&aligned(s,at,k,method))addOne('a226_'+id+'_'+method,k,s,at,p,id,false);
    }
   }
  }
@@ -142,7 +154,7 @@ export function analyze221(days,gaps=[],options={}){
  for(const s of segs){
   const a=s.a,part=s.day===liveDay?2:+(s.day>=split),end=Math.min(a.length-5,latestAllowed-s.seq-4),cs=contextState(a),dayOfWeek=weekday(s.day);rows+=a.length;
   observer?.segment(s,part,end);
-  if(time){scopeAt=new Uint8Array(a.length);for(let i=0;i<a.length;i++)for(let j=0;j<scopeData.length;j++)if(scopeData[j].match(s.minutes[i],minute))scopeAt[i]|=1<<j;}
+  if(time){scopeAt=new Uint16Array(a.length);for(let i=0;i<a.length;i++)for(let j=0;j<scopeData.length;j++)if(scopeData[j].match(s.minutes[i],minute,s.day,liveDay))scopeAt[i]|=1<<j;}
 
   for(let i=0;i<=end;i++){
    record(base[part],a,i+1,s.day,false);if(part<2&&i%4===0)record(baseEv[part],a,i+1,s.day,true,time);
@@ -197,7 +209,7 @@ export function analyze221(days,gaps=[],options={}){
  // Pick a single candidate/target using the old period only. Evaluate once on reserved days.
  const choose=isWhite=>{
   const h=isWhite?3:0,rank=[];
-  for(const v of items){const e=v.ev[0];if(e.n<100||e.days.size<8)continue;const ref=reference(v)[0];
+  for(const v of items){if(options.eligible226&&!options.eligible226(v))continue;const e=v.ev[0];if(e.n<100||e.days.size<8)continue;const ref=reference(v)[0];
    for(const c of isWhite?[2]:(options.colorTargets||[0,1])){
     if(time&&(v.length<2||ref.n<100||e.hits[h][c]<=Math.max(...e.hits[h].filter((_,j)=>j!==c))))continue;
     const score=lower(e.hits[h][c],e.n)-(time?bounds(ref.hits[h][c],ref.n)[1]:0);
@@ -216,10 +228,13 @@ export function analyze221(days,gaps=[],options={}){
   return {...full(v),target:c,benchmark,validated,concordant,...(time?{referenceTest:mapped(b)}:{}),criteria:{train:100,test:30}};
  };
  const labels=options.extraContexts||time?{...LABELS,...options.extraContexts}:LABELS;
- if(time)for(const q of scopeData)for(const method of timeMethods)labels['t224_'+q.id+'_'+method]=LABELS[method]+' · '+q.label;
+ if(time)for(const q of scopeData)for(const method of timeMethods){
+  labels['t224_'+q.id+'_'+method]=LABELS[method]+' · '+q.label;
+  if(options.align226)labels['a226_'+q.id+'_'+method]=LABELS[method]+' · ritmo de minutos · '+q.label;
+ }
  const methods=Object.keys(labels);
  const modes=options.compact?[]:methods.map(method=>{const v=items.filter(x=>x.method===method).sort((a,b)=>b.length-a.length)[0];return v?full(v):null;});
- const tested=patternMethods.length*Math.max(0,L-1)+2*Math.max(0,maxAggregate-1)+contexts.length+timedPatterns.length*Math.max(0,Math.min(16,L)-1)+(options.extraContexts?(observer?.contextConfigurations||0):0)+(time?scopeData.length*timeMethods.size*Math.max(0,maxTimed-1):0);
+ const tested=patternMethods.length*Math.max(0,L-1)+2*Math.max(0,maxAggregate-1)+contexts.length+timedPatterns.length*Math.max(0,Math.min(16,L)-1)+(options.extraContexts?(observer?.contextConfigurations||0):0)+(time?scopeData.length*timeMethods.size*Math.max(0,maxTimed-1)*(options.align226?2:1):0);
  const colorResult=choose(false),white=options.compact?null:choose(true);
  // When not enough independent observations exist, provide clearly labelled descriptive data only.
  // Descriptive fallback: prioritize real clock matches; select on training sample only,
@@ -229,5 +244,5 @@ export function analyze221(days,gaps=[],options={}){
  const fallback=timedFallback||items.filter(v=>v.method==='color'&&(time?v.raw[0].n:v.raw.reduce((n,a)=>n+a.n,0))>=30).sort((a,b)=>b.length-a.length)[0];
  const shown=colorResult||(fallback?{...full(fallback),target:0,validated:false,benchmark:baseEv[1].n?baseEv[1].hits[0][0]/baseEv[1].n:0,descriptiveOnly:true,concordant:0}:null);
  if(shown?.descriptiveOnly)shown.target=options.colorTargets?[...options.colorTargets].sort((a,b)=>shown.all.hits[0][b]-shown.all.hits[0][a]||a-b)[0]:shown.all.hits[0][1]>shown.all.hits[0][0]?1:0;
- return {version:221,head:{seq:headSeq,number:last,minute:live.times.at(-1)},tail:tail.slice(-12),rows,days:dates.length,from:dates[0],to:liveDay,split,limit:LIMIT,maxFormation:L,configurations:tested,matched:items.length,baseline:{train:mapped(base[0]),test:mapped(base[1]),all:combined(base)},color:shown,white,exact:modes.find(v=>v?.method==='number')||null,modes,labels,clock:options.compact?null:clockWindows(segs,split,liveDay,minute),...(options.numberFit?{numberCandidates:options.numberFit(items,baseEv,full,reference)}:{}),...(observer?{jointWhite:observer.finish()}: {}),...(options.patternEvidence?{patterns:options.patternEvidence(items,full)}:{}),...(time?{clockContext:{minute,scopes:scopeData.map(q=>({id:q.id,label:q.label,all:combined(q.raw.slice(0,2))}))}}:{})};
+ return {version:221,head:{seq:headSeq,number:last,minute:live.times.at(-1)},tail:tail.slice(-12),rows,days:dates.length,from:dates[0],to:liveDay,split,limit:LIMIT,maxFormation:L,configurations:tested,matched:items.length,baseline:{train:mapped(base[0]),test:mapped(base[1]),all:combined(base)},color:shown,white,exact:modes.find(v=>v?.method==='number')||null,modes,labels,clock:options.compact?null:clockWindows(segs,split,liveDay,minute),...(options.numberFit?{numberCandidates:options.numberFit(items,baseEv,full,reference)}:{}),...(observer?{jointWhite:observer.finish()}: {}),...(options.patternEvidence?{patterns:options.patternEvidence(items,full,labels)}:{}),...(time?{clockContext:{minute,scopes:scopeData.map(q=>({id:q.id,label:q.label,all:combined(q.raw.slice(0,2))}))}}:{})};
 }
