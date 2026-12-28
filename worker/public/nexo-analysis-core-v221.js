@@ -95,7 +95,7 @@ function clockWindows(segs,split,liveDay,minute){
  const b=base.test,benchmark=b.n?b.k/b.n:null;
  return {windows,base,selected:pick?{...pick,benchmark,validated:pick.test.n>=8&&b.n>=100&&lower(pick.test.k,pick.test.n)>bounds(b.k,b.n)[1]}:null};
 }
-export function analyze221(days,gaps=[]){
+export function analyze221(days,gaps=[],options={}){
  const segs=segments221(days,gaps),live=segs.at(-1);if(!live?.a.length)return null;
  const tail=Array.from(live.a.slice(-LIMIT)),L=tail.length,last=tail.at(-1),headSeq=live.seq+live.a.length-1,liveDay=live.day,minute=live.minutes.at(-1),liveCtx=contextState(live.a),wd=weekday(liveDay);
  const dates=[...new Set(segs.map(s=>s.day))],past=dates.filter(d=>d<liveDay),split=past[Math.max(1,Math.floor(past.length*.8))]||liveDay;
@@ -103,10 +103,12 @@ export function analyze221(days,gaps=[]){
  const maxAggregate=Math.min(L,32),targetCounts=[],targetSums=[];let bag=[0,0,0],total=0;
  for(let k=1;k<=maxAggregate;k++){const n=tail[L-k];bag[color(n)]++;total+=n;targetCounts[k]=bag.slice();targetSums[k]=total;}
  const latestAllowed=headSeq-L;
+ const observer=options.observe?.({segs,live,tail,split,latestAllowed,dates,headSeq,minute});
  function add(method,k,s,at,p){
   const id=method+':'+k;let v=all.get(id);
   if(!v){v={method,length:k,raw:[empty(),empty(),empty()],ev:[empty(),empty()],next:0};all.set(id,v);}
   record(v.raw[p],s.a,at,s.day,false);
+  if(p<2&&k>=2)observer?.match(method,k,s,at,p);
   // Distinct, non-overlapping formation+outcome windows for evidence. Raw distributions retain all matches.
   const start=s.seq+at-k,end=s.seq+at+3;
   if(p<2&&start>=v.next){v.next=end+1;record(v.ev[p],s.a,at,s.day,true);}
@@ -114,6 +116,7 @@ export function analyze221(days,gaps=[]){
  let rows=0;
  for(const s of segs){
   const a=s.a,part=s.day===liveDay?2:+(s.day>=split),end=Math.min(a.length-5,latestAllowed-s.seq-4),cs=contextState(a),dayOfWeek=weekday(s.day);rows+=a.length;
+  observer?.segment(s,part,end);
   for(let i=0;i<=end;i++){
    record(base[part],a,i+1,s.day,false);if(part<2&&i%4===0)record(baseEv[part],a,i+1,s.day,true);
    // Scalar tokens: exact, mirrored, color, parity, ranges and combinations.
@@ -159,12 +162,16 @@ export function analyze221(days,gaps=[]){
  // Pick a single candidate/target using the old period only. Evaluate once on reserved days.
  const choose=isWhite=>{
   const h=isWhite?3:0,rank=[];
-  for(const v of items){const e=v.ev[0];if(e.n<100||e.days.size<8)continue;for(const c of isWhite?[2]:[0,1])rank.push({v,c,score:lower(e.hits[h][c],e.n)});}
+  for(const v of items){const e=v.ev[0];if(e.n<100||e.days.size<8)continue;for(const c of isWhite?[2]:(options.colorTargets||[0,1]))rank.push({v,c,score:lower(e.hits[h][c],e.n)});}
   rank.sort((a,b)=>b.score-a.score||b.v.ev[0].n-a.v.ev[0].n||b.v.length-a.v.length||a.v.method.localeCompare(b.v.method));
   if(!rank.length)return null;
   const {v,c}=rank[0],t=v.ev[1],b=baseEv[1],benchmark=b.n?b.hits[h][c]/b.n:1,upper=bounds(b.hits[h][c],b.n)[1];
   const concordant=[...t.byDay.entries()].filter(([day,d])=>{const bd=b.byDay.get(day);return d.n>=3&&bd?.n&&d.hits[h][c]/d.n>bd.hits[h][c]/bd.n;}).length;
-  const validated=t.n>=30&&t.days.size>=4&&concordant>=3&&lower(t.hits[h][c],t.n)>upper;
+  let validated=t.n>=30&&t.days.size>=4&&concordant>=3&&lower(t.hits[h][c],t.n)>upper;
+  if(options.strict&& !isWhite){
+   const tr=v.ev[0],ref=baseEv[0],raw=combined(v.raw);
+   validated=validated&&lower(tr.hits[h][c],tr.n)>bounds(ref.hits[h][c],ref.n)[1]&&[tr,t,raw].every(z=>z.hits[h][c]>Math.max(...z.hits[h].filter((_,j)=>j!==c)));
+  }
   return {...full(v),target:c,benchmark,validated,concordant,criteria:{train:100,test:30}};
  };
  const methods=Object.keys(LABELS);
@@ -174,6 +181,6 @@ export function analyze221(days,gaps=[]){
  // When not enough independent observations exist, provide clearly labelled descriptive data only.
  const fallback=items.filter(v=>v.method==='color'&&v.raw.reduce((n,a)=>n+a.n,0)>=30).sort((a,b)=>b.length-a.length)[0];
  const shown=colorResult||(fallback?{...full(fallback),target:0,validated:false,benchmark:baseEv[1].n?baseEv[1].hits[0][0]/baseEv[1].n:0,descriptiveOnly:true,concordant:0}:null);
- if(shown?.descriptiveOnly)shown.target=shown.all.hits[0][1]>shown.all.hits[0][0]?1:0;
- return {version:221,head:{seq:headSeq,number:last,minute:live.times.at(-1)},tail:tail.slice(-12),rows,days:dates.length,from:dates[0],to:liveDay,split,limit:LIMIT,maxFormation:L,configurations:tested,matched:items.length,baseline:{train:mapped(base[0]),test:mapped(base[1]),all:combined(base)},color:shown,white,exact:modes.find(v=>v?.method==='number')||null,modes,labels:LABELS,clock:clockWindows(segs,split,liveDay,minute)};
+ if(shown?.descriptiveOnly)shown.target=options.colorTargets?[...options.colorTargets].sort((a,b)=>shown.all.hits[0][b]-shown.all.hits[0][a]||a-b)[0]:shown.all.hits[0][1]>shown.all.hits[0][0]?1:0;
+ return {version:221,head:{seq:headSeq,number:last,minute:live.times.at(-1)},tail:tail.slice(-12),rows,days:dates.length,from:dates[0],to:liveDay,split,limit:LIMIT,maxFormation:L,configurations:tested,matched:items.length,baseline:{train:mapped(base[0]),test:mapped(base[1]),all:combined(base)},color:shown,white,exact:modes.find(v=>v?.method==='number')||null,modes,labels:LABELS,clock:clockWindows(segs,split,liveDay,minute),...(observer?{jointWhite:observer.finish()}: {})};
 }
