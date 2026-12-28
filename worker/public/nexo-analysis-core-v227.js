@@ -35,13 +35,13 @@ export function fitSame227(items,base,full,reference,chosen){
  f.validated=f.validated&&f.stability.validated;
  none[c]=f;return none;
 }
-export function makeAnalyzer227(){
+export function makeAnalyzer227({augment228=null}={}){
  const decode=makeSegmentCache223();
  return (days,gaps=[])=>{
   const segs=decode(days,gaps),r=analyze221(days,gaps,{segments:segs,observe:observe226,extraContexts:CONTEXT_LABELS223,colorTargets:[0,1,2],strict:true,compact:true,timeAnalysis:true,trace225:true,extraTime226:SCOPES226,align226:true,eligible226,patternEvidence:evidence226,validate227:stability227,numberFit:fitSame227});
   if(!r)return null;
   const enrich=s=>s?{...s,label:r.labels[s.method]||s.method}:null;
   const e=estimates225(r);
-  return {version:227,head:r.head,rows:r.rows,days:r.days,configurations:r.configurations,matched:r.matched,methods:Object.keys(r.labels).length,color:enrich(r.color),numberCandidates:r.numberCandidates.map(enrich),estimates:{color:enrich(e.color),number:enrich(e.number)},patterns:r.patterns,jointWhite:r.jointWhite,clockContext:r.clockContext,anchor:anchor226(segs)};
+  return {version:227,head:r.head,rows:r.rows,days:r.days,configurations:r.configurations,matched:r.matched,methods:Object.keys(r.labels).length,color:enrich(r.color),numberCandidates:r.numberCandidates.map(enrich),estimates:{color:enrich(e.color),number:enrich(e.number)},patterns:r.patterns,jointWhite:r.jointWhite,clockContext:r.clockContext,anchor:anchor226(segs),...(augment228?augment228(segs,r):{})};
  };
 }

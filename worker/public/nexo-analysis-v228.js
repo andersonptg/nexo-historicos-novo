@@ -1,0 +1,227 @@
+(()=>{'use strict';
+const $=id=>document.getElementById(id),panel=$('nx219'),history=$('n67-history');
+if(!panel||!history||panel.dataset.analyticsVersion!=='228')return;
+const names=['Laranja','Preto','Branco'],color=n=>n===0?2:n<=7?0:1,fmt=n=>Number(n).toLocaleString('pt-BR');
+const pct=(k,n)=>!n?'—':(k===n?'100':Math.min(99.9,k*100/n).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}))+'%';
+const clock=(e,sec=false)=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',...(sec?{second:'2-digit'}:{}),hourCycle:'h23'}).format(new Date(e*1000));
+const key=h=>h?[h.seq,h.number,h.minute_epoch].join(':'):'';
+const valid=h=>h?.game==='blitz-double'&&Number.isSafeInteger(h.seq)&&Number.isSafeInteger(h.minute_epoch)&&Number.isInteger(h.number)&&h.number>=0&&h.number<=14;
+let worker,enabled=false,paused=false,head=null,result=null,expected='',ready=false,interval=null,pending=null;const score={c:0,cn:0,n:0,nn:0};let alerts=false,lastFlow=null,cycles=0,alertSeq=0,whiteAlertKey='';
+function put(id,value){const n=$('nx223-'+id),v=String(value);if(n.textContent!==v)n.textContent=v;}
+function put224(id,value){const e=$('nx224-'+id),v=String(value);if(e.textContent!==v)e.textContent=v;}
+function width(id,value){const e=$(id),v=Math.max(0,Math.min(100,value||0))+'%';if(e.style.width!==v)e.style.width=v;}
+// Largest-remainder rounding, exactly 100.0% for a complete real distribution.
+function percentages(counts,n){if(!n||!Array.isArray(counts)||counts.length!==3||counts.some(k=>!Number.isInteger(k)||k<0)||counts.reduce((a,b)=>a+b,0)!==n)return null;
+ const raw=counts.map(k=>1000*k/n),rounded=raw.map(Math.floor);
+ const ids=[0,1,2].sort((a,b)=>(raw[b]-rounded[b])-(raw[a]-rounded[a])||a-b);
+ const rem=1000-rounded.reduce((a,b)=>a+b,0);for(let j=0;j<rem;j++)rounded[ids[j]]++;
+ return rounded.map(x=>x/10);
+}
+const fmtP=p=>p.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+function tape(kind,seq,method){
+ const e=$('nx224-'+kind+'-tape'),valid=Array.isArray(seq)&&seq.length>=2&&seq.length<=256&&seq.every(n=>Number.isInteger(n)&&n>=0&&n<=14),signature=valid?seq.join(','):'';
+ if(e.dataset.signature!==signature){
+  e.dataset.signature=signature;
+  if(!valid){e.textContent='Aguardando formação';}
+  else{
+   const nodes=seq.map((n,i)=>{const stone=document.createElement('span');stone.className='a224-stone';stone.dataset.c=String(color(n));stone.setAttribute('aria-label','Pedra '+(i+1)+': '+n+' '+names[color(n)]);
+    if(n===0){const img=document.createElement('img');img.src='/nexo-v216-blitz-white.png';img.alt='0';stone.append(img);}else stone.textContent=String(n);return stone;});
+   e.replaceChildren(...nodes);e.scrollLeft=0;
+  }
+ }
+ put224(kind+'-len',valid?fmt(seq.length)+' pedras':'—');put224(kind+'-method',valid?(method||'Formação histórica'):'—');$('nx224-'+kind+'-method').title=valid?(method||'Formação histórica'):'';
+}
+function numBars(source,n,target,label){
+ const e=$('nx224-topnums'),g=target===null||!source||!n?[]:source.map((k,i)=>({i,k})).filter(x=>color(x.i)===target&&x.k>0).sort((a,b)=>b.k-a.k||a.i-b.i).slice(0,3);
+ const sig=JSON.stringify([g,n,label]);put224('number-source',label);
+ if(e.dataset.signature===sig)return;e.dataset.signature=sig;
+ e.replaceChildren(...g.map(({i,k})=>{const row=document.createElement('div'),b=document.createElement('b'),small=document.createElement('small'),track=document.createElement('i'),bar=document.createElement('em');b.textContent=String(i);small.textContent=pct(k,n);track.append(bar);bar.style.width=(k/n*100)+'%';row.title=fmt(k)+' de '+fmt(n)+' resultados históricos';row.append(b,small,track);return row;}));
+}
+function clockGraph(r){
+ const q=r.clockContext?.scopes?.find(x=>x.id==='exact'),v=q?.all,n=v?.n||0,values=percentages(v?.hits?.[0],n);
+ put224('clock-title','Mesmo minuto '+clock(r.head.minute)+' · dias anteriores');
+ put224('clock-sample',values?fmt(n)+' rodadas · '+fmt(v.days)+' dias':'Sem amostra disponível');
+ for(let i=0;i<3;i++){put224('clock'+i,values?fmtP(values[i]):'—');width('nx224-clockbar'+i,values?v.hits[0][i]/n*100:0);}
+}
+const put225=(id,value)=>{const e=$('nx225-'+id),v=String(value);if(e.textContent!==v)e.textContent=v;};
+function stone225(n){const e=document.createElement('span');e.className='a224-stone';e.dataset.c=String(color(n));if(n===0){const img=document.createElement('img');img.src='/nexo-v216-blitz-white.png';img.alt='0';e.append(img);}else e.textContent=String(n);return e;}
+function line225(label,seq,next){
+ const row=document.createElement('div');row.className='a225-row-line';const title=document.createElement('span');title.textContent=label;
+ const tape=document.createElement('div');tape.className='a224-tape';tape.tabIndex=0;seq.forEach(n=>tape.append(stone225(n)));row.append(title,tape);
+ if(Number.isInteger(next)){const after=document.createElement('span');after.className='a225-next';const t=document.createElement('span');t.textContent='Depois →';after.append(t,stone225(next));row.append(after);}return row;
+}
+function example225(elKey,patterns){
+ const el=$(elKey),sig=JSON.stringify(patterns.map(p=>[p.method,p.sequence,p.example,p.history?.n]));if(el.dataset.signature===sig)return;el.dataset.signature=sig;
+ el.replaceChildren(...patterns.filter(p=>p.example&&p.sequence?.length>=2).map(p=>{
+  const row=document.createElement('div');row.className='a225-row';const title=document.createElement('div');title.className='a225-row-title';const strong=document.createElement('strong'),sub=document.createElement('small');strong.textContent=p.label||'Formação histórica';sub.textContent=fmt(p.history?.n||0)+' ocorr. · '+fmt(p.history?.days||0)+' dias'+(p.limited?' · amostra pequena':'');title.append(strong,sub);
+  row.append(line225('Agora',p.sequence),line225(p.example.day.slice(5).split('-').reverse().join('/')+' '+clock(p.example.anchor),p.example.sequence,p.example.next),title);return row;
+ }));
+}
+function clockAnchor226(r){
+ const a=r.anchor,el=$('nx226-clock-anchor');
+ if(!a){el.replaceChildren();return;}
+ const sig=JSON.stringify(a);if(el.dataset.signature===sig)return;el.dataset.signature=sig;
+ const rows=a.comparisons.map(x=>{
+  const row=document.createElement('div');row.className='a225-row';
+  const h=document.createElement('strong');h.textContent=x.label+' · '+clock(a.minute);row.append(h);
+  const meta=document.createElement('small');meta.textContent=fmt(x.n)+' ocorrências · '+fmt(x.days)+' dias anteriores · coincidência descritiva';row.append(meta);
+  if(x.n){const counts=document.createElement('small');counts.textContent=x.hits.map((k,i)=>names[i]+' '+pct(k,x.n)+' ('+fmt(k)+'/'+fmt(x.n)+')').join(' · ');row.append(counts);}
+  const examples=x.previous?.length?x.previous:(x.example?[x.example]:[]);
+  for(const e of examples.slice(-3))row.append(line225(e.day.slice(5).split('-').reverse().join('/')+' '+clock(e.time),[e.number],e.next));
+  return row;
+ });
+ el.replaceChildren(...rows);
+}
+function whiteHorizon226(s){
+ const v=s?.history,el=$('nx226-white-horizon'),sig=JSON.stringify([v?.n,v?.hits]);if(el.dataset.signature===sig)return;el.dataset.signature=sig;
+ if(!v?.n){el.replaceChildren();return;}
+ el.replaceChildren(...v.hits.map((h,i)=>{const row=document.createElement('div');const title=document.createElement('span'),value=document.createElement('b'),track=document.createElement('i'),bar=document.createElement('em');title.textContent=i===0?'Próxima pedra':'Até '+(i+1)+' pedras';value.textContent=pct(h[2],v.n);bar.style.width=h[2]/v.n*100+'%';track.append(bar);row.append(title,value,track);return row;}));
+}
+function canBackground(){return alerts&&window.Notification?.permission==='granted';}
+function paintAlert(){
+ const b=$('nx228-alert');b.textContent=alerts?'Avisos ligados':'Ativar avisos';b.setAttribute('aria-pressed',String(alerts));
+ $('nx228-notice').textContent=alerts?(canBackground()?'Avisos do navegador ativos; segundo plano depende do aparelho.':'Avisos apenas nesta página; permissão do navegador indisponível.'):''; 
+}
+async function toggleAlert(){
+ if(alerts){alerts=false;paintAlert();sync();return;}
+ alerts=true;try{if(window.Notification?.permission==='default')await window.Notification.requestPermission();}catch{}
+ paintAlert();sync();
+}
+async function alert228(t,seq,estimated){
+ if(!alerts||seq<=alertSeq||!ready||!fresh(head,90))return;
+ alertSeq=seq;
+ $('nx228-notice').textContent=estimated?'Nova análise histórica validada. Confira no painel.':'Mudança de formação observada: '+t.label+'.';
+ if(!canBackground())return;
+ const stillCurrent=()=>alerts&&enabled&&ready&&head?.seq===seq&&fresh(head,90);
+ const title=estimated?'NEXO · Nova análise histórica':'NEXO · Formação atualizada',body=(estimated?'Estimativa retrospectivamente validada; não é certeza. ':t.label+'. Frequências históricas, não previsão.')+' Consulte o painel.';
+ try{
+  const reg=await window.navigator?.serviceWorker?.getRegistration?.();
+  if(!stillCurrent())return;
+  if(reg?.showNotification)await reg.showNotification(title,{body,tag:'nexo-formacao-228',renotify:false,icon:'/nexo-v216-blitz-white.png'});
+  else if(window.Notification)new window.Notification(title,{body,tag:'nexo-formacao-228',icon:'/nexo-v216-blitz-white.png'});
+ }catch{if(stillCurrent())$('nx228-notice').textContent='Nova formação no painel; o navegador não exibiu o aviso.';}
+}
+async function notifyWhite228(w){
+ if(!alerts||!ready||!fresh(head,90))return;
+ const id=[w.seq,w.start,w.end].join(':');if(id===whiteAlertKey)return;whiteAlertKey=id;
+ $('nx228-notice').textContent='Janela histórica do branco identificada · não é garantia.';
+ if(!canBackground())return;
+ const title='NEXO · Janela histórica Branco',body='Uma formação de horário foi validada retrospectivamente. Consulte a análise; não é garantia.';
+ try{
+  const reg=await window.navigator?.serviceWorker?.getRegistration?.();
+  if(!alerts||!enabled||!ready||!fresh(head,90)||result?.activeWhite?.start!==w.start||result.activeWhite.seq!==w.seq||result.activeWhite.verifiedSeq!==head.seq||Date.now()/1000>=w.end)return;
+  if(reg?.showNotification)await reg.showNotification(title,{body,tag:'nexo-branco-228',renotify:false,icon:'/nexo-v216-blitz-white.png'});
+  else if(window.Notification)new window.Notification(title,{body,tag:'nexo-branco-228',icon:'/nexo-v216-blitz-white.png'});
+ }catch{}
+}
+function paintFlow(r,target){
+ const t=r.transition,seq=r.head.seq;
+ if(!t)return;
+ const old=lastFlow,newRound=!old||seq>old.seq,changed=!!old&&newRound&&(t.key!==old.key||t.kind!==old.kind);
+ if(newRound){cycles++;lastFlow={seq,key:t.key,kind:t.kind};}
+ $('nx228-flow').textContent=t.label;
+ $('nx228-count').textContent=fmt(cycles)+(cycles===1?' rodada analisada':' rodadas analisadas')+' · '+clock(r.head.minute);
+ $('nx228-transition').dataset.kind=t.kind;
+ $('nx228-flow-status').textContent=t.n?fmt(t.n)+' transições · '+fmt(t.days)+' dias'+(t.limited?' · amostra pequena':''):'Sem histórico comparável';
+ const values=percentages(t.counts,t.n);
+ for(let i=0;i<3;i++)$('nx228-f'+i).textContent=values?fmtP(values[i]):'—';
+ if(old&&newRound&&(target!==null||changed&&!t.limited&&t.n>=30&&t.days>=8))void alert228(t,seq,target!==null);
+}
+function settle225(h){
+ if(!pending)return;
+ const p=pending;pending=null;
+ if(!ready||h.seq!==p.seq+1||h.minute_epoch<p.minute||h.minute_epoch-p.minute>150||Date.now()/1000-p.shown>150||!fresh(h))return;
+ if(p.c!==null){score.cn++;score.c+=+(color(h.number)===p.c);$('nx227-review').textContent='Última conferência: '+names[p.c]+' → '+h.number+' '+names[color(h.number)]+' · '+(color(h.number)===p.c?'cor correta':'cor diferente')+(p.n===null?'':'; número '+(p.n===h.number?'correto':'diferente'));}
+ if(p.n!==null){score.nn++;score.n+=+(h.number===p.n);}
+ put225('session','Conferência nesta sessão · Cor '+score.c+'/'+score.cn+' · Número '+score.n+'/'+score.nn);
+}
+function status(message,state){put('status',message);$('nx223-shell').dataset.state=state;if(state!=='ready'){$('nx228-flow-status').textContent=state==='pending'?'Recalculando nova rodada':'Aguardando fonte recente';
+ put('color-label',state==='pending'?'Calculando rodada':'Sem rodada recente');put('number-label','Aguardando');
+ put('color-name','—');put('color-pct','—');put('number-pct','—');
+ const tile=$('nx223-number');if(tile.dataset.white==='1'){tile.replaceChildren();tile.dataset.white='0';}put('number','—');
+ $('nx223-cor').dataset.c='none';$('nx223-cor').dataset.highlight='none';tile.dataset.c='none';tile.dataset.highlight='none';
+}}
+function fresh(h,max=150){const now=Date.now()/1000;return h&&now-h.minute_epoch<=max&&h.minute_epoch-now<=60;}
+function previous(){return result?'Análise anterior '+clock(result.head.minute)+' · pedra '+result.head.number:'Aguardando primeira análise';}
+function clearWhite(message){put('white-minute','—:—');put('white-pct','—');put('white-window','—');put('white-status',message);put('white-sample','Sem janela validada');$('nx223-branco').dataset.highlight='none';tape('white',null);put224('white-count','—');width('nx224-white-bar',0);}
+function white(){
+ const w=result?.activeWhite,now=Date.now()/1000;
+ if(!enabled||!fresh(head,90)){clearWhite(!enabled?'Acompanhamento pausado':'Aguardando nova rodada');return;}
+ if(!ready){
+  // Keep the previous visible window in place only while it is still temporally
+  // relevant, explicitly labelled as previous and never as current evidence.
+  if(head.number!==0&&w?.validated&&now>=w.showFrom&&now<w.end&&$('nx223-white-minute').textContent!=='—:—'){put('white-status','Janela anterior · revalidando');$('nx223-branco').dataset.highlight='none';return;}
+  clearWhite('Revalidando formação');return;
+ }
+ const valid=w?.validated===true&&w.verifiedSeq===head.seq&&w.seq<=head.seq&&Number.isSafeInteger(w.start)&&w.end===w.start+60&&w.showFrom===w.start-30&&now>=w.showFrom&&now<w.end;
+ if(!valid){clearWhite('Aguardando formação e horário');return;}
+ put('white-minute',clock(w.start));put('white-pct',pct(w.test.k,w.test.n));put('white-window',clock(w.start,true)+' – '+clock(w.end-1,true));
+ put('white-status','Janela estimada por formação');put('white-sample','Período reservado '+fmt(w.test.k)+'/'+fmt(w.test.n));
+ $('nx223-branco').dataset.highlight='validated';tape('white',w.sequence,w.timeLabel||'Formação + horário');put224('white-count',fmt(w.all.k)+'/'+fmt(w.all.n));width('nx224-white-bar',w.all.n?w.all.k/w.all.n*100:0);void notifyWhite228(w);
+}
+function refresh(){
+ if(!enabled)return;
+ if(head&&!fresh(head)){ready=false;pending=null;status('Histórico atrasado','stale');put('anchor',previous()+' · fonte atrasada');}
+ white();
+}
+function updateHead(h){
+ if(!enabled||!valid(h)||head&&h.seq<head.seq)return;
+ const next=key(h),change=next!==expected;
+ if(change)settle225(h);head=h;expected=next;
+ if(change||!result){ready=false;status('Atualizando…','pending');put('anchor',previous()+' · nova pedra '+h.number);white();}
+ worker?.postMessage({type:'head',head:h});
+}
+function draw(r){
+ result=r;ready=true;status('Histórico atualizado','ready');
+ put('anchor','Pedra '+r.head.number+' às '+clock(r.head.minute)+' · '+fmt(r.days)+' dias analisados');
+ const s=r.color||r.patterns?.find(x=>x.method==='color')||r.patterns?.[0],v=s?.history,counts=v?.hits?.[0],n=v?.n||0,values=percentages(counts,n);
+ let observed=null;if(values){const max=Math.max(...counts),leaders=counts.flatMap((x,i)=>x===max?[i]:[]);if(leaders.length===1)observed=leaders[0];}
+ const e=r.estimates?.color,f=r.estimates?.number;
+ const target=e&&s?.stability?.validated===true&&e.method===s.method&&Number.isInteger(e.target)&&e.target>=0&&e.target<=2&&e.n>=40&&e.k>=0&&e.k<=e.n&&fresh(head,90)?e.target:null;
+ const number=target!==null&&f?.validated&&f.method===s.method&&JSON.stringify(f.sequence)===JSON.stringify(s.sequence)&&Number.isInteger(f.number)&&color(f.number)===target&&f.n>=40&&f.k>=0&&f.k<=f.n?f.number:null;
+ const card=$('nx223-cor'),tile=$('nx223-number');
+ card.dataset.c=target===null?'none':String(target);card.dataset.highlight=target===null?'none':'validated';
+ put('color-name',target===null?'Sem estimativa':names[target]);put('color-pct',target===null?'—':pct(e.k,e.n));put('color-label',target===null?'Sem vantagem verificada':'Estimativa histórica');
+ put225('observed',values?(observed===null?'Empate histórico':'Mais observada: '+names[observed]+' '+fmtP(values[observed])):'Sem amostra histórica');
+ tape('color',s?.sequence,s?.label);
+ for(let i=0;i<3;i++){put('pct'+i,values?fmtP(values[i])+' · '+fmt(counts[i]):'—');width('nx223-bar'+i,values?counts[i]/n*100:0);width('nx224-stack'+i,values?counts[i]/n*100:0);}
+ tile.dataset.c=number===null?'none':String(color(number));tile.dataset.highlight=number===null?'none':'validated';
+ if(number===0){if(tile.dataset.white!=='1'){const img=document.createElement('img');img.src='/nexo-v216-blitz-white.png';img.alt='0 · Branco';tile.replaceChildren(img);tile.dataset.white='1';}}
+ else{if(tile.dataset.white==='1'){tile.replaceChildren();tile.dataset.white='0';}put('number',number===null?'—':number);}
+ put('number-pct',number===null?'—':pct(f.k,f.n));put('number-label',number===null?'Sem estimativa':'Número · mesma formação');
+ const fit=number!==null?r.numberCandidates?.[target]:null;
+ 
+ put225('number-method',number!==null?(f.label||'Formação do número')+' · '+fmt(f.k)+'/'+fmt(f.n)+' no período reservado':'Número só estimado com evidência própria.');
+ put('sample',values?fmt(n)+' ocorrências · '+fmt(v.days)+' dias anteriores'+(target===null?' · sem vantagem validada':' · reserva '+fmt(e.k)+'/'+fmt(e.n)):'Sem amostra histórica suficiente');
+ put225('methods',fmt(r.methods)+' métodos · '+fmt(r.configurations)+' combinações');
+ const shown=s?[s]:[];
+ example225('nx225-example',shown);
+ const txt=values?(observed===null?'Histórico: empate entre cores':'Histórico: '+names[observed]+' '+fmtP(values[observed])+' · '+fmt(n)+' ocorrências'):'Ainda sem formação comparável';
+ $('nx227-history').textContent=txt+(target===null?' · não é previsão':'');
+ const blocks=r.color?.stability?.blocks;
+ $('nx227-proof').textContent=target!==null&&blocks?'Validação: '+blocks.map(b=>fmt(b.k)+'/'+fmt(b.n)+' em '+b.days+' dias').join(' + '):'Estimativa exige consistência em dois períodos reservados.';
+
+ if(target!==null&&fresh(head,90)&&(!pending||pending.seq!==head.seq))pending={seq:head.seq,minute:head.minute_epoch,shown:Date.now()/1000,c:target,n:number};
+ paintFlow(r,target);white();refresh();
+}
+function start(){
+ if(!worker){try{worker=new Worker('/nexo-analysis-worker-v228.js?v=228',{type:'module'});worker.onmessage=e=>{
+  if(!enabled)return;const d=e.data;if(d.type==='head-discovered'){updateHead(d.head);return;}if(d.type==='progress'&&!result){status('Carregando '+d.done+'/'+d.total,'pending');return;}
+  if(d.headKey!==expected)return;
+  if((d.type==='analysis'||d.type==='current')&&d.result?.version===228&&key({seq:d.result.head.seq,number:d.result.head.number,minute_epoch:d.result.head.minute})===expected){draw(d.result);}
+  else if(d.type==='error'){ready=false;pending=null;status(d.message,'pending');put('anchor',previous());white();}
+ };worker.onerror=()=>{ready=false;pending=null;status('Análise indisponível','stale');white();};}catch{status('Análise indisponível','stale');return;}}
+ worker.postMessage({type:'start'});const snapshot=window.NexoAnalysisHead223;if(valid(snapshot))updateHead(snapshot);
+}
+function sync(){
+ const visible=!history.hidden&&history.dataset.nexoGame==='blitz-double';panel.hidden=!visible;
+ paused=window.NexoPause137?.paused?.()??paused;const run=visible&&(!document.hidden||canBackground())&&!paused;if(run===enabled){if(run)worker?.postMessage({type:'background',enabled:document.hidden&&canBackground()});return;}
+ enabled=run;ready=false;pending=null;
+ if(run){status('Sincronizando…','pending');put('anchor',previous());start();worker?.postMessage({type:'background',enabled:document.hidden&&canBackground()});interval=setInterval(refresh,1000);}
+ else{worker?.postMessage({type:'stop'});if(interval!==null)clearInterval(interval);interval=null;status('Histórico pausado','stale');put('anchor',previous());white();}
+}
+window.addEventListener('nexo:history-head-v223',e=>updateHead(e.detail));
+window.addEventListener('nexo:history-pause-v223',e=>{paused=e.detail?.paused===true;sync();});
+new MutationObserver(sync).observe(history,{attributes:true,attributeFilter:['hidden','data-nexo-game']});
+$('nx228-alert').onclick=toggleAlert;paintAlert();document.addEventListener('visibilitychange',sync);sync();
+})();
