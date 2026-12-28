@@ -108,7 +108,15 @@ export function analyze221(days,gaps=[],options={}){
  const tail=Array.from(live.a.slice(-LIMIT)),L=tail.length,last=tail.at(-1),headSeq=live.seq+live.a.length-1,liveDay=live.day,minute=live.minutes.at(-1),liveCtx=contextState(live.a),wd=weekday(liveDay);
  const dates=[...new Set(segs.map(s=>s.day))],past=dates.filter(d=>d<liveDay),split=past[Math.max(1,Math.floor(past.length*.8))]||liveDay;
  const all=new Map(),base=[empty(),empty(),empty()],baseEv=[empty(),empty(),empty()];
- const time=options.timeAnalysis===true,extra=options.extraTime226||[],scopeData=time?[...TIME_SCOPES224,...extra].map(x=>({...x,raw:[empty(),empty(),empty()],ev:[empty(),empty()],next:0})):[],timeMethods=new Set([...patternMethods,'windowSum','colorCounts']),maxTimed=Math.min(32,L);
+ // Optional V230 families. Older versions keep exactly their own methods and limits.
+ const expand=(xs=[])=>xs.flatMap(({name,fn})=>[{name,fn,mirror:false,extra:true},{name:name+'Mirror',fn,mirror:true,extra:true}]);
+ const newScalar=expand(options.extraScalars),newPair=expand(options.extraPairs),scalars=[...scalarMethods,...newScalar],pairwise=[...pairMethods,...newPair];
+ const newNames=[...newScalar,...newPair].map(x=>x.name),patterns=[...patternMethods,...newNames];
+ const methodLabels={...LABELS};
+ for(const {name,label} of [...(options.extraScalars||[]),...(options.extraPairs||[])]){methodLabels[name]=label;methodLabels[name+'Mirror']=label+' · invertido';}
+ const extraLimit=16;
+
+ const time=options.timeAnalysis===true,extra=options.extraTime226||[],scopeData=time?[...TIME_SCOPES224,...extra].map(x=>({...x,raw:[empty(),empty(),empty()],ev:[empty(),empty()],next:0})):[],timeMethods=new Set([...patterns,'windowSum','colorCounts']),maxTimed=Math.min(32,L);
  let scopeAt=null;
  // V226: compare the actual sequence of minute transitions. Relative timings
  // are mirrored together with the stones, never with their following outcomes.
@@ -163,8 +171,8 @@ export function analyze221(days,gaps=[],options={}){
     if(part<2&&s.seq+i+1>=q.next){q.next=s.seq+i+5;record(q.ev[part],a,i+1,s.day,true,true);}
    }
    // Scalar tokens: exact, mirrored, color, parity, ranges and combinations.
-   for(const {name,fn,mirror} of scalarMethods){
-    const max=Math.min(L,mirror?end-i+1:i+1);
+   for(const {name,fn,mirror,extra} of scalars){
+    const max=Math.min(L,extra?extraLimit:L,mirror?end-i+1:i+1);
     for(let k=1;k<=max;k++){
      const x=a[mirror?i+k-1:i-k+1],y=tail[L-k];if(fn(x)!==fn(y))break;if(k<2)continue;
      const at=mirror?i+k:i+1;add(name,k,s,at,part);
@@ -180,8 +188,8 @@ export function analyze221(days,gaps=[],options={}){
     }
    }
    // Adjacent pairs; reverse means reverse the current formation, never the outcome.
-   for(const {name,fn,mirror} of pairMethods){
-    const max=Math.min(L,mirror?end-i+1:i+1);
+   for(const {name,fn,mirror,extra} of pairwise){
+    const max=Math.min(L,extra?extraLimit:L,mirror?end-i+1:i+1);
     for(let k=2;k<=max;k++){
      const x=tail[L-k],y=tail[L-k+1];
      if((mirror?fn(a[i+k-2],a[i+k-1])===fn(y,x):fn(a[i-k+1],a[i-k+2])===fn(x,y))===false)break;
@@ -229,14 +237,14 @@ export function analyze221(days,gaps=[],options={}){
   if(stability)validated=validated&&stability.validated;
   return {...full(v),target:c,benchmark,validated,concordant,...(stability?{stability}:{}),...(time?{referenceTest:mapped(b)}:{}),criteria:{train:100,test:30}};
  };
- const labels=options.extraContexts||time?{...LABELS,...options.extraContexts}:LABELS;
+ const labels=options.extraContexts||time||newNames.length?{...methodLabels,...options.extraContexts}:LABELS;
  if(time)for(const q of scopeData)for(const method of timeMethods){
-  labels['t224_'+q.id+'_'+method]=LABELS[method]+' · '+q.label;
-  if(options.align226)labels['a226_'+q.id+'_'+method]=LABELS[method]+' · ritmo de minutos · '+q.label;
+  labels['t224_'+q.id+'_'+method]=methodLabels[method]+' · '+q.label;
+  if(options.align226)labels['a226_'+q.id+'_'+method]=methodLabels[method]+' · ritmo de minutos · '+q.label;
  }
  const methods=Object.keys(labels);
  const modes=options.compact?[]:methods.map(method=>{const v=items.filter(x=>x.method===method).sort((a,b)=>b.length-a.length)[0];return v?full(v):null;});
- const tested=patternMethods.length*Math.max(0,L-1)+2*Math.max(0,maxAggregate-1)+contexts.length+timedPatterns.length*Math.max(0,Math.min(16,L)-1)+(options.extraContexts?(observer?.contextConfigurations||0):0)+(time?scopeData.length*timeMethods.size*Math.max(0,maxTimed-1)*(options.align226?2:1):0);
+ const tested=patternMethods.length*Math.max(0,L-1)+newNames.length*Math.max(0,Math.min(extraLimit,L)-1)+2*Math.max(0,maxAggregate-1)+contexts.length+timedPatterns.length*Math.max(0,Math.min(16,L)-1)+(options.extraContexts?(observer?.contextConfigurations||0):0)+(time?scopeData.length*((timeMethods.size-newNames.length)*Math.max(0,maxTimed-1)+newNames.length*Math.max(0,Math.min(maxTimed,extraLimit)-1))*(options.align226?2:1):0);
  const colorResult=choose(false),white=options.compact?null:choose(true);
  // When not enough independent observations exist, provide clearly labelled descriptive data only.
  // Descriptive fallback: prioritize real clock matches; select on training sample only,

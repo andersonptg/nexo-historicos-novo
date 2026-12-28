@@ -35,10 +35,10 @@ export function fitSame227(items,base,full,reference,chosen){
  f.validated=f.validated&&f.stability.validated;
  none[c]=f;return none;
 }
-export function makeAnalyzer227({augment228=null}={}){
+export function makeAnalyzer227({augment228=null,advanced=null}={}){
  const decode=makeSegmentCache223();
  return (days,gaps=[])=>{
-  const segs=decode(days,gaps),r=analyze221(days,gaps,{segments:segs,observe:observe226,extraContexts:CONTEXT_LABELS223,colorTargets:[0,1,2],strict:true,compact:true,timeAnalysis:true,trace225:true,extraTime226:SCOPES226,align226:true,eligible226,patternEvidence:evidence226,validate227:stability227,numberFit:fitSame227});
+  const segs=decode(days,gaps),r=analyze221(days,gaps,{segments:segs,observe:observe226,extraContexts:CONTEXT_LABELS223,colorTargets:[0,1,2],strict:true,compact:true,timeAnalysis:true,trace225:true,extraTime226:SCOPES226,align226:true,eligible226,patternEvidence:advanced?.evidence||evidence226,extraPairs:advanced?.pairs,extraScalars:advanced?.scalars,validate227:stability227,numberFit:fitSame227});
   if(!r)return null;
   const enrich=s=>s?{...s,label:r.labels[s.method]||s.method}:null;
   const e=estimates225(r);
