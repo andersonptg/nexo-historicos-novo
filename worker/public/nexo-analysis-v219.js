@@ -1,5 +1,5 @@
 (()=>{'use strict';
- if(document.getElementById('nx219')?.dataset?.analyticsVersion==='223')return;
+ if(document.getElementById('nx219')?.dataset?.analyticsVersion==='223'||document.getElementById('nx219')?.dataset?.analyticsVersion==='224')return;
  const $=id=>document.getElementById(id);
  const names=['Laranja','Preto','Branco'],colors=['#f2a72c','#8da4bd','#dce5f2'],models={number:'Números idênticos',color:'Cores idênticas',anchor:'Número inicial + cores',numberMirror:'Números espelhados',colorMirror:'Cores espelhadas'};
  const c=n=>n===0?2:n<=7?0:1,fmt=n=>Number(n).toLocaleString('pt-BR');

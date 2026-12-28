@@ -31,10 +31,10 @@ const timedPatterns=['colorHour','colorClock','colorMinute','colorWeekday','colo
 const patternMethods=[...scalarMethods,...pairMethods].map(x=>x.name).concat(['anchor','anchorLast','anchorBoth','mirrorAnchor','mirrorAnchorLast','mirrorAnchorBoth','shape','shapeMirror']);
 const empty=()=>({n:0,days:new Set(),first:Array(15).fill(0),hits:Array.from({length:4},()=>[0,0,0]),byDay:new Map()});
 const mapped=a=>({n:a.n,days:a.days.size,first:a.first,hits:a.hits});
-function record(a,arr,at,day,seen){
+function record(a,arr,at,day,seen,numDay=false){
  a.n++;a.days.add(day);a.first[arr[at]]++;
  let bits=0;for(let h=0;h<4;h++){bits|=1<<color(arr[at+h]);for(let c=0;c<3;c++)if(bits&(1<<c))a.hits[h][c]++;}
- if(seen){let d=a.byDay.get(day);if(!d)a.byDay.set(day,d={n:0,hits:Array.from({length:4},()=>[0,0,0])});d.n++;bits=0;for(let h=0;h<4;h++){bits|=1<<color(arr[at+h]);for(let c=0;c<3;c++)if(bits&(1<<c))d.hits[h][c]++;}}
+ if(seen){let d=a.byDay.get(day);if(!d)a.byDay.set(day,d={n:0,hits:Array.from({length:4},()=>[0,0,0])});d.n++;if(numDay){if(!d.first)d.first=Array(15).fill(0);d.first[arr[at]]++;}bits=0;for(let h=0;h<4;h++){bits|=1<<color(arr[at+h]);for(let c=0;c<3;c++)if(bits&(1<<c))d.hits[h][c]++;}}
 }
 function combined(groups){return {n:groups.reduce((n,a)=>n+a.n,0),days:new Set(groups.flatMap(a=>[...a.days])).size,first:Array.from({length:15},(_,i)=>groups.reduce((n,a)=>n+a.first[i],0)),hits:Array.from({length:4},(_,h)=>Array.from({length:3},(_,c)=>groups.reduce((n,a)=>n+a.hits[h][c],0)))};}
 function bounds(k,n,z=2.576){if(!n)return [0,1];const p=k/n,d=1+z*z/n,m=p+z*z/(2*n),w=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n));return [Math.max(0,(m-w)/d),Math.min(1,(m+w)/d)];}
@@ -95,30 +95,58 @@ function clockWindows(segs,split,liveDay,minute){
  const b=base.test,benchmark=b.n?b.k/b.n:null;
  return {windows,base,selected:pick?{...pick,benchmark,validated:pick.test.n>=8&&b.n>=100&&lower(pick.test.k,pick.test.n)>bounds(b.k,b.n)[1]}:null};
 }
+// V224 opt-in temporal families: only the minutes actually recorded, in Brasília.
+export const TIME_SCOPES224=[
+ {id:'exact',label:'Mesmo horário',match:(t,m)=>t===m},
+ {id:'recent',label:'Mesmo horário e 3 min anteriores',match:(t,m)=>t<=m&&t>=m-3},
+ {id:'hour',label:'Mesma hora',match:(t,m)=>Math.floor(t/60)===Math.floor(m/60)},
+ {id:'minute',label:'Mesmo minuto em horas anteriores',match:(t,m)=>t<m&&t%60===m%60},
+ {id:'mirror',label:'Minuto espelhado na mesma hora',match:(t,m)=>{const x=m%60,r=x%10*10+Math.floor(x/10);return r<60&&r!==x&&Math.floor(t/60)===Math.floor(m/60)&&t%60===r;}}
+];
 export function analyze221(days,gaps=[],options={}){
  const segs=options.segments??segments221(days,gaps),live=segs.at(-1);if(!live?.a.length)return null;
  const tail=Array.from(live.a.slice(-LIMIT)),L=tail.length,last=tail.at(-1),headSeq=live.seq+live.a.length-1,liveDay=live.day,minute=live.minutes.at(-1),liveCtx=contextState(live.a),wd=weekday(liveDay);
  const dates=[...new Set(segs.map(s=>s.day))],past=dates.filter(d=>d<liveDay),split=past[Math.max(1,Math.floor(past.length*.8))]||liveDay;
  const all=new Map(),base=[empty(),empty(),empty()],baseEv=[empty(),empty(),empty()];
+ const time=options.timeAnalysis===true,scopeData=time?TIME_SCOPES224.map(x=>({...x,raw:[empty(),empty(),empty()],ev:[empty(),empty()],next:0})):[],timeMethods=new Set([...patternMethods,'windowSum','colorCounts']),maxTimed=Math.min(32,L);
+ let scopeAt=null;
+ const reference=v=>scopeData.find(x=>x.id===v.scope)?.ev||baseEv;
+ const oldScopes={clock:'exact',clockNumber:'exact',colorClock:'exact',numberClock:'exact',hour:'hour',hourNumber:'hour',colorHour:'hour',numberHour:'hour',mirrorColorHour:'hour',mirrorNumberHour:'hour'};
+
  const maxAggregate=Math.min(L,32),targetCounts=[],targetSums=[];let bag=[0,0,0],total=0;
  for(let k=1;k<=maxAggregate;k++){const n=tail[L-k];bag[color(n)]++;total+=n;targetCounts[k]=bag.slice();targetSums[k]=total;}
  const latestAllowed=headSeq-L;
  const observer=options.observe?.({segs,live,tail,split,latestAllowed,dates,headSeq,minute});
- function add(method,k,s,at,p){
+ function addOne(method,k,s,at,p,scope,observe){
   const id=method+':'+k;let v=all.get(id);
-  if(!v){v={method,length:k,raw:[empty(),empty(),empty()],ev:[empty(),empty()],next:0};all.set(id,v);}
+  if(!v){v={method,length:k,raw:[empty(),empty(),empty()],ev:[empty(),empty()],next:0,...(scope?{scope}: {})};all.set(id,v);}
   record(v.raw[p],s.a,at,s.day,false);
-  if(p<2&&k>=2)observer?.match(method,k,s,at,p);
-  // Distinct, non-overlapping formation+outcome windows for evidence. Raw distributions retain all matches.
+  if(observe&&p<2&&k>=2)observer?.match(method,k,s,at,p);
   const start=s.seq+at-k,end=s.seq+at+3;
-  if(p<2&&start>=v.next){v.next=end+1;record(v.ev[p],s.a,at,s.day,true);}
+  if(p<2&&start>=v.next){v.next=end+1;record(v.ev[p],s.a,at,s.day,true,time);}
+ }
+ function add(method,k,s,at,p){
+  addOne(method,k,s,at,p,time?oldScopes[method]:undefined,true);
+  if(time&&k>=2&&k<=maxTimed&&timeMethods.has(method)){
+   const mask=scopeAt[at-1]||0;
+   for(let j=0;j<scopeData.length;j++)if(mask&(1<<j)){
+    const id=scopeData[j].id;
+    addOne('t224_'+id+'_'+method,k,s,at,p,id,false);
+   }
+  }
  }
  let rows=0;
  for(const s of segs){
   const a=s.a,part=s.day===liveDay?2:+(s.day>=split),end=Math.min(a.length-5,latestAllowed-s.seq-4),cs=contextState(a),dayOfWeek=weekday(s.day);rows+=a.length;
   observer?.segment(s,part,end);
+  if(time){scopeAt=new Uint8Array(a.length);for(let i=0;i<a.length;i++)for(let j=0;j<scopeData.length;j++)if(scopeData[j].match(s.minutes[i],minute))scopeAt[i]|=1<<j;}
+
   for(let i=0;i<=end;i++){
-   record(base[part],a,i+1,s.day,false);if(part<2&&i%4===0)record(baseEv[part],a,i+1,s.day,true);
+   record(base[part],a,i+1,s.day,false);if(part<2&&i%4===0)record(baseEv[part],a,i+1,s.day,true,time);
+   if(time)for(let j=0;j<scopeData.length;j++)if(scopeAt[i]&(1<<j)){
+    const q=scopeData[j];record(q.raw[part],a,i+1,s.day,false);
+    if(part<2&&s.seq+i+1>=q.next){q.next=s.seq+i+5;record(q.ev[part],a,i+1,s.day,true,true);}
+   }
    // Scalar tokens: exact, mirrored, color, parity, ranges and combinations.
    for(const {name,fn,mirror} of scalarMethods){
     const max=Math.min(L,mirror?end-i+1:i+1);
@@ -159,30 +187,41 @@ export function analyze221(days,gaps=[],options={}){
    if(options.extraContexts)for(const x of observer?.contextMatches(i)||[])add(x.method,x.length,s,i+1,part);
   }
  }
- const items=[...all.values()],full=v=>({method:v.method,length:v.length,sequence:tail.slice(-v.length),train:mapped(v.raw[0]),test:mapped(v.raw[1]),all:combined(v.raw),evidence:{train:mapped(v.ev[0]),test:mapped(v.ev[1])}});
+ const items=[...all.values()],full=v=>({method:v.method,length:v.length,sequence:tail.slice(-v.length),...(v.scope?{scope:v.scope}:{}),train:mapped(v.raw[0]),test:mapped(v.raw[1]),all:combined(v.raw),evidence:{train:mapped(v.ev[0]),test:mapped(v.ev[1])}});
  // Pick a single candidate/target using the old period only. Evaluate once on reserved days.
  const choose=isWhite=>{
   const h=isWhite?3:0,rank=[];
-  for(const v of items){const e=v.ev[0];if(e.n<100||e.days.size<8)continue;for(const c of isWhite?[2]:(options.colorTargets||[0,1]))rank.push({v,c,score:lower(e.hits[h][c],e.n)});}
+  for(const v of items){const e=v.ev[0];if(e.n<100||e.days.size<8)continue;const ref=reference(v)[0];
+   for(const c of isWhite?[2]:(options.colorTargets||[0,1])){
+    if(time&&(v.length<2||ref.n<100||e.hits[h][c]<=Math.max(...e.hits[h].filter((_,j)=>j!==c))))continue;
+    const score=lower(e.hits[h][c],e.n)-(time?bounds(ref.hits[h][c],ref.n)[1]:0);
+    if(!time||score>0)rank.push({v,c,score});
+   }
+  }
   rank.sort((a,b)=>b.score-a.score||b.v.ev[0].n-a.v.ev[0].n||b.v.length-a.v.length||a.v.method.localeCompare(b.v.method));
   if(!rank.length)return null;
-  const {v,c}=rank[0],t=v.ev[1],b=baseEv[1],benchmark=b.n?b.hits[h][c]/b.n:1,upper=bounds(b.hits[h][c],b.n)[1];
+  const {v,c}=rank[0],t=v.ev[1],b=reference(v)[1],benchmark=b.n?b.hits[h][c]/b.n:1,upper=bounds(b.hits[h][c],b.n)[1];
   const concordant=[...t.byDay.entries()].filter(([day,d])=>{const bd=b.byDay.get(day);return d.n>=3&&bd?.n&&d.hits[h][c]/d.n>bd.hits[h][c]/bd.n;}).length;
-  let validated=t.n>=30&&t.days.size>=4&&concordant>=3&&lower(t.hits[h][c],t.n)>upper;
+  let validated=t.n>=30&&t.days.size>=4&&concordant>=3&&lower(t.hits[h][c],t.n)>upper&&(!time||b.n>=50);
   if(options.strict&& !isWhite){
-   const tr=v.ev[0],ref=baseEv[0],raw=combined(v.raw);
+   const tr=v.ev[0],ref=reference(v)[0],raw=combined(v.raw);
    validated=validated&&lower(tr.hits[h][c],tr.n)>bounds(ref.hits[h][c],ref.n)[1]&&[tr,t,raw].every(z=>z.hits[h][c]>Math.max(...z.hits[h].filter((_,j)=>j!==c)));
   }
-  return {...full(v),target:c,benchmark,validated,concordant,criteria:{train:100,test:30}};
+  return {...full(v),target:c,benchmark,validated,concordant,...(time?{referenceTest:mapped(b)}:{}),criteria:{train:100,test:30}};
  };
- const labels=options.extraContexts?{...LABELS,...options.extraContexts}:LABELS;
+ const labels=options.extraContexts||time?{...LABELS,...options.extraContexts}:LABELS;
+ if(time)for(const q of scopeData)for(const method of timeMethods)labels['t224_'+q.id+'_'+method]=LABELS[method]+' · '+q.label;
  const methods=Object.keys(labels);
  const modes=options.compact?[]:methods.map(method=>{const v=items.filter(x=>x.method===method).sort((a,b)=>b.length-a.length)[0];return v?full(v):null;});
- const tested=patternMethods.length*Math.max(0,L-1)+2*Math.max(0,maxAggregate-1)+contexts.length+timedPatterns.length*Math.max(0,Math.min(16,L)-1)+(options.extraContexts?(observer?.contextConfigurations||0):0);
+ const tested=patternMethods.length*Math.max(0,L-1)+2*Math.max(0,maxAggregate-1)+contexts.length+timedPatterns.length*Math.max(0,Math.min(16,L)-1)+(options.extraContexts?(observer?.contextConfigurations||0):0)+(time?scopeData.length*timeMethods.size*Math.max(0,maxTimed-1):0);
  const colorResult=choose(false),white=options.compact?null:choose(true);
  // When not enough independent observations exist, provide clearly labelled descriptive data only.
- const fallback=items.filter(v=>v.method==='color'&&v.raw.reduce((n,a)=>n+a.n,0)>=30).sort((a,b)=>b.length-a.length)[0];
+ // Descriptive fallback: prioritize real clock matches; select on training sample only,
+ // without choosing the highest percentage in held-out observations.
+ const order=['exact','recent','mirror','hour','minute'];
+ const timedFallback=time?items.filter(v=>v.scope&&v.length>=2&&v.raw[0].n>=30&&v.raw[0].days.size>=8).sort((a,b)=>order.indexOf(a.scope)-order.indexOf(b.scope)||b.length-a.length||b.raw[0].n-a.raw[0].n||a.method.localeCompare(b.method))[0]:null;
+ const fallback=timedFallback||items.filter(v=>v.method==='color'&&(time?v.raw[0].n:v.raw.reduce((n,a)=>n+a.n,0))>=30).sort((a,b)=>b.length-a.length)[0];
  const shown=colorResult||(fallback?{...full(fallback),target:0,validated:false,benchmark:baseEv[1].n?baseEv[1].hits[0][0]/baseEv[1].n:0,descriptiveOnly:true,concordant:0}:null);
  if(shown?.descriptiveOnly)shown.target=options.colorTargets?[...options.colorTargets].sort((a,b)=>shown.all.hits[0][b]-shown.all.hits[0][a]||a-b)[0]:shown.all.hits[0][1]>shown.all.hits[0][0]?1:0;
- return {version:221,head:{seq:headSeq,number:last,minute:live.times.at(-1)},tail:tail.slice(-12),rows,days:dates.length,from:dates[0],to:liveDay,split,limit:LIMIT,maxFormation:L,configurations:tested,matched:items.length,baseline:{train:mapped(base[0]),test:mapped(base[1]),all:combined(base)},color:shown,white,exact:modes.find(v=>v?.method==='number')||null,modes,labels,clock:options.compact?null:clockWindows(segs,split,liveDay,minute),...(options.numberFit?{numberCandidates:options.numberFit(items,baseEv,full)}:{}),...(observer?{jointWhite:observer.finish()}: {})};
+ return {version:221,head:{seq:headSeq,number:last,minute:live.times.at(-1)},tail:tail.slice(-12),rows,days:dates.length,from:dates[0],to:liveDay,split,limit:LIMIT,maxFormation:L,configurations:tested,matched:items.length,baseline:{train:mapped(base[0]),test:mapped(base[1]),all:combined(base)},color:shown,white,exact:modes.find(v=>v?.method==='number')||null,modes,labels,clock:options.compact?null:clockWindows(segs,split,liveDay,minute),...(options.numberFit?{numberCandidates:options.numberFit(items,baseEv,full,reference)}:{}),...(observer?{jointWhite:observer.finish()}: {}),...(time?{clockContext:{minute,scopes:scopeData.map(q=>({id:q.id,label:q.label,all:combined(q.raw.slice(0,2))}))}}:{})};
 }
