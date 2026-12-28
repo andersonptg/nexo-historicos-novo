@@ -67,7 +67,7 @@ test('V224 DOM: live formation from first to last, exact rounded percentages, ac
  result({...r,head:next,color:{...s,validated:true,sequence:[8,14]},activeWhite:w});
  assert.equal(get('nx223-cor').dataset.highlight,'validated');assert.equal(get('nx224-color-tape').children.length,2);assert.equal(get('nx224-white-count').textContent,'4/10');assert.equal(get('nx224-white-bar').style.width,'40%');
  now=w.end*1000;tick();assert.equal(get('nx223-white-minute').textContent,'—:—');assert.equal(get('nx223-branco').hidden,false);
- assert.match(read('historicos.html'),/data-analytics-version="(?:224|225|226|227|228|229|230)"/);assert.match(read('historicos.html'),/nexo-analysis-v224.css\?v=224/);assert.match(read('nexo-analysis-v224.css'),/prefers-reduced-motion/);
+ assert.match(read('historicos.html'),/data-analytics-version="(?:224|225|226|227|228|229|230|231)"/);assert.match(read('historicos.html'),/nexo-analysis-v224.css\?v=224/);assert.match(read('nexo-analysis-v224.css'),/prefers-reduced-motion/);
 });
 test('V224 uses the canonical event worker, with one current-day read per changed head and no history polling',async()=>{
  const {makeWorker224}=await import('../worker/public/nexo-analysis-worker-v224.js');

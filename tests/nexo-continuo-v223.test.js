@@ -63,6 +63,6 @@ test('V223 DOM: cards never replaced/hidden on new round, previous graph remains
  result(r);assert.equal(get('nx223-shell').dataset.state,'pending');
  result({...r,head:next,activeWhite:{...w,verifiedSeq:5},color:{all:{...v,hits:[[55,37,8]]},target:0,validated:false}});assert.equal(get('nx223-color-name').textContent,'Laranja');assert.equal(get('nx223-bar0').style.width,'55.00000000000001%');
  now=w.end*1000;tick();assert.equal(get('nx223-white-minute').textContent,'—:—');assert.equal(get('nx223-branco').hidden,false);
- assert.match(read('historicos.html'),/data-analytics-version="(?:223|224|225|226|227|228|229|230)"/);assert.match(read('historicos.html'),/nexo-analysis-v223.js\?v=223/);
+ assert.match(read('historicos.html'),/data-analytics-version="(?:223|224|225|226|227|228|229|230|231)"/);assert.match(read('historicos.html'),/nexo-analysis-v223.js\?v=223/);
  assert.match(read('nexo-v67.js'),/renderGrid\(\);if\(g.id==='blitz-double'.*nexo:history-head-v223/);
 });
