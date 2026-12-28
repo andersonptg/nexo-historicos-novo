@@ -45,5 +45,5 @@ test('V227 DOM: one pattern, nonvalidated observations never presented as estima
  const next={seq:32,number:4,minute:head.minute+2};emit(next);assert.equal(get('nx223-number').dataset.highlight,'none');assert.equal(get('nx223-number').textContent,'—');assert.match(get('nx227-review').textContent,/Preto → 4 Laranja.*cor diferente.*número diferente/);assert.match(get('nx225-session').textContent,/Cor 0\/1 · Número 0\/1/);
  emit(next);assert.match(get('nx225-session').textContent,/Cor 0\/1 · Número 0\/1/);
  const html=readFileSync(new URL('../worker/public/historicos.html',import.meta.url),'utf8');const css=readFileSync(new URL('../worker/public/nexo-analysis-v227.css',import.meta.url),'utf8');
- assert.match(html,/data-analytics-version="(?:227|228|229|230|231)"/);assert.match(css,/a223-chart/);assert.match(css,/display:none!important/);assert.match(css,/prefers-reduced-motion/);
+ assert.match(html,/data-analytics-version="(?:227|228|229|230|231|232)"/);assert.match(css,/a223-chart/);assert.match(css,/display:none!important/);assert.match(css,/prefers-reduced-motion/);
 });

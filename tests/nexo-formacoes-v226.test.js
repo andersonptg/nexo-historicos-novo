@@ -47,5 +47,5 @@ test('V226 DOM static and live: observed frequency explicitly not a prediction; 
  const result=x=>worker.onmessage({data:{type:'analysis',headKey:[x.head.seq,x.head.number,x.head.minute].join(':'),result:x}});
  emit(head);result(r);assert.equal(get('nx223-color-name').textContent,'Preto');assert.equal(get('nx223-cor').dataset.highlight,'observed');assert.match(get('nx223-color-label').textContent,/sem previsão/);assert.match(get('nx223-number-label').textContent,/não é previsão/);assert.equal(get('nx223-number').textContent,'11');assert.equal(get('nx226-white-horizon').children.length,4);assert.equal(get('nx226-clock-anchor').children.length,1);
  emit({...head,seq:31,minute:head.minute+1});assert.equal(get('nx223-cor').dataset.highlight,'none');assert.equal(get('nx223-shell').dataset.state,'pending');
- const html=readFileSync(new URL('../worker/public/historicos.html',import.meta.url),'utf8');assert.match(html,/data-analytics-version="(?:226|227|228|229|230|231)"/);assert.match(html,/nexo-analysis-v226.js\?v=226/);
+ const html=readFileSync(new URL('../worker/public/historicos.html',import.meta.url),'utf8');assert.match(html,/data-analytics-version="(?:226|227|228|229|230|231|232)"/);assert.match(html,/nexo-analysis-v226.js\?v=226/);
 });
