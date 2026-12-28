@@ -526,7 +526,7 @@ export default {
      })));
      return out({games,checked_at:now()});
    }
-   if(path.startsWith('/api/analytics-v219/'))return await publicAnalytics219(request,env);
+   if(path.startsWith('/api/analytics-v219/')||path.startsWith('/api/analytics-v221/'))return await publicAnalytics219(request,env);
    // NEXO_DAY_V129: read the entire existing daily archive. No ingestion or signals.
    if(path==='/api/history-day-v129'){
      if(request.method!=='GET')return out({error:'Metodo invalido'},405);

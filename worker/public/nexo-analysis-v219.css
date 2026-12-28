@@ -79,3 +79,20 @@ html body[data-nx174-page="history"] #n67-history[data-nexo-game="blitz-double"]
 #nx219 .a-white-step b{font-size:13px;color:var(--txt)}
 @media(max-width:370px){#nx219 .a-charts{grid-template-columns:1fr}#nx219 .a-formation-row{grid-template-columns:minmax(0,1fr) 94px}#nx219 .a-white-step{padding:4px 2px}#nx219 .a-white-step b{font-size:12px}}
 @media(prefers-reduced-motion:reduce){#nx219 .a-bar i{animation:none}}
+
+/* V221: compact paired result tiles + separate, evidence-labelled clock panel. */
+#nx219 .a-formation-row:has(.a-white-hero){grid-template-columns:minmax(0,1fr) minmax(168px,245px)}
+#nx219 .a-heroes{display:grid;grid-template-columns:1fr;gap:5px;min-width:0}
+#nx219 .a-heroes:has(.a-white-hero){grid-template-columns:repeat(2,minmax(0,1fr))}
+#nx219 .a-heroes .a-feature-stone{width:clamp(46px,8.5vw,66px)}
+#nx219 .a-heroes .a-feature-ring{font-size:clamp(18px,3.5vw,27px)}
+#nx219 .a-heroes .a-number-hero{align-content:start;grid-template-rows:minmax(26px,auto) auto auto auto}
+#nx219 .a-heroes small{font-size:10px;line-height:1.25}
+#nx219 .a-clock{margin-top:10px}
+#nx219 .a-clock-pick{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px;padding:9px;margin:8px 0;background:var(--bg);border:1px solid var(--line);border-radius:9px}
+#nx219 .a-clock-pick b{color:var(--gold);font-size:19px}#nx219 .a-clock-pick small{grid-column:1/-1}
+#nx219 .a-clock .a-metric{margin-top:8px}
+@media(max-width:520px){#nx219 .a-formation-row:has(.a-white-hero){grid-template-columns:1fr}#nx219 .a-heroes:has(.a-white-hero){max-width:420px;width:100%;margin:auto}#nx219 .a-heroes .a-number-hero{grid-template-rows:auto auto auto auto}}
+#nx219 .a-method-scroll{overflow:auto;max-width:100%;margin-top:5px}
+#nx219 .a-method-table{min-width:560px}
+#nx219 .a-method-table th,#nx219 .a-method-table td{vertical-align:top;padding:6px}

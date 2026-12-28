@@ -1,0 +1,179 @@
+// V221: descriptive, temporally ordered conditional frequencies, not gambling predictions.
+// Historical windows always read chronologically, even when matching a reversed formation.
+export const LIMIT=256;
+const ALPH='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+export const color=n=>n===0?2:n<=7?0:1;
+const parity=n=>n===0?2:n%2,range=n=>n===0?0:n<=3?1:n<=7?2:n<=10?3:4,mod3=n=>n===0?3:n%3;
+const same=(a,b)=>+(a===b);
+const signed=(a,b)=>b-a;
+const abs=(a,b)=>Math.abs(b-a);
+const sign=(a,b)=>Math.sign(b-a);
+const sum=(a,b)=>a+b;
+const cp=(a,b)=>+(color(a)===color(b));
+const scalar=[
+ ['number',n=>n],['color',color],['parity',parity],['range',range],['modulo3',mod3],['colorParity',n=>color(n)*3+parity(n)]
+];
+const pairs=[['difference',signed],['distance',abs],['direction',sign],['pairSum',sum],['repeatNumber',same],['repeatColor',cp]];
+export const LABELS={
+ number:'Números idênticos',numberMirror:'Números espelhados',color:'Cores idênticas',colorMirror:'Cores espelhadas',
+ anchor:'Número inicial + cores',anchorLast:'Número final + cores',anchorBoth:'Números nas pontas + cores',
+ mirrorAnchor:'Cores espelhadas + número inicial invertido',mirrorAnchorLast:'Cores espelhadas + número final invertido',mirrorAnchorBoth:'Cores espelhadas + ambas as pontas',
+ parity:'Pares/ímpares (branco separado)',range:'Faixas numéricas',modulo3:'Restos da divisão por 3',colorParity:'Cores + paridade',
+ difference:'Diferenças com sinal',distance:'Distâncias numéricas',direction:'Subidas, descidas e igualdade',pairSum:'Somas de pares consecutivos',repeatNumber:'Repetição entre vizinhas numéricas',repeatColor:'Mudanças/repetições de cor',
+ colorCounts:'Composição de cores',windowSum:'Soma da formação',shape:'Mesma estrutura de números repetidos',shapeMirror:'Estrutura numérica espelhada',
+ hour:'Mesma hora + última cor',minuteHour:'Mesmo minuto da hora + última cor',clock:'Mesmo horário + última cor',weekday:'Mesmo dia da semana + última cor',weekdayHour:'Dia da semana e hora + última cor',clockNumber:'Mesmo horário + último número',hourNumber:'Mesma hora + último número',whiteDistance:'Intervalo desde o último branco',colorStreak:'Comprimento da sequência de uma cor (8+ agrupado)',colorHour:'Formação de cores na mesma hora',colorClock:'Formação de cores no mesmo horário',colorMinute:'Formação de cores no mesmo minuto da hora',colorWeekday:'Formação de cores no mesmo dia da semana',colorWeekdayHour:'Formação de cores no dia e hora',numberHour:'Formação numérica na mesma hora',numberClock:'Formação numérica no mesmo horário',numberWeekday:'Formação numérica no mesmo dia da semana',mirrorColorHour:'Espelhamento de cores na mesma hora',mirrorNumberHour:'Espelhamento numérico na mesma hora'
+};
+for(const [name] of [...scalar,...pairs])if(!LABELS[name+'Mirror'])LABELS[name+'Mirror']=LABELS[name]+' · invertido';
+const scalarMethods=scalar.flatMap(([name,fn])=>[{name,fn,mirror:false},{name:name+'Mirror',fn,mirror:true}]);
+const pairMethods=pairs.flatMap(([name,fn])=>[{name,fn,mirror:false},{name:name+'Mirror',fn,mirror:true}]);
+const contexts=['hour','minuteHour','clock','weekday','weekdayHour','clockNumber','hourNumber','whiteDistance','colorStreak'];
+const timedPatterns=['colorHour','colorClock','colorMinute','colorWeekday','colorWeekdayHour','numberHour','numberClock','numberWeekday','mirrorColorHour','mirrorNumberHour'];
+const patternMethods=[...scalarMethods,...pairMethods].map(x=>x.name).concat(['anchor','anchorLast','anchorBoth','mirrorAnchor','mirrorAnchorLast','mirrorAnchorBoth','shape','shapeMirror']);
+const empty=()=>({n:0,days:new Set(),first:Array(15).fill(0),hits:Array.from({length:4},()=>[0,0,0]),byDay:new Map()});
+const mapped=a=>({n:a.n,days:a.days.size,first:a.first,hits:a.hits});
+function record(a,arr,at,day,seen){
+ a.n++;a.days.add(day);a.first[arr[at]]++;
+ let bits=0;for(let h=0;h<4;h++){bits|=1<<color(arr[at+h]);for(let c=0;c<3;c++)if(bits&(1<<c))a.hits[h][c]++;}
+ if(seen){let d=a.byDay.get(day);if(!d)a.byDay.set(day,d={n:0,hits:Array.from({length:4},()=>[0,0,0])});d.n++;bits=0;for(let h=0;h<4;h++){bits|=1<<color(arr[at+h]);for(let c=0;c<3;c++)if(bits&(1<<c))d.hits[h][c]++;}}
+}
+function combined(groups){return {n:groups.reduce((n,a)=>n+a.n,0),days:new Set(groups.flatMap(a=>[...a.days])).size,first:Array.from({length:15},(_,i)=>groups.reduce((n,a)=>n+a.first[i],0)),hits:Array.from({length:4},(_,h)=>Array.from({length:3},(_,c)=>groups.reduce((n,a)=>n+a.hits[h][c],0)))};}
+function bounds(k,n,z=2.576){if(!n)return [0,1];const p=k/n,d=1+z*z/n,m=p+z*z/(2*n),w=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n));return [Math.max(0,(m-w)/d),Math.min(1,(m+w)/d)];}
+function lower(k,n){return bounds(k,n)[0];}
+const clockFmt=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+export function clock(epoch){const p=Object.fromEntries(clockFmt.formatToParts(new Date(epoch*1000)).map(x=>[x.type,x.value]));return {day:p.year+'-'+p.month+'-'+p.day,minute:+p.hour*60+ +p.minute};}
+const weekday=d=>new Date(d+'T00:00:00Z').getUTCDay();
+export function segments221(days,gaps=[]){
+ const out=[],cut=new Set(gaps);let prev=0;
+ for(const d of [...days].sort((a,b)=>a.day.localeCompare(b.day))){
+  for(const r of [...d.runs].sort((a,b)=>a.seq-b.seq)){
+   if(!/^[0-9a-e]+$/.test(r.n)||!Number.isSafeInteger(r.seq)||r.seq<=prev||!Number.isSafeInteger(r.first)||!Number.isSafeInteger(r.last)||typeof r.t!=='string'||r.t.length!==r.n.length||r.t[0]!=='0')throw Error('Arquivo temporal inválido');
+   const a=Uint8Array.from(r.n,x=>parseInt(x,16)),times=new Float64Array(a.length),minutes=new Uint16Array(a.length);
+   let ts=r.first,s=0,local=clock(ts);
+   if(local.day!==d.day)throw Error('Data do arquivo não corresponde ao horário registrado');
+   for(let i=0;i<a.length;i++){
+    const dt=ALPH.indexOf(r.t[i]);if(dt<0||dt>60)throw Error('Intervalo temporal inválido');
+    const old=ts;ts+=dt;times[i]=ts;
+    // Timezone conversion once per timestamp minute (the archive is minute precision).
+    if(Math.floor(old/60)!==Math.floor(ts/60))local=clock(ts);
+    if(local.day!==d.day)throw Error('Data do arquivo não corresponde ao horário registrado');
+    minutes[i]=local.minute;
+   }
+   if(ts!==r.last)throw Error('Último horário incompatível');
+   const push=end=>{out.push({day:d.day,seq:r.seq+s,a:a.slice(s,end),times:times.slice(s,end),minutes:minutes.slice(s,end)});s=end;};
+   for(let i=0;i<a.length-1;i++)if(cut.has(r.seq+i))push(i+1);
+   push(a.length);prev=r.seq+a.length-1;
+  }
+ }
+ return out;
+}
+const distanceBucket=n=>n<=4?n:n<=8?5:n<=16?6:n<=32?7:n<=64?8:9;
+const streakBucket=n=>Math.min(n,8);
+function contextState(a){
+ const white=new Int32Array(a.length),streak=new Uint16Array(a.length);
+ let last=-1,run=0,old=-1;
+ for(let i=0;i<a.length;i++){const c=color(a[i]);run=c===old?run+1:1;old=c;streak[i]=streakBucket(run);if(a[i]===0)last=i;white[i]=last<0?-1:distanceBucket(i-last);}
+ return {white,streak};
+}
+// Windows require a preceding and following confirmed minute within the SAME continuous segment.
+// Each day contributes at most once per clock interval, regardless of number of stones.
+function clockWindows(segs,split,liveDay,minute){
+ const windows=Array.from({length:4},(_,i)=>({start:minute+1+i*2,end:minute+2+i*2,train:{n:0,k:0},test:{n:0,k:0},all:{n:0,k:0}})).filter(w=>w.end<1440);
+ const perDay=new Map();
+ for(const s of segs){if(s.day>=liveDay)continue;let day=perDay.get(s.day);if(!day)perDay.set(s.day,day={eligible:new Uint8Array(1440),white:new Uint8Array(1440),bad:new Uint8Array(1440)});
+  // Only count interior minutes with observed records on both sides, with no gaps.
+  const m=s.minutes;if(m.length<3)continue;
+  for(let i=0;i<m.length;i++){const v=m[i];if(v>m[0]&&v<m.at(-1)){day.eligible[v]=1;if(s.a[i]===0)day.white[v]=1;}}
+  // Segment boundary minutes may be partial and never establish a full window.
+  day.bad[m[0]]=1;day.bad[m.at(-1)]=1;
+ }
+ const base={train:{n:0,k:0},test:{n:0,k:0}};
+ for(const [day,d] of perDay){const p=day<split?'train':'test';const ok=i=>d.eligible[i]&&!d.bad[i];
+  for(let i=0;i<1439;i+=2)if(ok(i)&&ok(i+1)){base[p].n++;base[p].k+=+(d.white[i]||d.white[i+1]);}
+  for(const w of windows)if(ok(w.start)&&ok(w.end)){const hit=+(d.white[w.start]||d.white[w.end]);w[p].n++;w[p].k+=hit;w.all.n++;w.all.k+=hit;}
+ }
+ const ranked=windows.filter(w=>w.train.n>=20).sort((a,b)=>lower(b.train.k,b.train.n)-lower(a.train.k,a.train.n)||a.start-b.start),pick=ranked[0];
+ const b=base.test,benchmark=b.n?b.k/b.n:null;
+ return {windows,base,selected:pick?{...pick,benchmark,validated:pick.test.n>=8&&b.n>=100&&lower(pick.test.k,pick.test.n)>bounds(b.k,b.n)[1]}:null};
+}
+export function analyze221(days,gaps=[]){
+ const segs=segments221(days,gaps),live=segs.at(-1);if(!live?.a.length)return null;
+ const tail=Array.from(live.a.slice(-LIMIT)),L=tail.length,last=tail.at(-1),headSeq=live.seq+live.a.length-1,liveDay=live.day,minute=live.minutes.at(-1),liveCtx=contextState(live.a),wd=weekday(liveDay);
+ const dates=[...new Set(segs.map(s=>s.day))],past=dates.filter(d=>d<liveDay),split=past[Math.max(1,Math.floor(past.length*.8))]||liveDay;
+ const all=new Map(),base=[empty(),empty(),empty()],baseEv=[empty(),empty(),empty()];
+ const maxAggregate=Math.min(L,32),targetCounts=[],targetSums=[];let bag=[0,0,0],total=0;
+ for(let k=1;k<=maxAggregate;k++){const n=tail[L-k];bag[color(n)]++;total+=n;targetCounts[k]=bag.slice();targetSums[k]=total;}
+ const latestAllowed=headSeq-L;
+ function add(method,k,s,at,p){
+  const id=method+':'+k;let v=all.get(id);
+  if(!v){v={method,length:k,raw:[empty(),empty(),empty()],ev:[empty(),empty()],next:0};all.set(id,v);}
+  record(v.raw[p],s.a,at,s.day,false);
+  // Distinct, non-overlapping formation+outcome windows for evidence. Raw distributions retain all matches.
+  const start=s.seq+at-k,end=s.seq+at+3;
+  if(p<2&&start>=v.next){v.next=end+1;record(v.ev[p],s.a,at,s.day,true);}
+ }
+ let rows=0;
+ for(const s of segs){
+  const a=s.a,part=s.day===liveDay?2:+(s.day>=split),end=Math.min(a.length-5,latestAllowed-s.seq-4),cs=contextState(a),dayOfWeek=weekday(s.day);rows+=a.length;
+  for(let i=0;i<=end;i++){
+   record(base[part],a,i+1,s.day,false);if(part<2&&i%4===0)record(baseEv[part],a,i+1,s.day,true);
+   // Scalar tokens: exact, mirrored, color, parity, ranges and combinations.
+   for(const {name,fn,mirror} of scalarMethods){
+    const max=Math.min(L,mirror?end-i+1:i+1);
+    for(let k=1;k<=max;k++){
+     const x=a[mirror?i+k-1:i-k+1],y=tail[L-k];if(fn(x)!==fn(y))break;if(k<2)continue;
+     const at=mirror?i+k:i+1;add(name,k,s,at,part);
+     if(k<=16&&(name==='number'||name==='color'||name==='numberMirror'||name==='colorMirror')){
+      const tm=s.minutes[at-1],h=Math.floor(tm/60)===Math.floor(minute/60),week=dayOfWeek===wd;
+      if(name==='color'){if(h)add('colorHour',k,s,at,part);if(tm===minute)add('colorClock',k,s,at,part);if(tm%60===minute%60)add('colorMinute',k,s,at,part);if(week)add('colorWeekday',k,s,at,part);if(week&&h)add('colorWeekdayHour',k,s,at,part);}
+      if(name==='number'){if(h)add('numberHour',k,s,at,part);if(tm===minute)add('numberClock',k,s,at,part);if(week)add('numberWeekday',k,s,at,part);}
+      if(name==='colorMirror'&&h)add('mirrorColorHour',k,s,at,part);
+      if(name==='numberMirror'&&h)add('mirrorNumberHour',k,s,at,part);
+     }
+     if(name==='color'){const first=x===y,lastEq=a[i]===last;if(first)add('anchor',k,s,at,part);if(lastEq)add('anchorLast',k,s,at,part);if(first&&lastEq)add('anchorBoth',k,s,at,part);}
+     if(name==='colorMirror'){const first=a[i]===last,lastEq=x===y;if(first)add('mirrorAnchor',k,s,at,part);if(lastEq)add('mirrorAnchorLast',k,s,at,part);if(first&&lastEq)add('mirrorAnchorBoth',k,s,at,part);}
+    }
+   }
+   // Adjacent pairs; reverse means reverse the current formation, never the outcome.
+   for(const {name,fn,mirror} of pairMethods){
+    const max=Math.min(L,mirror?end-i+1:i+1);
+    for(let k=2;k<=max;k++){
+     const x=tail[L-k],y=tail[L-k+1];
+     if((mirror?fn(a[i+k-2],a[i+k-1])===fn(y,x):fn(a[i-k+1],a[i-k+2])===fn(x,y))===false)break;
+     add(name,k,s,mirror?i+k:i+1,part);
+    }
+   }
+   // Isomorphic repeated-number structure: A B B C etc, including reversed structure.
+   for(const mirror of [false,true]){
+    let map=Array(15).fill(-1),reverse=Array(15).fill(-1);const max=Math.min(L,mirror?end-i+1:i+1);
+    for(let k=1;k<=max;k++){const x=a[mirror?i+k-1:i-k+1],y=tail[L-k];if((map[x]>=0&&map[x]!==y)||(reverse[y]>=0&&reverse[y]!==x))break;map[x]=y;reverse[y]=x;if(k>=2)add(mirror?'shapeMirror':'shape',k,s,mirror?i+k:i+1,part);}
+   }
+   let counts=[0,0,0],suma=0;
+   for(let k=1;k<=Math.min(maxAggregate,i+1);k++){const x=a[i-k+1];counts[color(x)]++;suma+=x;if(k>=2){const b=targetCounts[k];if(counts[0]===b[0]&&counts[1]===b[1]&&counts[2]===b[2])add('colorCounts',k,s,i+1,part);if(suma===targetSums[k])add('windowSum',k,s,i+1,part);}}
+   const t=s.minutes[i],sameColor=color(a[i])===color(last),sameHour=Math.floor(t/60)===Math.floor(minute/60),sameMinute=t%60===minute%60,exactClock=t===minute,sameWeekday=dayOfWeek===wd;
+   if(sameColor){if(sameHour)add('hour',1,s,i+1,part);if(sameMinute)add('minuteHour',1,s,i+1,part);if(exactClock)add('clock',1,s,i+1,part);if(sameWeekday)add('weekday',1,s,i+1,part);if(sameWeekday&&sameHour)add('weekdayHour',1,s,i+1,part);if(cs.streak[i]===liveCtx.streak.at(-1))add('colorStreak',1,s,i+1,part);}
+   if(a[i]===last){if(sameHour)add('hourNumber',1,s,i+1,part);if(exactClock)add('clockNumber',1,s,i+1,part);}
+   if(cs.white[i]>=0&&cs.white[i]===liveCtx.white.at(-1))add('whiteDistance',1,s,i+1,part);
+  }
+ }
+ const items=[...all.values()],full=v=>({method:v.method,length:v.length,sequence:tail.slice(-v.length),train:mapped(v.raw[0]),test:mapped(v.raw[1]),all:combined(v.raw),evidence:{train:mapped(v.ev[0]),test:mapped(v.ev[1])}});
+ // Pick a single candidate/target using the old period only. Evaluate once on reserved days.
+ const choose=isWhite=>{
+  const h=isWhite?3:0,rank=[];
+  for(const v of items){const e=v.ev[0];if(e.n<100||e.days.size<8)continue;for(const c of isWhite?[2]:[0,1])rank.push({v,c,score:lower(e.hits[h][c],e.n)});}
+  rank.sort((a,b)=>b.score-a.score||b.v.ev[0].n-a.v.ev[0].n||b.v.length-a.v.length||a.v.method.localeCompare(b.v.method));
+  if(!rank.length)return null;
+  const {v,c}=rank[0],t=v.ev[1],b=baseEv[1],benchmark=b.n?b.hits[h][c]/b.n:1,upper=bounds(b.hits[h][c],b.n)[1];
+  const concordant=[...t.byDay.entries()].filter(([day,d])=>{const bd=b.byDay.get(day);return d.n>=3&&bd?.n&&d.hits[h][c]/d.n>bd.hits[h][c]/bd.n;}).length;
+  const validated=t.n>=30&&t.days.size>=4&&concordant>=3&&lower(t.hits[h][c],t.n)>upper;
+  return {...full(v),target:c,benchmark,validated,concordant,criteria:{train:100,test:30}};
+ };
+ const methods=Object.keys(LABELS);
+ const modes=methods.map(method=>{const v=items.filter(x=>x.method===method).sort((a,b)=>b.length-a.length)[0];return v?full(v):null;});
+ const tested=patternMethods.length*Math.max(0,L-1)+2*Math.max(0,maxAggregate-1)+contexts.length+timedPatterns.length*Math.max(0,Math.min(16,L)-1);
+ const colorResult=choose(false),white=choose(true);
+ // When not enough independent observations exist, provide clearly labelled descriptive data only.
+ const fallback=items.filter(v=>v.method==='color'&&v.raw.reduce((n,a)=>n+a.n,0)>=30).sort((a,b)=>b.length-a.length)[0];
+ const shown=colorResult||(fallback?{...full(fallback),target:0,validated:false,benchmark:baseEv[1].n?baseEv[1].hits[0][0]/baseEv[1].n:0,descriptiveOnly:true,concordant:0}:null);
+ if(shown?.descriptiveOnly)shown.target=shown.all.hits[0][1]>shown.all.hits[0][0]?1:0;
+ return {version:221,head:{seq:headSeq,number:last,minute:live.times.at(-1)},tail:tail.slice(-12),rows,days:dates.length,from:dates[0],to:liveDay,split,limit:LIMIT,maxFormation:L,configurations:tested,matched:items.length,baseline:{train:mapped(base[0]),test:mapped(base[1]),all:combined(base)},color:shown,white,exact:modes.find(v=>v?.method==='number')||null,modes,labels:LABELS,clock:clockWindows(segs,split,liveDay,minute)};
+}
