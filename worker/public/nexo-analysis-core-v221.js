@@ -225,7 +225,9 @@ export function analyze221(days,gaps=[],options={}){
    const tr=v.ev[0],ref=reference(v)[0],raw=combined(v.raw);
    validated=validated&&lower(tr.hits[h][c],tr.n)>bounds(ref.hits[h][c],ref.n)[1]&&[tr,t,raw].every(z=>z.hits[h][c]>Math.max(...z.hits[h].filter((_,j)=>j!==c)));
   }
-  return {...full(v),target:c,benchmark,validated,concordant,...(time?{referenceTest:mapped(b)}:{}),criteria:{train:100,test:30}};
+  const stability=options.validate227?.(v,reference(v),c,'color');
+  if(stability)validated=validated&&stability.validated;
+  return {...full(v),target:c,benchmark,validated,concordant,...(stability?{stability}:{}),...(time?{referenceTest:mapped(b)}:{}),criteria:{train:100,test:30}};
  };
  const labels=options.extraContexts||time?{...LABELS,...options.extraContexts}:LABELS;
  if(time)for(const q of scopeData)for(const method of timeMethods){
@@ -244,5 +246,5 @@ export function analyze221(days,gaps=[],options={}){
  const fallback=timedFallback||items.filter(v=>v.method==='color'&&(time?v.raw[0].n:v.raw.reduce((n,a)=>n+a.n,0))>=30).sort((a,b)=>b.length-a.length)[0];
  const shown=colorResult||(fallback?{...full(fallback),target:0,validated:false,benchmark:baseEv[1].n?baseEv[1].hits[0][0]/baseEv[1].n:0,descriptiveOnly:true,concordant:0}:null);
  if(shown?.descriptiveOnly)shown.target=options.colorTargets?[...options.colorTargets].sort((a,b)=>shown.all.hits[0][b]-shown.all.hits[0][a]||a-b)[0]:shown.all.hits[0][1]>shown.all.hits[0][0]?1:0;
- return {version:221,head:{seq:headSeq,number:last,minute:live.times.at(-1)},tail:tail.slice(-12),rows,days:dates.length,from:dates[0],to:liveDay,split,limit:LIMIT,maxFormation:L,configurations:tested,matched:items.length,baseline:{train:mapped(base[0]),test:mapped(base[1]),all:combined(base)},color:shown,white,exact:modes.find(v=>v?.method==='number')||null,modes,labels,clock:options.compact?null:clockWindows(segs,split,liveDay,minute),...(options.numberFit?{numberCandidates:options.numberFit(items,baseEv,full,reference)}:{}),...(observer?{jointWhite:observer.finish()}: {}),...(options.patternEvidence?{patterns:options.patternEvidence(items,full,labels)}:{}),...(time?{clockContext:{minute,scopes:scopeData.map(q=>({id:q.id,label:q.label,all:combined(q.raw.slice(0,2))}))}}:{})};
+ return {version:221,head:{seq:headSeq,number:last,minute:live.times.at(-1)},tail:tail.slice(-12),rows,days:dates.length,from:dates[0],to:liveDay,split,limit:LIMIT,maxFormation:L,configurations:tested,matched:items.length,baseline:{train:mapped(base[0]),test:mapped(base[1]),all:combined(base)},color:shown,white,exact:modes.find(v=>v?.method==='number')||null,modes,labels,clock:options.compact?null:clockWindows(segs,split,liveDay,minute),...(options.numberFit?{numberCandidates:options.numberFit(items,baseEv,full,reference,colorResult)}:{}),...(observer?{jointWhite:observer.finish()}: {}),...(options.patternEvidence?{patterns:options.patternEvidence(items,full,labels)}:{}),...(time?{clockContext:{minute,scopes:scopeData.map(q=>({id:q.id,label:q.label,all:combined(q.raw.slice(0,2))}))}}:{})};
 }

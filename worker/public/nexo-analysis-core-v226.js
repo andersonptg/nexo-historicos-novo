@@ -24,11 +24,11 @@ export function eligible226(v){
  }
  return true;
 }
-function observe226(ctx){
+export function observe226(ctx){
  const inner=jointObserver222(ctx);
  return {...inner,match(method,k,s,at,p){if(k>=2&&(method==='number'||method==='numberMirror'))inner.match(method,k,s,at,p);}};
 }
-function evidence226(items,full,labels){
+export function evidence226(items,full,labels){
  const base=patternEvidence225(items,full);
  const group=[
   ['Horário + número repetido (2+)',v=>v.length>=2&&(v.method==='numberClock'||v.method==='a226_exact_number'||v.method==='t224_exact_number')],
