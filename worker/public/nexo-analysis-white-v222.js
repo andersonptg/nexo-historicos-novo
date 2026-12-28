@@ -7,6 +7,7 @@ const EXTENTS=[1,2,2,3,33,33,3,3,3,2,2,4,3,2];
 const MODES=['minute','clock','mirrorMinute','mirrorClock'];
 const TIME_LABELS={minute:'Mesmo minuto da hora',clock:'Mesmo horário',mirrorMinute:'Minuto invertido (dígitos)',mirrorClock:'Mesma hora e minuto invertido'};
 const MAX_OFFSET=4,WHITE_FRESH=90;
+export const CONTEXT_LABELS223=Object.fromEntries(LABELS.flatMap((label,i)=>[['ctx'+i+'d',label+' · contexto horário'],['ctx'+i+'m',label+' · minuto invertido']]));
 const reverseMinute=m=>10*(m%10)+Math.floor(m/10);
 const finiteInt=x=>Number.isSafeInteger(x);
 function makeContext(s){
@@ -63,12 +64,14 @@ function matches(liveKeys,histKeys){let mask=0,extent=0;for(let j=0;j<liveKeys.l
 function compare(a,b){return b.score-a.score||b.train.n-a.train.n||b.length-a.length||a.h-b.h||a.method.localeCompare(b.method)||a.mode.localeCompare(b.mode);}
 export function jointObserver222({live,split,latestAllowed,headSeq,minute}){
  const currentCtx=makeContext(live),liveKeys=keys(live,currentCtx,live.a.length-1),stats=new Map(),baseline=new Map();
- let active=null,lookup=null;
+ let active=null,lookup=null,contextMap=null;
+ const rev=reverseMinute(minute%60),contextConfigurations=liveKeys.filter((key,i)=>key!==null&&live.a.length>=EXTENTS[i]).length*(rev<60&&rev!==minute%60?2:1);
  const mk=(map,id)=>{let v=map.get(id);if(!v){v={raw:[{n:0,k:0},{n:0,k:0}],ev:[stat(),stat()],mask:0};map.set(id,v);}return v;};
  const inc=(v,p,w,s,start,mask)=>{v.raw[p].n++;v.raw[p].k+=w.hit;count(v.ev[p],w.hit,s.day,start,w.end);if(p===0)v.mask|=mask;};
  return {
+  contextConfigurations,contextMatches(i){return contextMap?.get(i)||[];},
   segment(s,p,end){
-   active=s;lookup=new Map();if(p>=2||end<0)return;
+   active=s;lookup=new Map();contextMap=new Map();if(p>=2||end<0)return;
    const ctx=makeContext(s);
    for(let i=0;i<=end;i++){
     const modes=relation(s.minutes[i],minute);if(!modes.length)continue;
@@ -76,7 +79,12 @@ export function jointObserver222({live,split,latestAllowed,headSeq,minute}){
     const key=keys(s,ctx,i,modes[0].startsWith('mirror')?reverseMinute(s.minutes[i]%60):s.minutes[i]%60);
     const m=matches(liveKeys,key);
     for(const w of windows)for(const mode of modes){const b=mk(baseline,mode+':'+w.h);inc(b,p,w,s,s.seq+i,0);}
-    if(m.mask)lookup.set(i,{m,modes,windows});
+    if(m.mask){
+     lookup.set(i,{m,modes,windows});
+     const suffix=modes[0].startsWith('mirror')?'m':'d',extra=[];
+     for(let j=0;j<LABELS.length;j++)if((m.mask&(1<<j))&&i+1>=EXTENTS[j]&&live.a.length>=EXTENTS[j])extra.push({method:'ctx'+j+suffix,length:EXTENTS[j]});
+     if(extra.length)contextMap.set(i,extra);
+    }
    }
   },
   match(method,k,s,at,p){
