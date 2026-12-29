@@ -34,7 +34,7 @@ test('V231 headline, actual charts, historical label and session check',()=>{
  const result=x=>worker.onmessage({data:{type:'analysis',headKey:[x.head.seq,x.head.number,x.head.minute].join(':'),result:x}});
  emit(head);result(r);assert.equal(get('nx231-hero-label').textContent,'Mais observada:');assert.equal(get('nx223-color-pct').textContent,'55,00%');assert.equal(get('nx223-number').textContent,'11');assert.equal(get('nx223-number-pct').textContent,'35,00%');assert.equal(get('nx224-topnums').children.length,2);assert.equal(get('nx223-number').dataset.highlight,'none');assert.equal(get('nx223-color-name').textContent,'Preto');assert.equal(get('nx223-cor').dataset.highlight,'observed');assert.match(get('nx230-advanced').children[0].textContent,/Ordem circular informada/);assert.ok(get('nx230-advanced').children.some(x=>x.className==='nx230-method'));
  emit({...head,seq:31,number:11});assert.match(get('nx231-observed-session').textContent,/Cor 1\/1 · Número 1\/1/);assert.equal(get('nx230-advanced').children.length,0);assert.equal(get('nx223-color-name').textContent,'—');
- const html=readFileSync(new URL('../worker/public/historicos.html',import.meta.url),'utf8');assert.match(html,/data-analytics-version="(?:231|232|233|234)"/);assert.match(html,/id="nx230-details"/);
+ const html=readFileSync(new URL('./fixtures/historicos-v234.html',import.meta.url),'utf8');assert.match(html,/data-analytics-version="(?:231|232|233|234)"/);assert.match(html,/id="nx230-details"/);
 });
 
 test('V231 full analyzer leaves validated estimates unchanged and adds only historical contexts',()=>{

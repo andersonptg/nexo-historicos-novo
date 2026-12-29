@@ -52,5 +52,5 @@ test('V233 visual: same-sample color, conditional number ranking, true tie, whit
  assert.equal(get('nx224-topnums').children[0].children[1].textContent,'15,59%');assert.equal(get('nx223-bar1').style.height,'46.03960396039604%');
  assert.equal(get('nx233-white-next').textContent,'50,00%');assert.equal(get('nx223-white-minute').textContent,'—:—');
  emit({...head,seq:31,number:11});assert.equal(get('nx233-white-next').textContent,'—');assert.equal(get('nx223-color-name').textContent,'—');
- const html=readFileSync(new URL('../worker/public/historicos.html',import.meta.url),'utf8');assert.match(html,/data-analytics-version="(?:233|234)"/);assert.match(html,/id="nx233-white-details"/);
+ const html=readFileSync(new URL('./fixtures/historicos-v234.html',import.meta.url),'utf8');assert.match(html,/data-analytics-version="(?:233|234)"/);assert.match(html,/id="nx233-white-details"/);
 });

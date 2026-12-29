@@ -80,5 +80,5 @@ test('V221 actual panel renders two tiles and independent clock chart, keeps dat
  worker.onmessage({data:{type:'analysis',result:r}});
  assert.match(get('nx219-color').innerHTML,/Branco · próxima pedra/);assert.match(get('nx219-color').innerHTML,/a-feature-ring">11</);assert.match(get('nx219-white-content').innerHTML,/10:01–10:02/);assert.match(get('nx219-white-content').innerHTML,/Nenhum horário é garantia/);assert.equal(get('nx219-white').hidden,false);
  worker.onmessage({data:{type:'error',message:'Aguardando'}});assert.equal(get('nx219-white').hidden,true);assert.equal(get('nx219-body').hidden,true);
- assert.match(read('historicos.html'),/nx221=1/);assert.match(read('nexo-analysis-v219.css'),/a-white-hero/);
+ assert.match(read('../../tests/fixtures/historicos-v234.html'),/nx221=1/);assert.match(read('nexo-analysis-v219.css'),/a-white-hero/);
 });

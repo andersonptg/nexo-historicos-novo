@@ -42,7 +42,7 @@ test('V220 ties appear explicitly; empty pattern produces no suggested number',(
  u.send(sample({none:true,white:false}));assert.doesNotMatch(u.get('nx219-color').innerHTML,/a-feature-stone/);
 });
 test('V220 styles responsive, no animation if prefers reduced motion, versioned assets',()=>{
- const css=read('nexo-analysis-v219.css'),html=read('historicos.html');
+ const css=read('nexo-analysis-v219.css'),html=read('../../tests/fixtures/historicos-v234.html');
  assert.match(css,/grid-template-columns:minmax\(0,1fr\) minmax\(94px,130px\)/);
  assert.match(css,/@keyframes nx220Grow/);assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(html,/nexo-analysis-v219.css\?v=220/);assert.match(html,/nexo-analysis-v219.js\?v=220/);

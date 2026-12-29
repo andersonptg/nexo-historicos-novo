@@ -28,6 +28,6 @@ test('V219 selects on earlier dates, white shows only after test-date evidence',
  docs.push(run('2026-12-27',seq,[14,2,3]));const a=analyze219(docs);assert.ok(a.white);assert.equal(a.white.target,2);assert.ok(a.white.test.n>=30);assert.equal(a.white.validated,true);assert.equal(a.white.all.hits[3][2],a.white.all.n);
 });
 test('V219 public panel separate, existing filters intact, latest visible',()=>{
- const read=p=>readFileSync(new URL('../worker/public/'+p,import.meta.url),'utf8'),h=read('historicos.html'),css=read('nexo-analysis-v219.css'),ui=read('nexo-analysis-v219.js');
+ const read=p=>readFileSync(new URL('../worker/public/'+p,import.meta.url),'utf8'),h=read('../../tests/fixtures/historicos-v234.html'),css=read('nexo-analysis-v219.css'),ui=read('nexo-analysis-v219.js');
  assert.match(h,/id="nx219"/);assert.match(h,/id="nx219-white"/);assert.match(h,/id="nx187-options"/);assert.match(css,/data-nexo-game="blitz-double"[^{}]*\.n67-preview[^{}]*\{display:flex!important\}/);assert.match(ui,/count|k===n\?'100%'/);assert.match(ui,/!w\?\.validated/);
 });

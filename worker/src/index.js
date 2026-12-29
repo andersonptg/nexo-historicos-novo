@@ -1,3 +1,4 @@
+import {validator239} from './nexo-validador-v239.js';
 import {publicAnalytics219} from './nexo-public-analytics-v219.js';
 import {HOOK214,OLDHOOK214,stub214,publicHook214,telegram214,maintainGenerator214,cronGenerator214,sharedAutoRequest2143} from './nexo-gerador-telegram-v214.js';
 import {mode206} from './nexo-stat206.js';
@@ -354,6 +355,7 @@ export default {
  async fetch(request,env,ctx){
   const url=new URL(request.url);const path=url.pathname;
   try{
+   if(path==='/nexo-validador-v239.html'||path==='/api/adm/validador-v239'||path.startsWith('/api/adm/validador-v239/'))return await validator239(request,env);
    if(path===OLDHOOK214||path.startsWith(HOOK214))return publicHook214(request,env);
    if(path==='/api/adm/gerador-v214'||path==='/api/adm/gerador-v213'){const stub=stub214(env);if(!stub)return out({ok:false,error:'Gerador indisponível'},503);const response=await stub.fetch(request);if(path==='/api/adm/gerador-v214'&&request.method==='POST'&&response.ok&&typeof ctx?.waitUntil==='function')ctx.waitUntil(cronGenerator214(env).catch(()=>console.warn('NEXO V214.1: preparação assim que ativado indisponível')));return response;}
    if(path==='/api/public/capture-version-v188'&&request.method==='GET')return out({ok:true,visualVersion:188,revision:'188c'});
