@@ -43,9 +43,9 @@ export function forecast206(s,min=MIN_MATCH){
  return {seq:s.lastSeq,sequence,total,colors:colors.map((color,j)=>({color,count:counts[j],percentage:total?100*counts[j]/total:null})),target:total>=min&&ranked[0].count>ranked[1].count?ranked[0].color:null,minimum:min};
 }
 async function read(bucket,key){const o=await bucket.get(key);return o?o.json():null;}
-export async function load206(storage){
+export async function load206(storage,skipForecast=false){
  const old=await storage.get(STAT_KEY);if(!old)return null;
- if(old.version===208){try{const hydrated=await hydrate207(storage,old);if(hydrated.forecast?.policy!=='validated-v214'&&hydrated.ready){hydrated.forecast=forecast214(hydrated);hydrated.signalStatus='V214: análise histórica atualizada; aguardando nova rodada.';}return hydrated;}catch(e){
+ if(old.version===208){try{const hydrated=await hydrate207(storage,old);if(!skipForecast&&hydrated.forecast?.policy!=='validated-v214'&&hydrated.ready){hydrated.forecast=forecast214(hydrated);hydrated.signalStatus='V214: análise histórica atualizada; aguardando nova rodada.';}return hydrated;}catch(e){
   const reset=newIndex206();reset.stats=old.stats||reset.stats;reset.audit211=old.audit211||null;reset.audit214=old.audit214||null;if(old.pending)reset.stats.unresolved++;reset.priorStats=old.priorStats||null;reset.priorStats207=old.priorStats207||null;reset.cycles=old.cycles||cycleStats207();if(old.pending)reset.cycles.cancelled++;reset.error=String(e.message).slice(0,150);return reset;
  }}
  // Earlier versions have no day evidence. Rebuild while retaining evaluations.
@@ -120,8 +120,8 @@ export async function sync206(env,storage,s,session=null,breakBefore=false,setti
  return s;
 }
 // Called only for fresh confirmed job in the single coordinator, never on archive load.
-export async function live206(env,storage,settings,rows,deadline,send,baselineSeq=0,catchup=false,shared=undefined){
- let s=await load206(storage);
+export async function live206(env,storage,settings,rows,deadline,send,baselineSeq=0,catchup=false,shared=undefined,preparedState=undefined){
+ let s=preparedState===undefined?await load206(storage):preparedState;
  if(!s){s=newIndex206();await save206(storage,s);return;}
  if(!s.ready)return;
  const current=order(rows).at(-1);if(!current)return;
@@ -145,7 +145,7 @@ export async function live206(env,storage,settings,rows,deadline,send,baselineSe
  const anchor=Math.max(Number(s.lastEntrySeq||0),Number(s.lastCloseSeq||0));
  const freshLength=anchor?Math.max(0,current.seq-anchor):Infinity;
  s.forecast=shared===undefined?forecast214(s,freshLength):(shared?.forecast?.seq===current.seq?{...shared.forecast,shared2143:true,numberEstimates:shared.numbers||null}:null);
- if(shared!==undefined)s.sharedAudit2143=shared?.quality?.colors||{ready:false,count:0,required:100,days:0,requiredDays:3};
+ if(shared!==undefined)s.sharedAudit2143=shared?.quality?.colors||(hadPending?s.sharedAudit2143:null)||{ready:false,count:0,required:100,days:0,requiredDays:3};
  const eligible=!stale&&current.seq>baselineSeq;
  const f=s.forecast;if(f){f.auditEligible=eligible;f.auditSession=settings.runSession||null;}
  // A new signal needs a confirmed pattern whose complete suffix begins AFTER
@@ -163,6 +163,7 @@ export async function live206(env,storage,settings,rows,deadline,send,baselineSe
  else if(freshLength<2)s.signalStatus='Aguardando novas pedras após o encerramento do ciclo.';
  else if(shared!==undefined&&f?.target==='white')s.signalStatus='Branco lidera a análise compartilhada; somente o modo Branco pode publicar.';
  else if(shared!==undefined&&!f)s.signalStatus='Aguardando análise compartilhada do gerador.';
+ else if(f?.monitor241&&f.monitor241.state!=='agreement')s.signalStatus='V241: '+(f.monitor241.state==='conflict'?'Painel e motor divergem; aguardando nova formação.':f.monitor241.state==='pending'?'Aguardando painel sincronizado.':'Aguardando confirmação das análises.');
  else if(!f?.target)s.signalStatus=f?.conflict?'Formações mínimas divergem na cor. Nenhum sinal.':'Padrões comparados; aguardando recorrência e validação em dias separados.';
  else if(!quality.ready)s.signalStatus='V214: validação prospectiva '+quality.count+'/'+quality.required+'; sem disparo público até superar a referência.';
  else if(!independent)s.signalStatus='Aguardando uma sequência inteira nova, sem reutilizar a entrada anterior.';

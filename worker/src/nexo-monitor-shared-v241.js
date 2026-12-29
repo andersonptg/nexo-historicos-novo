@@ -1,0 +1,67 @@
+// Single writer on an isolated coordinator instance. The public endpoint only
+// reads a projection of confirmed public history, never calls Telegram.
+import {maintain213,latest213,recent213} from './nexo-gerador-index-v213.js';
+import {analyze240,makeIndexDays241,headKey240,locate240} from '../public/nexo-monitor-core-v241.js';
+const ROOT='nexo-v241-monitor/',KEY=ROOT+'latest.json',INTERNAL='/v241/monitor-prepare';
+const get=async(env,key)=>{const o=await env.R2.get(key);return o?o.json():null;};
+const response=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+const head=h=>({game:'blitz-double',seq:h.seq,number:h.number,minute_epoch:h.minute_epoch});
+const same=(a,b)=>!!a&&!!b&&headKey240(a)===headKey240(b);
+const map=new WeakMap();
+export function monitorStub241(env){return env.NEXO_COORDINATOR?.get(env.NEXO_COORDINATOR.idFromName('nexo-monitor-v241'));}
+export async function readMonitor241(env,expected=null){
+ if(!env.R2)return null;const s=await get(env,KEY);
+ if(s?.version!==241||!s.result||!recent213(s.result.head)||expected&&!same(s.result.head,expected))return null;
+ return s;
+}
+export async function publicMonitor241(req,env){
+ if(req.method!=='GET')return response({ok:false,error:'Método inválido'},405);
+ try{const s=await readMonitor241(env);return s?response({ok:true,...s}):response({ok:false,status:'preparing'},503);}catch{return response({ok:false,status:'unavailable'},503);}
+}
+export async function prepareMonitor241(req,env,st,{maintain=maintain213,latest=latest213,analyze=analyze240,now=Date.now}={}){
+ if(req.method!=='POST')return response({ok:false},405);
+ const began=now(),b=await req.json().catch(()=>({})),h=await latest(env);
+ if(!recent213(h,now()))return response({ok:false,status:'stale'},409);
+ if(b?.head&&!same(b.head,h))return response({ok:false,status:'head-changed'},409);
+ const previous=await get(env,KEY);
+ if(previous?.version===241&&same(previous.result?.head,h))return response({ok:true,...previous});
+ // Initial indexing is batched and never blocks the main collector. A live
+ // delivery request can wait only a short bounded time.
+ let s=null;
+ for(let i=0;i<(b?.head?1:3);i++){s=await maintain(env,st);if(s.ready||s.error||now()-began>8000)break;}
+ if(!s?.ready||s.lastSeq!==h.seq||s.lastAt!==h.minute_epoch||s.corpus[s.corpusLength-1]!==h.number)return response({ok:false,status:'indexing',rows:s?.rows||0},503);
+ let convert=map.get(st);if(!convert){convert=makeIndexDays241();map.set(st,convert);}
+ const days=convert(s),result=analyze(days,head(h));
+ const live=locate240(days,head(h));
+ if(result&&live){const p=live.p,from=Math.max(0,p.a.length-12);result.tracking={day:live.d.day,parts:[{seq:p.seq+from,a:Array.from(p.a.slice(from)),m:Array.from(p.m.slice(from))}]};}
+ if(!result||!same(await latest(env),h)||!recent213(h,now()))return response({ok:false,status:'head-changed'},409);
+ const snapshot={version:241,at:now(),processingMs:now()-began,result};
+ // All fields are derived solely from the public history. No settings,
+ // owner IDs, credentials, destinations or bot data are included.
+ await env.R2.put(KEY,JSON.stringify(snapshot),{httpMetadata:{contentType:'application/json'}});
+ return response({ok:true,...snapshot});
+}
+export async function warmMonitor241(env){
+ try{const stub=monitorStub241(env);if(stub)await stub.fetch('https://nexo.internal'+INTERNAL,{method:'POST',body:'{}'});}catch{}
+}
+export async function requestMonitor241(env,h,deadline=0){
+ try{
+  const cached=await readMonitor241(env,h);if(cached)return cached;
+  const stub=monitorStub241(env);if(!stub||!h)return null;
+  const ms=Math.min(2200,deadline?Math.max(0,deadline-Date.now()-1500):2200);if(ms<200)return null;
+  let timer;try{
+   const result=await Promise.race([stub.fetch('https://nexo.internal'+INTERNAL,{method:'POST',body:JSON.stringify({head:head(h)})}).then(async r=>r.ok?await r.json():null).catch(()=>null),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),ms);})]);
+   return result?.version===241&&same(result.result?.head,h)&&recent213(h)?result:null;
+  }finally{clearTimeout(timer);}
+ }catch{return null;}
+}
+// Old automatic policy and prospective gate continue to decide eligibility.
+// Monitor agreement is an extra condition, never a substitute for validation.
+export function agreeMonitor241(shared,snapshot,h){
+ if(!shared||!h||!same(shared.head,h)||shared.forecast?.seq!==h.seq)return null;
+ const r=snapshot?.version===241&&same(snapshot.result?.head,h)?snapshot.result:null,v=r?.colors,f=shared.forecast;
+ const ref=v?.target===0?'red':v?.target===1?'black':null;
+ const state=!r?'pending':!ref||!v.test?.n?'insufficient':f.target&&f.target!==ref?'conflict':(!f.target||f.validated!==true)?'old-policy':'agreement';
+ const monitor241={state,seq:h.seq,reference:ref,sequence:v?.sequence||[],method:v?.label||null,number:v?.number??null,validated:v?.validated===true,observed:v?.test?.n||0,direct:v?.test?.n?v.test.colors[0][v.target]/v.test.n:null,exact:v?.test?.n&&v.number!==null?v.test.numbers[0][v.number]/v.test.n:null};
+ return {...shared,forecast:{...f,target:state==='agreement'?f.target:null,monitor241}};
+}

@@ -134,7 +134,11 @@ test('shared coordinator and Telegram delivery: actual entry, Gale and WIN with 
  };
  try{
   let seq=nums.length;let latest=[];
-  async function go(n){const r=row(++seq,n);observe206(s,r);latest=[r,...latest];docs.set(prefix+'latest.json',{items:latest});assert.equal(await stat206Job(env,st,{id:'blitz-double'},[r],Date.now()+10000,null),true);}
+  async function go(n){const r=row(++seq,n);observe206(s,r);latest=[r,...latest];docs.set(prefix+'latest.json',{items:latest});
+   // V241 requires the same confirmed head and a concordant panel observation.
+   const test={n:60,colors:[[38,19,3]],numbers:[Array(15).fill(0)]};
+   docs.set('nexo-v241-monitor/latest.json',{version:241,result:{head:{...r,game:'blitz-double'},colors:{target:0,number:4,sequence:[2,3,0],label:'fixture de concordância',test}}});
+   assert.equal(await stat206Job(env,st,{id:'blitz-double'},[r],Date.now()+10000,null),true);}
   await go(0);await go(12);await go(4);
   const events=[...docs.entries()].filter(([k])=>k.startsWith('nexo-v3/events/')).map(([,v])=>v);
   assert.deepEqual(events.map(e=>e.type),['entry_red','gale1','win_red']);assert.ok(events.every(e=>e.stat207));

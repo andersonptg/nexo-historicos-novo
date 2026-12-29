@@ -1,3 +1,4 @@
+import {prepareMonitor241,publicMonitor241,warmMonitor241} from './nexo-monitor-shared-v241.js';
 import {validator239} from './nexo-validador-v239.js';
 import {publicAnalytics219} from './nexo-public-analytics-v219.js';
 import {HOOK214,OLDHOOK214,stub214,publicHook214,telegram214,maintainGenerator214,cronGenerator214,sharedAutoRequest2143} from './nexo-gerador-telegram-v214.js';
@@ -286,6 +287,7 @@ export class NexoCoordinator {
    if(path.startsWith('/v214/telegram/'))return telegram214(request,this.env,this.state.storage,path.slice('/v214/telegram/'.length));
    if(path==='/v214/cron')return maintainGenerator214(this.env,this.state.storage,new URL(request.url).searchParams.get('live')==='1');
    if(path==='/v214/auto-forecast')return sharedAutoRequest2143(request,this.env,this.state.storage);
+   if(path==='/v241/monitor-prepare')return prepareMonitor241(request,this.env,this.state.storage);
 
    if(path==='/v11/brabet-colors-v74'&&request.method==='POST'){const b=await request.json();return brabetLiveControl(this.env,b.action,b.body,evt=>this.state.waitUntil(scheduledBrabetCapture78(this.env,evt).catch(()=>console.warn('V98 captura BRABET imediata: falha isolada'))));}
    if(path==='/v113/source'){
@@ -319,6 +321,7 @@ export class NexoCoordinator {
       await storage.put('nexo-cloud-main-v1-initialized',true);
       await storage.delete(key);
       if(plan.rows.length&&typeof this.state.waitUntil==='function')this.state.waitUntil(cronGenerator214(this.env,true).catch(()=>console.warn('NEXO V214.3: preparação isolada indisponível')));
+      if(plan.rows.length&&this.env.NEXO_ACTIVE_GAME==='blitz-double'&&typeof this.state.waitUntil==='function')this.state.waitUntil(warmMonitor241(this.env));
      };
      const pending=await storage.get(key);
      if(pending){await complete({...pending,catchup:true},recoverCloud?'termux':origin);}
@@ -335,6 +338,7 @@ export class NexoCoordinator {
       const queued=Number(await this.state.storage.get('nexo-v18-queued-max')||0);
       const response=await v11Ingest(request,this.env,true,job=>this.v18_1Enqueue(job),queued);
       if(response.ok&&typeof this.state.waitUntil==='function')this.state.waitUntil(cronGenerator214(this.env,true).catch(()=>console.warn('NEXO V214.3: preparação isolada indisponível')));
+      if(response.ok&&this.env.NEXO_ACTIVE_GAME==='blitz-double'&&typeof this.state.waitUntil==='function')this.state.waitUntil(warmMonitor241(this.env));
       return response;
     }
    if(path==='/v11/queue-health'){
@@ -528,6 +532,7 @@ export default {
      })));
      return out({games,checked_at:now()});
    }
+   if(path==='/api/monitor-v241')return await publicMonitor241(request,env);
    if(path.startsWith('/api/analytics-v219/')||path.startsWith('/api/analytics-v221/'))return await publicAnalytics219(request,env);
    // NEXO_DAY_V129: read the entire existing daily archive. No ingestion or signals.
    if(path==='/api/history-day-v129'){
@@ -563,6 +568,7 @@ export default {
  },
  async scheduled(event,env,ctx){
    ctx.waitUntil(cronGenerator214(env).catch(()=>console.warn('NEXO V214: manutenção isolada indisponível')));
+   if(env.NEXO_ACTIVE_GAME==='blitz-double')ctx.waitUntil(warmMonitor241(env));
    ctx.waitUntil(scheduledFree(env).catch(()=>console.warn('NEXO FREE: falha isolada no cron')));
     ctx.waitUntil(scheduledHistoryPublication(env).catch(()=>console.warn('NEXO V146: falha isolada no cron')));
    ctx.waitUntil(scheduledSocialCloud(env).catch(()=>console.warn('NEXO SOCIAL: falha isolada no cron')));

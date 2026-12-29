@@ -40,6 +40,7 @@ import {routeWhiteAdmin} from './white.js';
 import {brancoVipAdmin,openToken as generatorBlitzWhiteToken213} from './branco-vip.js';
 import {openToken as generatorBrabetWhiteToken213} from './brabet-branco.js';
 import {admin214,requestSharedAuto2143} from './nexo-gerador-telegram-v214.js';
+import {requestMonitor241,agreeMonitor241} from './nexo-monitor-shared-v241.js';
 import {crashAdmin} from './crash-v2.js';
 import {cloudAdmin} from './nexo-cloud-v5.js';
 import {crashV3Admin} from './crash-v3.js';
@@ -859,6 +860,11 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
    if(o.showProbability){const p=f.colors.map(c=>({red:'🟠',black:'⚫',white:'⚪'}[c.color])+' '+Number(['validated-v211','validated-v214'].includes(f.policy)?c.estimated:c.percentage).toFixed(2).replace('.',',')+'%').join(' | ');extras.push(['validated-v211','validated-v214'].includes(f.policy)?'Estimativa histórica ajustada ('+f.total+' ocorrências; teste '+f.validationTotal+'): '+p+' · sem garantia':'Frequência histórica ('+f.total+' ocorrências): '+p);}
    if(o.showDetails&&f.numberedSequence?.length)extras.push('Última pedra: '+(r.number===0?'⚪':r.number<=7?'🟠':'⚫')+r.number+' · Formação: '+f.numberedSequence.map(n=>n==='…'?'…':(n===0?'⚪':n<=7?'🟠':'⚫')+n).join(' '));
    if(o.showDetails&&f.numberEstimates?.length)extras.push('Distribuição descritiva dos números: '+f.numberEstimates.slice().sort((a,b)=>b.estimated-a.estimated).map(n=>n.number+' '+(100*n.estimated).toFixed(2).replace('.',',')+'%').join(' | '));
+   if(f.monitor241?.state==='agreement'){
+    const m=f.monitor241,fmtPct=x=>x===null?'—':(100*x).toFixed(1).replace('.',',')+'%';
+    if(o.showDetails)extras.push('Painel V241: '+m.sequence.map(n=>(n===0?'⚪':n<=7?'🟠':'⚫')+n).join(' ')+' → '+(m.reference==='red'?'🟠':'⚫')+(m.number??'')+' · '+m.method+(m.number===null?' · sem líder numérico':' · número histórico, não garantido'));
+    if(o.showProbability)extras.push('Painel · frequência no teste: cor '+fmtPct(m.direct)+' · número '+fmtPct(m.exact)+' · '+m.observed+' janelas. Não é garantia.');
+   }
    if(o.showDetails)extras.push((methodLabels211[f.method]||methodLabels207[f.method]||'Correspondência histórica')+' · '+f.length+' pedras · '+f.total+' ocorrências · '+(f.agreeingDays||0)+' dias concordantes');
    evt.afterPattern=[evt.afterPattern,...extras].filter(Boolean).join('\n');
    // Optional text can all be hidden; keep the actual entry visible.
@@ -2103,14 +2109,20 @@ export async function stat206Job(env,storage,game,rows,deadline,diagnostics,catc
  if(mode206(st)!=='stat')return false;
  const cfg={...st,botEnabled:true};
  const head=rows.slice().sort((a,b)=>a.seq-b.seq).at(-1);
- const shared=catchup||Date.now()>=deadline?null:await requestSharedAuto2143(env,head);
+ // Existing cycle settlement has priority over all new calculations.
+ const preparedState=await load206(storage,true);
+ let shared=null;
+ if(!catchup&&(!deadline||Date.now()<deadline)&&preparedState?.ready&&!preparedState.pending&&head?.seq===preparedState.lastSeq+1){
+  const [legacy,monitor]=await Promise.all([requestSharedAuto2143(env,head),requestMonitor241(env,head,deadline)]);
+  shared=agreeMonitor241(legacy,monitor,head);
+ }
  await live206(env,storage,st,rows,deadline,async(type,r,f,expires)=>{
   const current=await getDoc(env,K.settings,settingsDefault);
   if(!enabled206(current,true)||current.runSession!==st.runSession)return;
   const o=f.options||options207(st);
   const strategy={id:STAT_ID,name:'NEXO Estatístico',gameId:game.id,target:f.target,maxGale:o.maxGale,showAfterPattern:o.showAfterPattern,showStoneAfter:o.showStoneAfter,stat206Forecast:f,stat207Options:o};
   await fireEvent(env,cfg,strategy,r,type,f.step||0,expires,null,null,type.startsWith('entry_')?null:f.roundId,diagnostics?.onCaptureQueued,f.galeStones||null);
- },Number(st.stat206Baseline||0),catchup,shared);
+ },Number(st.stat206Baseline||0),catchup,shared,preparedState);
  return true;
 }
 export async function stat206Maintenance(env,storage){
