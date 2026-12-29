@@ -30,7 +30,7 @@ test('V232 worker uses exact closed-day cache and always fetches newest current 
 });
 test('V232 page uses versioned worker and keeps panel footprint while recalculating',()=>{
  const read=n=>readFileSync(new URL('../worker/public/'+n,import.meta.url),'utf8');
- assert.match(read('historicos.html'),/data-analytics-version="(?:232|233)"/);assert.match(read('nexo-analysis-v232.js'),/nexo-analysis-worker-v232\.js\?v=232/);assert.match(read('nexo-analysis-v232.js'),/grid\.style\.minHeight/);assert.match(read('nexo-analysis-v232.js'),/if\(d\.headKey!==expected\)return/);
+ assert.match(read('historicos.html'),/data-analytics-version="(?:232|233|234)"/);assert.match(read('nexo-analysis-v232.js'),/nexo-analysis-worker-v232\.js\?v=232/);assert.match(read('nexo-analysis-v232.js'),/grid\.style\.minHeight/);assert.match(read('nexo-analysis-v232.js'),/if\(d\.headKey!==expected\)return/);
 });
 test('V232 cache failure or wrong revision cannot suppress network fetch',async()=>{
  const d1=doc(date(0),1,[1,0,4,7]),d2=doc(date(1),5,[1,2,3,4,5]),head={game:'blitz-double',seq:9,number:5,minute_epoch:d2.runs.at(-1).last};

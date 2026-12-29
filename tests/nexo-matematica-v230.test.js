@@ -48,7 +48,7 @@ test('V230 compact optional math panel and wheel labels; foreground results foll
  const result=x=>worker.onmessage({data:{type:'analysis',headKey:[x.head.seq,x.head.number,x.head.minute].join(':'),result:x}});
  emit(head);result(r);assert.equal(get('nx223-color-name').textContent,'Preto');assert.equal(get('nx223-cor').dataset.highlight,'observed');assert.match(get('nx230-advanced').children[0].textContent,/Ordem circular informada/);assert.ok(get('nx230-advanced').children.some(x=>x.className==='nx230-method'));
  emit({...head,seq:31});assert.equal(get('nx230-advanced').children.length,0);assert.equal(get('nx223-color-name').textContent,'—');
- const html=readFileSync(new URL('../worker/public/historicos.html',import.meta.url),'utf8');assert.match(html,/data-analytics-version="(?:230|231|232|233)"/);assert.match(html,/id="nx230-details"/);
+ const html=readFileSync(new URL('../worker/public/historicos.html',import.meta.url),'utf8');assert.match(html,/data-analytics-version="(?:230|231|232|233|234)"/);assert.match(html,/id="nx230-details"/);
 });
 
 test('V230 headline prefers mature clock formation; no mining for the maximum percentage',()=>{
