@@ -2,16 +2,17 @@
 // reads a projection of confirmed public history, never calls Telegram.
 import {maintain213,latest213,recent213} from './nexo-gerador-index-v213.js';
 import {analyze240,makeIndexDays241,headKey240,locate240} from '../public/nexo-monitor-core-v241.js';
+import {createLearner242,audit242,applyProspective242} from '../public/nexo-learner-v242.js';
 const ROOT='nexo-v241-monitor/',KEY=ROOT+'latest.json',INTERNAL='/v241/monitor-prepare';
 const get=async(env,key)=>{const o=await env.R2.get(key);return o?o.json():null;};
 const response=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const head=h=>({game:'blitz-double',seq:h.seq,number:h.number,minute_epoch:h.minute_epoch});
 const same=(a,b)=>!!a&&!!b&&headKey240(a)===headKey240(b);
-const map=new WeakMap();
+const map=new WeakMap(),learners=new WeakMap();
 export function monitorStub241(env){return env.NEXO_COORDINATOR?.get(env.NEXO_COORDINATOR.idFromName('nexo-monitor-v241'));}
 export async function readMonitor241(env,expected=null){
  if(!env.R2)return null;const s=await get(env,KEY);
- if(s?.version!==241||!s.result||!recent213(s.result.head)||expected&&!same(s.result.head,expected))return null;
+ if(s?.version!==241||s.modelVersion!==242||!s.result||!recent213(s.result.head)||expected&&!same(s.result.head,expected))return null;
  return s;
 }
 export async function publicMonitor241(req,env){
@@ -24,7 +25,7 @@ export async function prepareMonitor241(req,env,st,{maintain=maintain213,latest=
  if(!recent213(h,now()))return response({ok:false,status:'stale'},409);
  if(b?.head&&!same(b.head,h))return response({ok:false,status:'head-changed'},409);
  const previous=await get(env,KEY);
- if(previous?.version===241&&same(previous.result?.head,h))return response({ok:true,...previous});
+ if(previous?.version===241&&previous.modelVersion===242&&same(previous.result?.head,h))return response({ok:true,...previous});
  // Initial indexing is batched and never blocks the main collector. A live
  // delivery request can wait only a short bounded time.
  let s=null;
@@ -34,8 +35,9 @@ export async function prepareMonitor241(req,env,st,{maintain=maintain213,latest=
  const days=convert(s),result=analyze(days,head(h));
  const live=locate240(days,head(h));
  if(result&&live){const p=live.p,from=Math.max(0,p.a.length-12);result.tracking={day:live.d.day,parts:[{seq:p.seq+from,a:Array.from(p.a.slice(from)),m:Array.from(p.m.slice(from))}]};}
+ if(result){let learner=learners.get(st);if(!learner){learner=createLearner242();learners.set(st,learner);}result.learner242=learner(days,head(h));result.audit242=audit242(previous,result);result.learner242=applyProspective242(result.learner242,result.audit242);}
  if(!result||!same(await latest(env),h)||!recent213(h,now()))return response({ok:false,status:'head-changed'},409);
- const snapshot={version:241,at:now(),processingMs:now()-began,result};
+ const snapshot={version:241,modelVersion:242,at:now(),processingMs:now()-began,result};
  // All fields are derived solely from the public history. No settings,
  // owner IDs, credentials, destinations or bot data are included.
  await env.R2.put(KEY,JSON.stringify(snapshot),{httpMetadata:{contentType:'application/json'}});
@@ -51,7 +53,7 @@ export async function requestMonitor241(env,h,deadline=0){
   const ms=Math.min(2200,deadline?Math.max(0,deadline-Date.now()-1500):2200);if(ms<200)return null;
   let timer;try{
    const result=await Promise.race([stub.fetch('https://nexo.internal'+INTERNAL,{method:'POST',body:JSON.stringify({head:head(h)})}).then(async r=>r.ok?await r.json():null).catch(()=>null),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),ms);})]);
-   return result?.version===241&&same(result.result?.head,h)&&recent213(h)?result:null;
+   return result?.version===241&&result.modelVersion===242&&same(result.result?.head,h)&&recent213(h)?result:null;
   }finally{clearTimeout(timer);}
  }catch{return null;}
 }
@@ -59,9 +61,12 @@ export async function requestMonitor241(env,h,deadline=0){
 // Monitor agreement is an extra condition, never a substitute for validation.
 export function agreeMonitor241(shared,snapshot,h){
  if(!shared||!h||!same(shared.head,h)||shared.forecast?.seq!==h.seq)return null;
- const r=snapshot?.version===241&&same(snapshot.result?.head,h)?snapshot.result:null,v=r?.colors,f=shared.forecast;
+ const r=snapshot?.version===241&&snapshot.modelVersion===242&&same(snapshot.result?.head,h)?snapshot.result:null,v=r?.learner242?.color,num=r?.learner242?.number,f=shared.forecast;
  const ref=v?.target===0?'red':v?.target===1?'black':null;
- const state=!r?'pending':!ref||!v.test?.n?'insufficient':f.target&&f.target!==ref?'conflict':(!f.target||f.validated!==true)?'old-policy':'agreement';
- const monitor241={state,seq:h.seq,reference:ref,sequence:v?.sequence||[],method:v?.label||null,number:v?.number??null,validated:v?.validated===true,observed:v?.test?.n||0,direct:v?.test?.n?v.test.colors[0][v.target]/v.test.n:null,exact:v?.test?.n&&v.number!==null?v.test.numbers[0][v.number]/v.test.n:null};
+ // Never promote a purely descriptive candidate. Existing prospective and
+ // time/formation gates remain additional requirements.
+ const state=!r?'pending':!ref||!v.test?.n?'insufficient':!v.validated?'unvalidated':f.target&&f.target!==ref?'conflict':(!f.target||f.validated!==true)?'old-policy':'agreement';
+ const matchingNumber=num?.validated&&((num.target>=1&&num.target<=7&&ref==='red')||(num.target>=8&&ref==='black'));
+ const monitor241={state,seq:h.seq,reference:ref,sequence:v?.sequence||[],method:v?.method||null,number:matchingNumber?num.target:null,validated:v?.validated===true,observed:v?.test?.n||0,direct:v?.test?.n?v.test.hit/v.test.n:null,exact:matchingNumber&&num.test?.n?num.test.hit/num.test.n:null};
  return {...shared,forecast:{...f,target:state==='agreement'?f.target:null,monitor241}};
 }
