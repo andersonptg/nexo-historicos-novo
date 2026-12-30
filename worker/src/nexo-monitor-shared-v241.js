@@ -3,6 +3,7 @@
 import {maintain213,latest213,recent213} from './nexo-gerador-index-v213.js';
 import {analyze240,makeIndexDays241,headKey240,locate240} from '../public/nexo-monitor-core-v241.js';
 import {createLearner243,audit243,applyProspective243} from '../public/nexo-learner-v243.js';
+import {auditReference246} from '../public/nexo-reference-v246.js';
 import {createBoundary244,advanceBoundary244} from '../public/nexo-boundary-v244.js';
 const ROOT='nexo-v241-monitor/',KEY=ROOT+'latest.json',INTERNAL='/v241/monitor-prepare';
 const get=async(env,key)=>{const o=await env.R2.get(key);return o?o.json():null;};
@@ -41,9 +42,10 @@ export async function prepareMonitor241(req,env,st,{maintain=maintain213,latest=
   let boundary=boundaries.get(st);if(!boundary){boundary=createBoundary244();boundaries.set(st,boundary);}
   let analysis;try{analysis=boundary(days,head(h));}catch{analysis={profile:null,eleven:null,opener:null,windowRule:null,error:'indisponível'};}
   result.boundary244=advanceBoundary244(previous,result,analysis);
+  result.audit246=auditReference246(previous,result);
  }
  if(!result||!same(await latest(env),h)||!recent213(h,now()))return response({ok:false,status:'head-changed'},409);
- const snapshot={version:241,modelVersion:243,boundaryVersion:244,at:now(),processingMs:now()-began,result};
+ const snapshot={version:241,modelVersion:243,boundaryVersion:244,referenceVersion:246,at:now(),processingMs:now()-began,result};
  // All fields are derived solely from the public history. No settings,
  // owner IDs, credentials, destinations or bot data are included.
  await env.R2.put(KEY,JSON.stringify(snapshot),{httpMetadata:{contentType:'application/json'}});

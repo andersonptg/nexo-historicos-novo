@@ -1,26 +1,21 @@
 // NEXO V245: one source for the site and the automatic Cores bot.
 // Historical reference only: no fabricated validation or inflated Gale rates.
+import {colorReference246,distribution246} from '../public/nexo-reference-v246.js';
 import {newIndex206,save206,observe206,settle206,cancel206,sync206,options207} from './nexo-stat206.js';
 const PREFIX='nexo-v1/games/blitz-double/';
 const col=n=>n===0?'white':n<=7?'red':'black';
 const valid=r=>r&&Number.isSafeInteger(r.seq)&&r.seq>0&&Number.isSafeInteger(r.minute_epoch)&&r.minute_epoch>1600000000&&Number.isInteger(r.number)&&r.number>=0&&r.number<=14&&r.color===col(r.number);
 const order=rows=>(Array.isArray(rows)?rows:[]).filter(valid).sort((a,b)=>a.seq-b.seq);
-const sum=a=>a.reduce((a,b)=>a+b,0);
 const pct=x=>(100*x).toFixed(2).replace('.',',')+'%';
 const matches=(a,b)=>a&&b&&a.seq===b.seq&&a.number===b.number&&a.minute_epoch===b.minute_epoch;
 const fresh=(r,now=Date.now())=>!!r&&now/1000-r.minute_epoch<=150&&r.minute_epoch-now/1000<=30;
 const json=(bucket,key)=>bucket.get(key).then(o=>o?o.json():null);
 export function forecastPanel245(snapshot,head){
  const r=snapshot?.result,l=r?.learner243,v=l?.color,d=l?.distribution;
- if(snapshot?.version!==241||snapshot.modelVersion!==243||!valid(head)||!matches(r?.head,head)||r.head.game!=='blitz-double'||!v||![0,1].includes(v.target)||!d||!Array.isArray(d.numbers)||d.numbers.length!==15||!d.numbers.every(p=>Number.isFinite(p)&&p>=0&&p<=1)||Math.abs(sum(d.numbers)-1)>1e-6||!Number.isSafeInteger(d.support)||d.support<1)return null;
- const p=d.numbers,cs=[sum(p.slice(1,8)),sum(p.slice(8)),p[0]];
- if(!Array.isArray(d.colors)||d.colors.length!==3||d.colors.some((x,i)=>!Number.isFinite(x)||Math.abs(x-cs[i])>1e-6)||cs[v.target]<=cs[1-v.target]+1e-10||cs[v.target]<=cs[2]+1e-10||!Number.isFinite(v.estimate)||Math.abs(v.estimate-cs[v.target])>1e-6)return null;
- const seq=v.sequence;if(!Array.isArray(seq)||!seq.length||seq.length>64||seq.at(-1)!==head.number||seq.some(n=>!Number.isInteger(n)||n<0||n>14))return null;
- // Keep the full distribution coherent. A numerical reference for Cores is
- // the best unconditional candidate INSIDE that color, never another color.
- const candidates=p.map((estimate,number)=>({number,estimate})).filter(n=>col(n.number)===['red','black'][v.target]).sort((a,b)=>b.estimate-a.estimate);
- const nextNumber=candidates[0].estimate-candidates[1].estimate>1e-10?candidates[0]:null;
- return {policy:'panel-v245',seq:head.seq,target:['red','black'][v.target],sequence:seq.slice(),numberedSequence:seq.slice(),length:seq.length,method:'panel245',methodLabel:String(v.method||d.method||'Painel').slice(0,160),total:d.support,validationTotal:v.test?.n||0,agreeingDays:v.test?.days||0,testHit:v.test?.hit||0,validated:v.validated===true,estimate:cs[v.target],colors:['red','black','white'].map((color,i)=>({color,percentage:100*cs[i]})),nextNumber};
+ if(snapshot?.version!==241||snapshot.modelVersion!==243||!valid(head)||!matches(r?.head,head)||r.head.game!=='blitz-double')return null;
+ const ref=colorReference246(r),dist=distribution246(d);if(!ref||!dist)return null;
+ const cs=dist.colors,seq=ref.sequence,nextNumber=ref.number===null?null:{number:ref.number,estimate:ref.numberEstimate};
+ return {policy:'panel-v245',seq:head.seq,target:['red','black'][ref.target],sequence:seq.slice(),numberedSequence:seq.slice(),length:seq.length,method:'panel245',methodLabel:String(v.method||d.method||'Painel').slice(0,160),total:d.support,validationTotal:v.test?.n||0,agreeingDays:v.test?.days||0,testHit:v.test?.hit||0,validated:ref.validated,estimate:ref.estimate,colors:['red','black','white'].map((color,i)=>({color,percentage:100*cs[i]})),nextNumber};
 }
 export function entryDetails245(f,o){
  const lines=[f.validated?'Referência do painel · evidência histórica, sem garantia.':'Referência histórica do painel · sem vantagem validada; não é previsão garantida.'];

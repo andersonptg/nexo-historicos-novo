@@ -59,7 +59,7 @@ test('V240 monitor is before historical board, marker outside grid, preserves V2
  const html=readFileSync(new URL('../worker/public/historicos.html',import.meta.url),'utf8'),js=readFileSync(new URL('../worker/public/nexo-monitor-v240.js',import.meta.url),'utf8');
  assert(html.indexOf('<section class="n67-board"')<html.indexOf('id="nx240"'));assert(html.indexOf('id="nx240"')<html.indexOf('id="nx6-grid"'));
  assert(html.indexOf('id="nx240-track"')<html.indexOf('id="nx6-grid"'));
- assert.match(html,/nexo-monitor-v244\.js\?v=244/);assert.doesNotMatch(html,/id="nx219"|id="nx234-side"|src="\/nexo-analysis-/);
+ assert.match(html,/nexo-monitor-v246\.js\?v=246/);assert.doesNotMatch(html,/id="nx219"|id="nx234-side"|src="\/nexo-analysis-/);
  for(const id of ['nx6-grid','nx187-options','n67-date','nx137-pause','n67-latest-tile'])assert.match(html,new RegExp('id="'+id+'"'));
  assert.match(js,/nexo:history-head-v223/);assert.match(js,/replaceChildren\(\.\.\.nums.map\(stone\)\)/);assert.doesNotMatch(js,/nx6-grid/);
 });

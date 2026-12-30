@@ -74,6 +74,6 @@ test('V244 UI keeps every number bar and adds individual leader, white window an
 });
 test('V244 new script and compact panel; audit and Telegram policy remain separate',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8'),html=read('worker/public/historicos.html'),server=read('worker/src/nexo-monitor-shared-v241.js');
- assert.match(html,/nexo-monitor-v244\.js\?v=244/);assert.ok(html.indexOf('id="nx244-spotlight"')<html.indexOf('id="nx243-numbers"'));assert.match(server,/boundaryVersion:244/);assert.match(server,/advanceBoundary244\(previous,result,analysis\)/);
+ assert.match(html,/nexo-monitor-v246\.js\?v=246/);assert.ok(html.indexOf('id="nx244-spotlight"')<html.indexOf('id="nx243-numbers"'));assert.match(server,/boundaryVersion:244/);assert.match(server,/advanceBoundary244\(previous,result,analysis\)/);
  const agreement=server.slice(server.indexOf('export function agreeMonitor241'));assert.doesNotMatch(agreement,/boundary244|windowRule|remainingWhite/);
 });

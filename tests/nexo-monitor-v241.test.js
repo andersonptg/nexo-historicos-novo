@@ -60,7 +60,7 @@ test('V241 UI renders new head while separate existing observation remains ancho
  const js=readFileSync(new URL('../worker/public/nexo-monitor-v241.js',import.meta.url),'utf8'),html=readFileSync(new URL('../worker/public/historicos.html',import.meta.url),'utf8'),css=readFileSync(new URL('../worker/public/nexo-monitor-v241.css',import.meta.url),'utf8');
  assert.match(js,/const selected=choice\(r\),v=selected==='white'\?r.white:r.colors/);
  assert.match(js,/fetch\('\/api\/monitor-v241'/);assert.doesNotMatch(js,/new Worker/);
- assert.match(js,/advance240\(prev,r.tracking/);assert.match(html,/nexo-monitor-v244\.js\?v=244/);assert.match(css,/nx241-neon/);assert.match(css,/prefers-reduced-motion/);
+ assert.match(js,/advance240\(prev,r.tracking/);assert.match(html,/nexo-monitor-v246\.js\?v=246/);assert.match(css,/nx241-neon/);assert.match(css,/prefers-reduced-motion/);
 });
 test('V241 independent preparation, public read-only route, existing Telegram cycle settlement and deadlines preserved',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8'),idx=read('worker/src/index.js'),adm=read('worker/src/adm.js'),stat=read('worker/src/nexo-stat206.js');
