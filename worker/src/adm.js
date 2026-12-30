@@ -6,7 +6,7 @@ import {defaultHistory168,validHistory168,historyPayload168} from './nexo-histor
 // NEXO_V158_PLATAFORMAS
 import {platformsAdmin} from "./plataformas-v158.js";
 import {seasonAdmin} from "./nexo-season-v105-server.js";
-import {STAT_ID,mode206,enabled206,newIndex206,load206,save206,status206,cancel206,build206,sync206,live206,options207,validOptions207} from './nexo-stat206.js';
+import {STAT_ID,mode206,enabled206,newIndex206,load206,save206,status206,cancel206,build206,sync206,options207,validOptions207} from './nexo-stat206.js';
 import {methodLabels207} from './nexo-stat207-patterns.js';
 import {methodLabels211} from './nexo-stat211-analise.js';
 import {exportRule104} from "./nexo-simulator-export-v104.js";
@@ -39,8 +39,9 @@ import {routeWhiteAdmin} from './white.js';
 // NEXO_BRANCO_VIP_V1
 import {brancoVipAdmin,openToken as generatorBlitzWhiteToken213} from './branco-vip.js';
 import {openToken as generatorBrabetWhiteToken213} from './brabet-branco.js';
-import {admin214,requestSharedAuto2143} from './nexo-gerador-telegram-v214.js';
-import {requestMonitor241,agreeMonitor241} from './nexo-monitor-shared-v241.js';
+import {admin214} from './nexo-gerador-telegram-v214.js';
+import {requestMonitor241} from './nexo-monitor-shared-v241.js';
+import {livePanel245,entryDetails245,admitGroup245,completeGroup245,groupCycles245} from './nexo-auto-painel-v245.js';
 import {crashAdmin} from './crash-v2.js';
 import {cloudAdmin} from './nexo-cloud-v5.js';
 import {crashV3Admin} from './crash-v3.js';
@@ -623,7 +624,7 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   await putDoc(env,v11BlockKey(group.id),{eventId:evt.id,chatId:String(group.id),stage:progress.inFlight,updatedAt:now()});
  }
  if(progress.uncertain)throw Error('Envio incerto em '+progress.uncertain+'; revisar antes de retentar');
- if(progress.completed)return;
+ if(progress.completed){if(evt.panel245)await completeGroup245(env.R2,group,evt,progress);return;}
  const suppressEntryV102=tracked&&evt.hideMainEntryV102===true&&['entry_black','entry_red'].includes(evt.type)&&evt.gameId==='blitz-double';
   const deliver=async(stage,method,body)=>{
   if(progress.confirmed[stage])return;
@@ -633,10 +634,10 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   }
   if(tracked&&evt.runSession&&evt.type!=='bot_on'){
    const mode=await getDoc(env,K.settings,settingsDefault);
-   if(!enabled206(mode,evt.stat206===true)||String(mode.runSession||'')!==String(evt.runSession))return;
+   if(!enabled206(mode,evt.stat206===true)||String(mode.runSession||'')!==String(evt.runSession)){if(evt.panel245)throw Error('Sessão do automático alterada.');return;}
   }
   const v26StageStart=Date.now(); // NEXO V26.4 TELEMETRIA
-   if(v22ExpiredEvent(evt)){console.warn('V22: etapa Telegram vencida, omitida',evt.type,stage);return;}
+   if(v22ExpiredEvent(evt)){if(evt.panel245)throw Error('Etapa V245 vencida; revisão do ciclo necessária.');console.warn('V22: etapa Telegram vencida, omitida',evt.type,stage);return;}
   if(tracked){
    progress.inFlight=stage;progress.updatedAt=now();
    await putDoc(env,stageKey,progress);
@@ -697,6 +698,7 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
  // V12: somente UMA forma de mensagem por evento: TEXTO OU STICKER OU GIF.
  if(!suppressEntryV102&&!barHandledV101&&evt.message&&!['sticker','gif'].includes(evt.media?.type))await deliver('text','sendMessage',{chat_id:group.id,text:evt.message,disable_web_page_preview:true});
  const m=evt.media;
+ if(evt.panel245Notice)await deliver('panel-notice','sendMessage',{chat_id:group.id,text:evt.panel245Notice,disable_web_page_preview:true});
  if(!suppressEntryV102&&(m?.type==='sticker'||m?.type==='gif')){
   const assets=await getDoc(env,K.media,[]),asset=assets.find(a=>a.id===m.assetId&&a.kind===m.type);
   if(!asset)throw Error('Midia nao encontrada para '+evt.type);
@@ -721,6 +723,7 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   if(suppressEntryV102)progress.entrySuppressedV102=true;
   if(['entry_black','entry_red'].includes(evt.type)&&!suppressEntryV102&&progress.confirmed?.text?.messageId)progress.entryBotV103=String(deliveryToken).split(':',1)[0];
   progress.completed=true;progress.updatedAt=now();await putDoc(env,stageKey,progress);
+  if(evt.panel245)await completeGroup245(env.R2,group,evt,progress);
   const current=await getDoc(env,v11BlockKey(group.id),null);
   if(current?.eventId===evt.id)await env.R2.delete?.(v11BlockKey(group.id));
   await reactConfirmed(env,'blitz-cores',deliveryToken,group.id,evt.type,progress.confirmed);
@@ -752,7 +755,7 @@ async function dispatch(env,config,evt,{privateOnly=false}={}){
  ]);
  const privateChat=owner?.id&&/^[1-9][0-9]{4,19}$/.test(String(owner.id))
    ? [{id:String(owner.id),private:true}] : [];
- const candidates=privateOnly?(config.privateOnly===false?[]:privateChat):config.privateOnly===true?privateChat:config.privateOnly===false?all.filter(x=>x.selected&&x.admin).slice(0,5):[...privateChat,...all.filter(x=>x.selected&&x.admin).slice(0,5)];
+ const candidates=evt.panel245?all.filter(x=>x.selected&&x.admin&&String(x.id).startsWith('-')).slice(0,5):privateOnly?(config.privateOnly===false?[]:privateChat):config.privateOnly===true?privateChat:config.privateOnly===false?all.filter(x=>x.selected&&x.admin).slice(0,5):[...privateChat,...all.filter(x=>x.selected&&x.admin).slice(0,5)];
  if(config.destinationChangedAt&&evt.type!=='bot_on'&&Number(evt.at||0)<config.destinationChangedAt)return;
  const targets=candidates.filter((g,i)=>candidates.findIndex(x=>String(x.id)===String(g.id))===i);
  // V25: um token e uma consulta getMe compartilhados por evento.
@@ -761,7 +764,7 @@ async function dispatch(env,config,evt,{privateOnly=false}={}){
  let sharedBotIdentityPromise;
  const sharedBotIdentity=()=>sharedBotIdentityPromise||(sharedBotIdentityPromise=tgUsing(sharedDeliveryToken,'getMe',{}));
  await Promise.allSettled(targets.map(async(group)=>{
-   if(!await stat207EntryConfirmed(env,evt,group.id))return;
+   if(!await stat207EntryConfirmed(env,evt,group.id)||evt.panel245&&!await admitGroup245(env.R2,group,evt))return;
    if(evt.type==='attention'){
     const tracked=await getDoc(env,attentionKey(evt.strategyId,evt.id),null);
     if(!tracked?.active)return;
@@ -838,7 +841,7 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
  const savedText=casaModel?casaModel.text:globalSaved?template.text:(strategy.messages?.[type]||'');
  const message=String(savedText||'').trim()?savedText:defaultSignalText(key);
  const media=casaModel?{type:casaModel.type,assetId:casaModel.assetId}:globalSaved?{type:template.type,assetId:template.assetId}:(strategy.media?.[type]||{type:'text'});
- const evt={...(strategy.id===STAT_ID?{stat206:true,stat207:true,stat208:true,...(entryRoundId?{stat207EntryId:STAT_ID+'_'+entryRoundId+'_entry_'+strategy.target}:{})}:{}),runSession:settings.runSession||'',id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
+ const evt={...(strategy.id===STAT_ID?{stat206:true,stat207:true,stat208:true,...(strategy.stat206Forecast?.policy==='panel-v245'?{panel245:true}:{}),...(entryRoundId?{stat207EntryId:STAT_ID+'_'+entryRoundId+'_entry_'+strategy.target}:{})}:{}),runSession:settings.runSession||'',id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
   const galeLineV99=galeTextV99(evt.gameId,global.galeFormat,type,galeStones);
   if(galeLineV99!==null){evt.message=galeLineV99;evt.media={type:'text',assetId:''};evt.showStoneBeforeMedia=false;}
   if(evt.gameId==='blitz-double'&&global.galeFormat==='stones'&&entryRoundId&&Array.isArray(galeStones)&&galeStones.length){
@@ -857,6 +860,8 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
   if(strategy.id===STAT_ID&&strategy.stat206Forecast&&['entry_black','entry_red','entry_white'].includes(type)){
    const f=strategy.stat206Forecast;
    const o=strategy.stat207Options||options207(settings),extras=[];
+   if(f.policy==='panel-v245'){const [notice,...details]=entryDetails245(f,o);if(['sticker','gif'].includes(evt.media?.type))evt.panel245Notice=notice;else evt.message+='\n\n'+notice;extras.push(...details);}
+   else {
    if(o.showProbability){const p=f.colors.map(c=>({red:'🟠',black:'⚫',white:'⚪'}[c.color])+' '+Number(['validated-v211','validated-v214'].includes(f.policy)?c.estimated:c.percentage).toFixed(2).replace('.',',')+'%').join(' | ');extras.push(['validated-v211','validated-v214'].includes(f.policy)?'Estimativa histórica ajustada ('+f.total+' ocorrências; teste '+f.validationTotal+'): '+p+' · sem garantia':'Frequência histórica ('+f.total+' ocorrências): '+p);}
    if(o.showDetails&&f.numberedSequence?.length)extras.push('Última pedra: '+(r.number===0?'⚪':r.number<=7?'🟠':'⚫')+r.number+' · Formação: '+f.numberedSequence.map(n=>n==='…'?'…':(n===0?'⚪':n<=7?'🟠':'⚫')+n).join(' '));
    if(o.showDetails&&f.numberEstimates?.length)extras.push('Distribuição descritiva dos números: '+f.numberEstimates.slice().sort((a,b)=>b.estimated-a.estimated).map(n=>n.number+' '+(100*n.estimated).toFixed(2).replace('.',',')+'%').join(' | '));
@@ -866,6 +871,7 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
     if(o.showProbability)extras.push('Painel · frequência no teste: cor '+fmtPct(m.direct)+' · número '+fmtPct(m.exact)+' · '+m.observed+' ocorrências da cor. Não é garantia.');
    }
    if(o.showDetails)extras.push((methodLabels211[f.method]||methodLabels207[f.method]||'Correspondência histórica')+' · '+f.length+' pedras · '+f.total+' ocorrências · '+(f.agreeingDays||0)+' dias concordantes');
+   }
    evt.afterPattern=[evt.afterPattern,...extras].filter(Boolean).join('\n');
    // Optional text can all be hidden; keep the actual entry visible.
    evt.hideMainEntryV102=false; // The automatic cycle always sends its principal entry.
@@ -1387,8 +1393,8 @@ export async function routeAdmin(req,env,url,coordStorage206=null){
  if(path==='/api/adm/stat206'){
   if(!coordStorage206)return err('Coordenador estatístico indisponível.',503);
   const st=await getDoc(env,K.settings,settingsDefault);
-  let index=await load206(coordStorage206);
-  if(req.method==='GET')return json({ok:true,...status206(index,st)});
+  let index=await load206(coordStorage206,true);
+  if(req.method==='GET')return json({ok:true,...status206(index,st,true),groupCycles245:await groupCycles245(env.R2,await getDoc(env,K.groups,[]),st.runSession,index?.pending)});
   if(req.method!=='POST')return err('Método inválido',405);
   const b=await req.json().catch(()=>null);
   if(!b||!['on','off','rebuild','configure'].includes(b.action)||b.confirm!==true)return err('Confirme a ação.',400);
@@ -1397,28 +1403,27 @@ export async function routeAdmin(req,env,url,coordStorage206=null){
    const next={...st,stat207Options:options207({stat207Options:b.options}),updatedAt:now()};
    await putDoc(env,K.settings,next);
    // An open cycle has its own immutable options snapshot.
-   return json({ok:true,...status206(index,next)});
+   return json({ok:true,...status206(index,next,true)});
   }
   if(b.action==='off'){
-   if(mode206(st)==='stat'||st.stat206Enabled===true){const next={...st,stat206Enabled:false,botEnabled:false,runSession:crypto.randomUUID(),updatedAt:now()};await putDoc(env,K.settings,next);if(index){cancel206(index);await save206(coordStorage206,index);}return json({ok:true,...status206(index,next)});}
-   return json({ok:true,...status206(index,st)});
+   if(mode206(st)==='stat'||st.stat206Enabled===true){const next={...st,stat206Enabled:false,botEnabled:false,runSession:crypto.randomUUID(),updatedAt:now()};await putDoc(env,K.settings,next);if(index){cancel206(index);await save206(coordStorage206,index);}return json({ok:true,...status206(index,next,true)});}
+   return json({ok:true,...status206(index,st,true)});
   }
   if(b.action==='rebuild'){
    if(mode206(st)==='stat')return err('Desligue o motor estatístico para reconstruir o índice.',409);
    if(index)cancel206(index);
    const next=newIndex206();if(index){next.stats=index.stats;next.audit211=index.audit211||null;next.audit214=index.audit214||null;next.cycles=index.cycles;next.priorStats=index.priorStats;next.priorStats207=index.priorStats207;next.lastEntrySeq=index.lastEntrySeq||0;next.lastCloseSeq=index.lastCloseSeq||0;}await save206(coordStorage206,next);
-   return json({ok:true,...status206(next,st)});
+   return json({ok:true,...status206(next,st,true)});
   }
-  if(mode206(st)==='stat')return json({ok:true,...status206(index,st)});
+  if(mode206(st)==='stat')return json({ok:true,...status206(index,st,true)});
   if(env.NEXO_ACTIVE_GAME!=='blitz-double')return err('Disponível somente para Blitz Double.',409);
   const [d,h,last,owner,groups]=await Promise.all([getDoc(env,'nexo-v3/local-control/desired-v5.json',null),getDoc(env,'nexo-v3/local-control/heartbeat-v5.json',null),recentR2(env,'blitz-double'),getDoc(env,K.owner,null),getDoc(env,K.groups,[])]);
   if(!localControlSafety(env,d,h,now()).safe)return err('Motor Termux antigo não confirmou parada.',409);
   const head=last.items?.[0];
   if(!head?.seq||Math.abs(now()-head.minute_epoch)>150)return err('Histórico principal sem resultado recente.',409);
   if(!await hasBot(env))return err('Cadastre o bot em BLITZ Cores.',400);
-  const privateReady=!!(owner?.id&&/^[1-9][0-9]{4,19}$/.test(String(owner.id)));
-  const groupReady=groups.some(g=>g.selected&&g.admin);
-  if(st.privateOnly===true?!privateReady:st.privateOnly===false?!groupReady:!privateReady&&!groupReady)return err('Configure os destinos do Telegram em BLITZ Cores.',400);
+  const groupReady=groups.some(g=>g.selected&&g.admin&&String(g.id).startsWith('-'));
+  if(!groupReady)return err('Selecione um grupo autorizado em BLITZ Cores. O automático V245 envia somente a grupos.',400);
   // Fence the old sender FIRST. Never restore an old session after an error.
   const stopped={...st,botEnabled:false,stat206Enabled:false,runSession:crypto.randomUUID(),updatedAt:now()};
   await putDoc(env,K.settings,stopped);
@@ -1428,7 +1433,7 @@ export async function routeAdmin(req,env,url,coordStorage206=null){
   await save206(coordStorage206,index);
   const next={...stopped,stat206Enabled:true,stat206Baseline:Number(head.seq),runStartedAt:now(),runSession:crypto.randomUUID(),updatedAt:now()};
   await putDoc(env,K.settings,next);
-  return json({ok:true,...status206(index,next)});
+  return json({ok:true,...status206(index,next,true)});
  }
 
 
@@ -1915,7 +1920,7 @@ e('on').onclick=()=>set(true);e('off').onclick=()=>set(false);refresh();setInter
    }
    for(const [id,max] of freshGamesV97){await env.R2.delete(v24SnapshotKey(id));await putDoc(env,v11GameKey(id),{ownerId:null,lastSeq:max,rebaseSeq:max,reason:'resume-v97',updatedAt:now()});}
    await v97ArchivePrevious(env);
-   if(coordStorage206){const stat=await load206(coordStorage206);if(stat){cancel206(stat);await save206(coordStorage206,stat);}}
+   if(coordStorage206){const stat=await load206(coordStorage206,true);if(stat){cancel206(stat);await save206(coordStorage206,stat);}}
    const current=await settings();current.stat206Enabled=false;current.botEnabled=true;current.runStartedAt=now();current.runSession=crypto.randomUUID();current.updatedAt=now();await putDoc(env,K.settings,current);
    const ss=active[0],activation=global.templates?.bot_on;
    // Primeiro: confirmacao SOMENTE no privado; canais recebem apenas sinais futuros.
@@ -2108,27 +2113,21 @@ export async function stat206Job(env,storage,game,rows,deadline,diagnostics,catc
  const st=await getDoc(env,K.settings,settingsDefault);
  if(mode206(st)!=='stat')return false;
  const cfg={...st,botEnabled:true};
- const head=rows.slice().sort((a,b)=>a.seq-b.seq).at(-1);
- // Existing cycle settlement has priority over all new calculations.
+ // V245: only the confirmed dashboard snapshot; no parallel legacy forecast.
  const preparedState=await load206(storage,true);
- let shared=null;
- if(!catchup&&(!deadline||Date.now()<deadline)&&preparedState?.ready&&!preparedState.pending&&head?.seq===preparedState.lastSeq+1){
-  const [legacy,monitor]=await Promise.all([requestSharedAuto2143(env,head),requestMonitor241(env,head,deadline)]);
-  shared=agreeMonitor241(legacy,monitor,head);
- }
- await live206(env,storage,st,rows,deadline,async(type,r,f,expires)=>{
+ await livePanel245(env,storage,st,rows,deadline,async(type,r,f,expires)=>{
   const current=await getDoc(env,K.settings,settingsDefault);
   if(!enabled206(current,true)||current.runSession!==st.runSession)return;
   const o=f.options||options207(st);
   const strategy={id:STAT_ID,name:'NEXO Estatístico',gameId:game.id,target:f.target,maxGale:o.maxGale,showAfterPattern:o.showAfterPattern,showStoneAfter:o.showStoneAfter,stat206Forecast:f,stat207Options:o};
   await fireEvent(env,cfg,strategy,r,type,f.step||0,expires,null,null,type.startsWith('entry_')?null:f.roundId,diagnostics?.onCaptureQueued,f.galeStones||null);
- },Number(st.stat206Baseline||0),catchup,shared,preparedState);
+ },Number(st.stat206Baseline||0),catchup,async(head,limit)=>{const groups=await getDoc(env,K.groups,[]);const gate=await groupCycles245(env.R2,groups,st.runSession,null);return gate.groups>gate.open?requestMonitor241(env,head,limit,6500):null;},preparedState);
  return true;
 }
 export async function stat206Maintenance(env,storage){
- const s=await load206(storage);if(!s)return;
+ const s=await load206(storage,true);if(!s)return;
  const st=await getDoc(env,K.settings,settingsDefault);
- if(!s.ready){try{await build206(env,storage,s,st);}catch(e){s.error=String(e?.message||e).slice(0,160);await save206(storage,s);}return;}
+ if(!s.ready){try{await build206(env,storage,s,{...st,panel245:true});}catch(e){s.error=String(e?.message||e).slice(0,160);await save206(storage,s);}return;}
  if(mode206(st)!=='stat'){if(s.pending){cancel206(s);await save206(storage,s);}await sync206(env,storage,s,null,false,st,false);}
 }
 export async function scheduledAdmin(env){
@@ -2168,8 +2167,8 @@ export async function scheduledAdmin(env){
   if(await getDoc(env,sentKey(row.id),null)){if(env.R2.delete)await env.R2.delete(x.key);continue;}
   const owner=await getDoc(env,K.owner,null);
   const isPrivate=String(owner?.id||'')===String(row.groupId);
-  if((st.privateOnly===true&&!isPrivate)||(st.privateOnly===false&&isPrivate)||(st.destinationChangedAt&&Number(row.evt?.at||0)<st.destinationChangedAt))continue;
-  const group=isPrivate?{id:row.groupId,private:true}:gs.find(g=>g.id===row.groupId&&g.selected&&g.admin);if(!group||!await stat207EntryConfirmed(env,row.evt,group.id))continue;
+  if((row.evt?.panel245?isPrivate:(st.privateOnly===true&&!isPrivate)||(st.privateOnly===false&&isPrivate))||(st.destinationChangedAt&&Number(row.evt?.at||0)<st.destinationChangedAt))continue;
+  const group=isPrivate?{id:row.groupId,private:true}:gs.find(g=>g.id===row.groupId&&g.selected&&g.admin);if(!group||!await stat207EntryConfirmed(env,row.evt,group.id)||row.evt?.panel245&&!await admitGroup245(env.R2,group,row.evt))continue;
   if(v11Attempts++>=20)break;
   try{
    /* NEXO_INDEPENDENTE_V176 */ const current=await getDoc(env,K.settings,settingsDefault);
@@ -2183,5 +2182,5 @@ export async function scheduledAdmin(env){
 
 export async function scheduledColorsCapture(env,captureEvent=null){
  const st=await getDoc(env,K.settings,settingsDefault);if(mode206(st)==='off'||!await hasBot(env))return;
- await drainCaptureQueue(env,{groups:async evt=>{const settings=await getDoc(env,K.settings,settingsDefault);if(!enabled206(settings,evt.strategyId===STAT_ID)||Number(settings.runStartedAt||0)>Number(evt?.at||0)||Number(settings.destinationChangedAt||0)>Number(evt?.at||0)||(evt?.runSession&&String(settings.runSession||'')!==evt.runSession))return [];const owner=await getDoc(env,K.owner,null);return settings.privateOnly===true?(owner?.id?[{id:String(owner.id),private:true,selected:true,admin:true}]:[]):settings.privateOnly===false?(await getDoc(env,K.groups,[])).filter(g=>String(g.id).startsWith('-')):[];},sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:async form=>{if(env.NEXO_HISTORY_INDEPENDENT_V176==='1'){const current=await getDoc(env,K.settings,settingsDefault);if(mode206(current)==='off'||mode206(current)!==mode206(st)||String(current.runSession||'')!==String(st.runSession||''))throw Error('Captura Cores pausada');}return tg(env,'sendPhoto',form);}},captureEvent);
+ await drainCaptureQueue(env,{groups:async evt=>{const settings=await getDoc(env,K.settings,settingsDefault);if(!enabled206(settings,evt.strategyId===STAT_ID)||Number(settings.runStartedAt||0)>Number(evt?.at||0)||Number(settings.destinationChangedAt||0)>Number(evt?.at||0)||(evt?.runSession&&String(settings.runSession||'')!==evt.runSession))return [];const owner=await getDoc(env,K.owner,null);return evt.panel245===true?(await getDoc(env,K.groups,[])).filter(g=>g.selected&&g.admin&&String(g.id).startsWith('-')):settings.privateOnly===true?(owner?.id?[{id:String(owner.id),private:true,selected:true,admin:true}]:[]):settings.privateOnly===false?(await getDoc(env,K.groups,[])).filter(g=>String(g.id).startsWith('-')):[];},sent:async (chat,evt)=>!!await getDoc(env,sentKey(evt.id+'_'+String(chat).replace('-','m')),null),reply:(chat,evt)=>confirmedEntryText(evt,chat,(id,c)=>getDoc(env,v11StageKey({id},c),null)),send:async form=>{if(env.NEXO_HISTORY_INDEPENDENT_V176==='1'){const current=await getDoc(env,K.settings,settingsDefault);if(mode206(current)==='off'||mode206(current)!==mode206(st)||String(current.runSession||'')!==String(st.runSession||''))throw Error('Captura Cores pausada');}return tg(env,'sendPhoto',form);}},captureEvent);
 }

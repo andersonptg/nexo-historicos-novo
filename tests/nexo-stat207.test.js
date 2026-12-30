@@ -111,19 +111,19 @@ test('long-color and number search performance is bounded by corpus size, no max
  const s={...newCorpus207(),lastSeq:70000};for(let i=0;i<70000;i++)append207(s,(i*7+Math.floor(i/37))%15);
  const f=forecast207(s);assert.equal(f.methods.length,4);assert.ok(f.methods.some(m=>m.observedLength>100));assert.ok(f.sequence.length<=33);
 });
-test('shared coordinator and Telegram delivery: actual entry, Gale and WIN with optional information disabled',async()=>{
+test('V245 dashboard and Telegram delivery: actual entry, Gale and WIN with optional information disabled',async()=>{
  const {stat206Job}=await import('../worker/src/adm.js');
  const st=storage(),s=newIndex206(),nums=[];
  validatedFixture214(s,nums,row,now);await save206(st,s);
  const docs=new Map(),group='-1001234567890',settings='nexo-v3/admin/settings.json';
  const opts={...options207({}),maxGale:1,showAfterPattern:false,showProbability:false,showDetails:false,showStoneAfter:false,showRegistration:false,showHistoryLink:false,showCapture:false};
- docs.set(settings,{runSession:'stat-session',runStartedAt:now-20,botEnabled:false,stat206Enabled:true,privateOnly:false,stat207Options:opts});
+ docs.set(settings,{runSession:'stat-session',runStartedAt:now-20,botEnabled:false,stat206Enabled:true,privateOnly:true,stat207Options:opts});
  docs.set('nexo-v3/telegram/groups.json',[{id:group,selected:true,admin:true}]);
+ docs.set('nexo-v3/telegram/owner.json',{id:'123456789'});
  docs.set('nexo-v3/admin/global-signals.json',{sendMainEntryV102:false,templates:{}});
  const R2={get:async k=>docs.has(k)?{json:async()=>structuredClone(docs.get(k))}:null,put:async(k,v)=>{docs.set(k,JSON.parse(v));return {etag:'x'};},delete:async k=>docs.delete(k),list:async({prefix,limit=100})=>({objects:[...docs.keys()].filter(k=>k.startsWith(prefix)).slice(0,limit).map(key=>({key})),truncated:false})};
  const env={R2,NEXO_HISTORY_INDEPENDENT_V176:'1',NEXO_ACTIVE_GAME:'blitz-double',NEXO_TELEGRAM_BOT_TOKEN:'123456:fake_only_no_actual_calls'};
- const {generateColors214}=await import('../worker/src/nexo-gerador-modelo-v214.js');
- env.NEXO_COORDINATOR={idFromName:x=>x,get:()=>({fetch:async(url,opts)=>{assert.match(String(url),/v214\/auto-forecast/);const h=JSON.parse(opts.body),g=generateColors214(s);return Response.json({ok:true,head:h,forecast:g.forecast,numbers:g.numbers,quality:{colors:{ready:true,count:100,days:4,required:100,requiredDays:3}}});}})};
+ env.NEXO_COORDINATOR={idFromName:x=>x,get:()=>({fetch:async()=>{assert.fail('O índice do painel já está pronto; não deve chamar outro motor');}})};
  const calls=[],old=globalThis.fetch;let msg=900;
  globalThis.fetch=async(url,init)=>{
   const method=String(url).split('/').at(-1),args=init?.body instanceof FormData?{}:JSON.parse(init?.body||'{}');calls.push({method,args});
@@ -135,17 +135,24 @@ test('shared coordinator and Telegram delivery: actual entry, Gale and WIN with 
  try{
   let seq=nums.length;let latest=[];
   async function go(n){const r=row(++seq,n);observe206(s,r);latest=[r,...latest];docs.set(prefix+'latest.json',{items:latest});
-   // V241 requires the same confirmed head and a concordant panel observation.
-   const test={n:60,colors:[[38,19,3]],numbers:[Array(15).fill(0)]};
-   docs.set('nexo-v241-monitor/latest.json',{version:241,modelVersion:243,result:{head:{...r,game:'blitz-double'},learner243:{color:{target:0,sequence:[2,3,0],method:'fixture de concordância',validated:true,test:{n:200,hit:180}},number:{target:4,validated:true,test:{n:200,hit:100}}}}});
+   const numbers=[.06,.07,.07,.07,.13,.07,.07,.07,.06,.06,.06,.06,.06,.06,.03];
+   // Change the leader mid-cycle. Telegram must ignore it until settlement.
+   const target=n===12||n===8?1:0;
+   if(target===1){for(let i=1;i<=7;i++){const tmp=numbers[i];numbers[i]=numbers[i+7];numbers[i+7]=tmp;}}
+   const colors=[numbers.slice(1,8).reduce((a,b)=>a+b,0),numbers.slice(8).reduce((a,b)=>a+b,0),numbers[0]];
+   docs.set('nexo-v241-monitor/latest.json',{version:241,modelVersion:243,result:{head:{...r,game:'blitz-double'},learner243:{color:{target,sequence:[n],estimate:colors[target],method:'fixture do painel',validated:false,test:{n:200,hit:92,days:9}},distribution:{numbers,colors,support:1000}}}});
    assert.equal(await stat206Job(env,st,{id:'blitz-double'},[r],Date.now()+10000,null),true);}
   await go(0);await go(12);await go(4);
   const events=[...docs.entries()].filter(([k])=>k.startsWith('nexo-v3/events/')).map(([,v])=>v);
   assert.deepEqual(events.map(e=>e.type),['entry_red','gale1','win_red']);assert.ok(events.every(e=>e.stat207));
-  assert.equal(events[0].afterPattern,'');assert.equal(events[0].hideMainEntryV102,false);assert.equal(events[0].registration,undefined);assert.equal(events[0].historyLink168,undefined);
+  assert.equal(events[0].afterPattern,'');assert.match(events[0].message,/sem vantagem validada/);assert.doesNotMatch(events[0].message,/Número mais observado/);assert.equal(events[0].hideMainEntryV102,false);assert.equal(events[0].registration,undefined);assert.equal(events[0].historyLink168,undefined);
   assert.equal(events[2].stoneAfter,undefined);
-  assert.equal(calls.filter(c=>c.method==='sendMessage').length,3);
+  assert.equal(calls.filter(c=>c.method==='sendMessage').length,3);assert.ok(calls.filter(c=>c.method==='sendMessage').every(c=>c.args.chat_id===group));
   assert.equal(docs.get(settings).botEnabled,false);assert.equal(docs.get(settings).stat206Enabled,true);
+  docs.get(settings).stat207Options={...opts,showNextNumber:true};
+  await go(8);
+  const next=[...docs.values()].find(x=>x.type==='entry_black'&&x.stat206);assert.ok(next);assert.match(next.afterPattern,/⚫11 · 13,00%/);
+  assert.ok(calls.some(c=>c.method==='sendMessage'&&c.args.chat_id===group&&c.args.text.includes('⚫11 · 13,00%')));
  }finally{globalThis.fetch=old;}
 });
 test('configuration route is authenticated, validates fields, and keeps manual/stat mode untouched',async()=>{
@@ -158,10 +165,10 @@ test('configuration route is authenticated, validates fields, and keeps manual/s
  const req=(method,path,body,cookie='')=>new Request('https://nexo.test'+path,{method,headers:{Origin:'https://nexo.test',Cookie:cookie,'Content-Type':'application/json'},...(method==='GET'?{}:{body:JSON.stringify(body)})});
  const login=await worker.fetch(req('POST','/api/adm/login',{password:env.NEXO_ADM_PASSWORD}),env);assert.equal(login.status,200);const cookie=login.headers.get('set-cookie').split(';')[0];
  const call=(options,c=cookie)=>worker.fetch(req('POST','/api/adm/stat206',{action:'configure',confirm:true,options},c),env);
- const o={...options207({}),maxGale:2,showAfterPattern:false,showProbability:false};
+ const o={...options207({}),maxGale:2,showAfterPattern:false,showProbability:false,showNextNumber:true};
  assert.equal((await call(o,'')).status,401);
  assert.equal((await call({...o,maxGale:3})).status,400);
- const ok=await call(o);assert.equal(ok.status,200);const value=await ok.json();assert.equal(value.options.maxGale,2);assert.equal(value.options.showProbability,false);
+ const ok=await call(o);assert.equal(ok.status,200);const value=await ok.json();assert.equal(value.options.maxGale,2);assert.equal(value.options.showProbability,false);assert.equal(value.options.showNextNumber,true);
  const state=docs.get('nexo-v3/admin/settings.json');assert.equal(state.botEnabled,false);assert.equal(state.stat206Enabled,true);assert.equal(state.runSession,'a');
 });
 test('after a cycle closes, the next single stone cannot open another entry; subsequent complete new formations are eligible',async()=>{

@@ -110,7 +110,7 @@ export async function queueCapture(env,evt){
  const cfg={...defaults,...await get(env,CONFIG,{})};
  if(!cfg.enabled||!cfg.previewAt||evt.at<(cfg.enabledSince||0)||(evt.type==='red'&&!cfg.includeRed))return false;
  const key=QUEUE+String(evt.seq).padStart(16,'0')+'-'+evt.roundId+'.json';
- const record={runSession:evt.runSession||null,id:evt.id,strategyId:evt.strategyId||null,entryRoundId:evt.entryRoundId||null,gameId:evt.gameId,seq:evt.seq,number:evt.number,color:evt.color,minute_epoch:evt.minute_epoch,roundId:evt.roundId,type:evt.type,at:evt.at};
+ const record={...(evt.panel245?{panel245:true}:{}),runSession:evt.runSession||null,id:evt.id,strategyId:evt.strategyId||null,entryRoundId:evt.entryRoundId||null,gameId:evt.gameId,seq:evt.seq,number:evt.number,color:evt.color,minute_epoch:evt.minute_epoch,roundId:evt.roundId,type:evt.type,at:evt.at};
  return !!await env.R2.put(key,JSON.stringify(record),{onlyIf:{etagDoesNotMatch:'*'},httpMetadata:{contentType:'application/json'}});
 }
 // Independent scheduled invocation. Bounded work; no automatic resend after an uncertain delivery.

@@ -52,11 +52,11 @@ export async function prepareMonitor241(req,env,st,{maintain=maintain213,latest=
 export async function warmMonitor241(env){
  try{const stub=monitorStub241(env);if(stub)await stub.fetch('https://nexo.internal'+INTERNAL,{method:'POST',body:'{}'});}catch{}
 }
-export async function requestMonitor241(env,h,deadline=0){
+export async function requestMonitor241(env,h,deadline=0,maxWaitMs=2200){
  try{
   const cached=await readMonitor241(env,h);if(cached)return cached;
   const stub=monitorStub241(env);if(!stub||!h)return null;
-  const ms=Math.min(2200,deadline?Math.max(0,deadline-Date.now()-1500):2200);if(ms<200)return null;
+  const ms=Math.min(maxWaitMs,deadline?Math.max(0,deadline-Date.now()-2500):maxWaitMs);if(ms<200)return null;
   let timer;try{
    const result=await Promise.race([stub.fetch('https://nexo.internal'+INTERNAL,{method:'POST',body:JSON.stringify({head:head(h)})}).then(async r=>r.ok?await r.json():null).catch(()=>null),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),ms);})]);
    return result?.version===241&&result.modelVersion===243&&same(result.result?.head,h)&&recent213(h)?result:null;

@@ -7,10 +7,10 @@ export const STAT_KEY='nexo-v206-stat/index';
 export const STAT_ID='stat206';
 const PREFIX='nexo-v1/games/blitz-double/';
 const MIN_MATCH=10;
-export const options207=s=>{const o=s?.stat207Options||{};return {maxGale:[0,1,2].includes(o.maxGale)?o.maxGale:0,showAfterPattern:o.showAfterPattern!==false,showProbability:o.showProbability!==false,showDetails:o.showDetails===true,showStoneAfter:o.showStoneAfter!==false,showRegistration:o.showRegistration!==false,showHistoryLink:o.showHistoryLink!==false,showCapture:o.showCapture!==false};};
+export const options207=s=>{const o=s?.stat207Options||{};return {maxGale:[0,1,2].includes(o.maxGale)?o.maxGale:0,showAfterPattern:o.showAfterPattern!==false,showProbability:o.showProbability!==false,showDetails:o.showDetails===true,showNextNumber:o.showNextNumber===true,showStoneAfter:o.showStoneAfter!==false,showRegistration:o.showRegistration!==false,showHistoryLink:o.showHistoryLink!==false,showCapture:o.showCapture!==false};};
 export function validOptions207(o){
  if(!o||typeof o!=='object'||![0,1,2].includes(o.maxGale))return false;
- return ['showAfterPattern','showProbability','showDetails','showStoneAfter','showRegistration','showHistoryLink','showCapture'].every(k=>typeof o[k]==='boolean');
+ return (o.showNextNumber===undefined||typeof o.showNextNumber==='boolean')&&['showAfterPattern','showProbability','showDetails','showStoneAfter','showRegistration','showHistoryLink','showCapture'].every(k=>typeof o[k]==='boolean');
 }
 const cycleStats207=()=>({win:0,white:0,red:0,gale1:0,gale2:0,cancelled:0});
 const cycleScores=s=>s.cycles||(s.cycles=cycleStats207());
@@ -45,7 +45,7 @@ export function forecast206(s,min=MIN_MATCH){
 async function read(bucket,key){const o=await bucket.get(key);return o?o.json():null;}
 export async function load206(storage,skipForecast=false){
  const old=await storage.get(STAT_KEY);if(!old)return null;
- if(old.version===208){try{const hydrated=await hydrate207(storage,old);if(!skipForecast&&hydrated.forecast?.policy!=='validated-v214'&&hydrated.ready){hydrated.forecast=forecast214(hydrated);hydrated.signalStatus='V214: análise histórica atualizada; aguardando nova rodada.';}return hydrated;}catch(e){
+ if(old.version===208){try{const hydrated=await hydrate207(storage,old);if(!skipForecast&&!['validated-v214','panel-v245'].includes(hydrated.forecast?.policy)&&hydrated.ready){hydrated.forecast=forecast214(hydrated);hydrated.signalStatus='V214: análise histórica atualizada; aguardando nova rodada.';}return hydrated;}catch(e){
   const reset=newIndex206();reset.stats=old.stats||reset.stats;reset.audit211=old.audit211||null;reset.audit214=old.audit214||null;if(old.pending)reset.stats.unresolved++;reset.priorStats=old.priorStats||null;reset.priorStats207=old.priorStats207||null;reset.cycles=old.cycles||cycleStats207();if(old.pending)reset.cycles.cancelled++;reset.error=String(e.message).slice(0,150);return reset;
  }}
  // Earlier versions have no day evidence. Rebuild while retaining evaluations.
@@ -56,7 +56,7 @@ export async function load206(storage,skipForecast=false){
 }
 export async function save206(storage,s){s.updatedAt=Date.now();await persist207(storage,STAT_KEY,s);}
 
-export function status206(s,settings){return {mode:mode206(settings),ready:!!s?.ready,requested:!!s?.requested,rows:s?.rows||0,days:s?.days||0,firstAt:s?.firstAt||null,lastAt:s?.lastAt||null,lastSeq:s?.lastSeq||0,transitions:s?.transitions||0,excluded:s?.excluded||0,breaks:s?.breaks||0,forecast:s?.forecast||null,stats:s?.stats||{predictions:0,exact:0,miss:0,unresolved:0},updatedAt:s?.updatedAt||null,criteria:evidence214(s),minMatches:evidence214(s).minMatches,patternVersion:214,options:options207(settings),priorStats:s?.priorStats||null,priorStats207:s?.priorStats207||null,cycles:s?.cycles||cycleStats207(),audit211:s?.audit211||{count:0,exact:0,brierSum:0,baseSum:0},audit214:s?.sharedAudit2143||auditStatus214(s?.audit214),activeCycle:s?.pending?{target:s.pending.target,step:s.pending.step||0,maxGale:s.pending.options?.maxGale||0,method:s.pending.method,length:s.pending.length}:null,signalStatus:s?.signalStatus||null,error:s?.error||null};}
+export function status206(s,settings,panel=false){return {mode:mode206(settings),ready:!!s?.ready,requested:!!s?.requested,rows:s?.rows||0,days:s?.days||0,firstAt:s?.firstAt||null,lastAt:s?.lastAt||null,lastSeq:s?.lastSeq||0,transitions:s?.transitions||0,excluded:s?.excluded||0,breaks:s?.breaks||0,forecast:panel&&s?.forecast?.policy!=='panel-v245'?null:s?.forecast||null,stats:s?.stats||{predictions:0,exact:0,miss:0,unresolved:0},updatedAt:s?.updatedAt||null,criteria:panel?null:evidence214(s),minMatches:panel?null:evidence214(s).minMatches,patternVersion:panel?245:214,options:options207(settings),priorStats:s?.priorStats||null,priorStats207:s?.priorStats207||null,cycles:s?.cycles||cycleStats207(),audit211:s?.audit211||{count:0,exact:0,brierSum:0,baseSum:0},audit214:s?.sharedAudit2143||auditStatus214(s?.audit214),activeCycle:s?.pending?{target:s.pending.target,step:s.pending.step||0,maxGale:s.pending.options?.maxGale||0,method:s.pending.method,length:s.pending.length}:null,signalStatus:s?.signalStatus||null,error:s?.error||null};}
 export function settle206(s,r,session){
  const p=s.pending;if(!p)return null;
  const priorSeq=p.lastSeq??p.seq,priorMinute=p.lastMinute??p.minute_epoch;
@@ -105,7 +105,7 @@ export async function build206(env,storage,s,settings={}){
   }
   for(const r of appended)observe206(s,r);
   if(!s.days||!head||s.lastSeq!==head.seq){s.error='Histórico diário ou rodada recente indisponível';await save206(storage,s);return s;}
-  s.ready=true;s.error=null;s.forecast=forecast214(s);s.signalStatus='Índice pronto; aguardando nova formação confirmada.';
+  s.ready=true;s.error=null;s.forecast=settings.panel245?null:forecast214(s);s.signalStatus='Índice pronto; aguardando nova formação confirmada.';
  }
  await save206(storage,s);return s;
 }
