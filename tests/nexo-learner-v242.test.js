@@ -53,7 +53,7 @@ test('V242 Telegram: descriptive estimates do not trigger, independent contradic
 });
 test('V242 UI verifies next confirmed round and uses independent number, no Gale marker or observation window',()=>{
  const read=f=>readFileSync(new URL('../worker/public/'+f,import.meta.url),'utf8'),js=read('nexo-monitor-v242.js'),css=read('nexo-monitor-v242.css'),html=read('historicos.html');
- assert.doesNotMatch(js,/begin240|advance240|ª casa|cycle/);assert.match(js,/r\.audit242/);assert.match(js,/learn\?\.number/);assert.match(css,/data-validated="1"\]\[data-color\]/);assert.match(html,/nexo-monitor-v243\.js\?v=243/);
+ assert.doesNotMatch(js,/begin240|advance240|ª casa|cycle/);assert.match(js,/r\.audit242/);assert.match(js,/learn\?\.number/);assert.match(css,/data-validated="1"\]\[data-color\]/);assert.match(html,/nexo-monitor-v244\.js\?v=244/);
 });
 
 test('V242 methods that deteriorate in prospective results are demoted, never promoted by audit',()=>{

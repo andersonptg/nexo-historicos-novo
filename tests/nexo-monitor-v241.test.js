@@ -45,7 +45,7 @@ test('V241 server publishes one confirmed snapshot and reuses it; public read ca
  const env={R2:{get:async k=>{reads++;return values.has(k)?{json:async()=>values.get(k)}:null;},put:async(k,v)=>values.set(k,JSON.parse(v))}};
  const req=()=>new Request('https://internal/v241/monitor-prepare',{method:'POST',body:'{}'});
  const deps={maintain:async()=>{builds++;return s;},latest:async()=>head,now};
- const x=await prepareMonitor241(req(),env,store,deps);assert.equal(x.status,200);const data=await x.json();assert.equal(data.version,241);assert.equal(data.result.tracking.parts[0].seq,10001);
+ const x=await prepareMonitor241(req(),env,store,deps);assert.equal(x.status,200);const data=await x.json();assert.equal(data.version,241);assert.equal(data.boundaryVersion,244);assert.ok(data.result.boundary244);assert.equal(data.result.tracking.parts[0].seq,10001);
  assert.deepEqual(data.result.colors,previous(days,head).colors);
  const y=await prepareMonitor241(req(),env,store,deps);assert.equal(y.status,200);assert.equal(builds,1);assert.equal(values.size,1);
  const publicPost=await publicMonitor241(new Request('https://nexo/api/monitor-v241',{method:'POST'}),env);assert.equal(publicPost.status,405);assert.equal(values.size,1);
@@ -53,12 +53,14 @@ test('V241 server publishes one confirmed snapshot and reuses it; public read ca
  const reqWrong=new Request('https://internal/v241/monitor-prepare',{method:'POST',body:JSON.stringify({head:{...head,seq:1}})});
  assert.equal((await prepareMonitor241(reqWrong,env,store,deps)).status,409);
  assert.equal(builds,1);
+ const key=[...values.keys()][0],legacy={...data,result:{...data.result,audit243:{color:{n:20,hit:9}}}};delete legacy.boundaryVersion;delete legacy.result.boundary244;values.set(key,legacy);
+ const migrated=await (await prepareMonitor241(req(),env,store,deps)).json();assert.equal(migrated.boundaryVersion,244);assert.deepEqual(migrated.result.audit243,{color:{n:20,hit:9}});assert.equal(builds,2);
 });
 test('V241 UI renders new head while separate existing observation remains anchored',()=>{
  const js=readFileSync(new URL('../worker/public/nexo-monitor-v241.js',import.meta.url),'utf8'),html=readFileSync(new URL('../worker/public/historicos.html',import.meta.url),'utf8'),css=readFileSync(new URL('../worker/public/nexo-monitor-v241.css',import.meta.url),'utf8');
  assert.match(js,/const selected=choice\(r\),v=selected==='white'\?r.white:r.colors/);
  assert.match(js,/fetch\('\/api\/monitor-v241'/);assert.doesNotMatch(js,/new Worker/);
- assert.match(js,/advance240\(prev,r.tracking/);assert.match(html,/nexo-monitor-v243\.js\?v=243/);assert.match(css,/nx241-neon/);assert.match(css,/prefers-reduced-motion/);
+ assert.match(js,/advance240\(prev,r.tracking/);assert.match(html,/nexo-monitor-v244\.js\?v=244/);assert.match(css,/nx241-neon/);assert.match(css,/prefers-reduced-motion/);
 });
 test('V241 independent preparation, public read-only route, existing Telegram cycle settlement and deadlines preserved',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8'),idx=read('worker/src/index.js'),adm=read('worker/src/adm.js'),stat=read('worker/src/nexo-stat206.js');

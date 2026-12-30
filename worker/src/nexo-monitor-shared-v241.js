@@ -3,12 +3,13 @@
 import {maintain213,latest213,recent213} from './nexo-gerador-index-v213.js';
 import {analyze240,makeIndexDays241,headKey240,locate240} from '../public/nexo-monitor-core-v241.js';
 import {createLearner243,audit243,applyProspective243} from '../public/nexo-learner-v243.js';
+import {createBoundary244,advanceBoundary244} from '../public/nexo-boundary-v244.js';
 const ROOT='nexo-v241-monitor/',KEY=ROOT+'latest.json',INTERNAL='/v241/monitor-prepare';
 const get=async(env,key)=>{const o=await env.R2.get(key);return o?o.json():null;};
 const response=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const head=h=>({game:'blitz-double',seq:h.seq,number:h.number,minute_epoch:h.minute_epoch});
 const same=(a,b)=>!!a&&!!b&&headKey240(a)===headKey240(b);
-const map=new WeakMap(),learners=new WeakMap();
+const map=new WeakMap(),learners=new WeakMap(),boundaries=new WeakMap();
 export function monitorStub241(env){return env.NEXO_COORDINATOR?.get(env.NEXO_COORDINATOR.idFromName('nexo-monitor-v241'));}
 export async function readMonitor241(env,expected=null){
  if(!env.R2)return null;const s=await get(env,KEY);
@@ -25,7 +26,7 @@ export async function prepareMonitor241(req,env,st,{maintain=maintain213,latest=
  if(!recent213(h,now()))return response({ok:false,status:'stale'},409);
  if(b?.head&&!same(b.head,h))return response({ok:false,status:'head-changed'},409);
  const previous=await get(env,KEY);
- if(previous?.version===241&&previous.modelVersion===243&&same(previous.result?.head,h))return response({ok:true,...previous});
+ if(previous?.version===241&&previous.modelVersion===243&&previous.boundaryVersion===244&&same(previous.result?.head,h))return response({ok:true,...previous});
  // Initial indexing is batched and never blocks the main collector. A live
  // delivery request can wait only a short bounded time.
  let s=null;
@@ -35,9 +36,14 @@ export async function prepareMonitor241(req,env,st,{maintain=maintain213,latest=
  const days=convert(s),result=analyze(days,head(h));
  const live=locate240(days,head(h));
  if(result&&live){const p=live.p,from=Math.max(0,p.a.length-12);result.tracking={day:live.d.day,parts:[{seq:p.seq+from,a:Array.from(p.a.slice(from)),m:Array.from(p.m.slice(from))}]};}
- if(result){let learner=learners.get(st);if(!learner){learner=createLearner243();learners.set(st,learner);}result.learner243=learner(days,head(h));result.audit242=previous?.result?.audit242||null;result.audit243=audit243(previous,result);result.learner243=applyProspective243(result.learner243,result.audit243);}
+ if(result){let learner=learners.get(st);if(!learner){learner=createLearner243();learners.set(st,learner);}result.learner243=learner(days,head(h));result.audit242=previous?.result?.audit242||null;result.audit243=same(previous?.result?.head,result.head)&&previous?.result?.audit243?previous.result.audit243:audit243(previous,result);result.learner243=applyProspective243(result.learner243,result.audit243);
+  // V243 is retained, including its prospective audit and Telegram gate.
+  let boundary=boundaries.get(st);if(!boundary){boundary=createBoundary244();boundaries.set(st,boundary);}
+  let analysis;try{analysis=boundary(days,head(h));}catch{analysis={profile:null,eleven:null,opener:null,windowRule:null,error:'indisponível'};}
+  result.boundary244=advanceBoundary244(previous,result,analysis);
+ }
  if(!result||!same(await latest(env),h)||!recent213(h,now()))return response({ok:false,status:'head-changed'},409);
- const snapshot={version:241,modelVersion:243,at:now(),processingMs:now()-began,result};
+ const snapshot={version:241,modelVersion:243,boundaryVersion:244,at:now(),processingMs:now()-began,result};
  // All fields are derived solely from the public history. No settings,
  // owner IDs, credentials, destinations or bot data are included.
  await env.R2.put(KEY,JSON.stringify(snapshot),{httpMetadata:{contentType:'application/json'}});
