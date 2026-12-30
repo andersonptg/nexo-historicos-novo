@@ -46,14 +46,14 @@ test('V242 one-step audit counts each candidate exactly once and never uses a th
 test('V242 Telegram: descriptive estimates do not trigger, independent contradictory number is not attached',()=>{
  const original={head:h,forecast:{seq:h.seq,target:'black',validated:true}};
  const v={target:1,sequence:[2],method:'teste',test:{n:100,hit:80},validated:false};
- const snap={version:241,modelVersion:242,result:{head:h,learner242:{color:v,number:{target:2,validated:true,test:{n:100,hit:70}}}}};
+ const snap={version:241,modelVersion:243,result:{head:h,learner243:{color:v,number:{target:2,validated:true,test:{n:100,hit:70}}}}};
  assert.equal(agreeMonitor241(original,snap,h).forecast.target,null);v.validated=true;
  const ok=agreeMonitor241(original,snap,h);assert.equal(ok.forecast.target,'black');assert.equal(ok.forecast.monitor241.number,null);assert.equal(ok.forecast.monitor241.exact,null);
  assert.equal(agreeMonitor241(original,{...snap,modelVersion:241},h).forecast.target,null);
 });
 test('V242 UI verifies next confirmed round and uses independent number, no Gale marker or observation window',()=>{
  const read=f=>readFileSync(new URL('../worker/public/'+f,import.meta.url),'utf8'),js=read('nexo-monitor-v242.js'),css=read('nexo-monitor-v242.css'),html=read('historicos.html');
- assert.doesNotMatch(js,/begin240|advance240|ª casa|cycle/);assert.match(js,/r\.audit242/);assert.match(js,/learn\?\.number/);assert.match(css,/data-validated="1"\]\[data-color\]/);assert.match(html,/nexo-monitor-v242\.js\?v=242/);
+ assert.doesNotMatch(js,/begin240|advance240|ª casa|cycle/);assert.match(js,/r\.audit242/);assert.match(js,/learn\?\.number/);assert.match(css,/data-validated="1"\]\[data-color\]/);assert.match(html,/nexo-monitor-v243\.js\?v=243/);
 });
 
 test('V242 methods that deteriorate in prospective results are demoted, never promoted by audit',()=>{

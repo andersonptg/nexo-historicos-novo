@@ -28,7 +28,7 @@ test('V241 server index adapter preserves dates and latest real sequence, cuts g
 });
 test('V241 Telegram only accepts a same-head concordant candidate, never overrides existing eligibility or Gale',()=>{
  const r=current(days,head),target=r.colors.target===0?'red':'black';
- r.learner242={color:{target:r.colors.target,sequence:r.colors.sequence,method:'fixture validada',validated:true,test:{n:100,hit:90}},number:{target:r.colors.number,validated:true,test:{n:100,hit:80}}};const snapshot={version:241,modelVersion:242,result:r};
+ r.learner243={color:{target:r.colors.target,sequence:r.colors.sequence,method:'fixture validada',validated:true,test:{n:100,hit:90}},number:{target:r.colors.number,validated:true,test:{n:100,hit:80}}};const snapshot={version:241,modelVersion:243,result:r};
  const old={head,forecast:{seq:head.seq,target,validated:true,policy:'validated-v214',length:4},quality:{colors:{ready:true,count:100}},numbers:[]};
  const ok=agreeMonitor241(old,snapshot,head);
  assert.equal(agreeMonitor241({...old,head:{...head,seq:head.seq-1}},snapshot,head),null);
@@ -36,7 +36,7 @@ test('V241 Telegram only accepts a same-head concordant candidate, never overrid
  const opp={...old,forecast:{...old.forecast,target:target==='red'?'black':'red'}};
  assert.equal(agreeMonitor241(opp,snapshot,head).forecast.target,null);
  assert.equal(agreeMonitor241(old,null,head).forecast.target,null);
- assert.equal(agreeMonitor241(old,{version:241,modelVersion:242,result:{...r,head:{...head,seq:head.seq-1}}},head).forecast.target,null);
+ assert.equal(agreeMonitor241(old,{version:241,modelVersion:243,result:{...r,head:{...head,seq:head.seq-1}}},head).forecast.target,null);
  const no={...old,forecast:{...old.forecast,target:null}};assert.equal(agreeMonitor241(no,snapshot,head).forecast.target,null);
  assert.equal(agreeMonitor241(old,snapshot,head).forecast.length,4);
 });
@@ -58,7 +58,7 @@ test('V241 UI renders new head while separate existing observation remains ancho
  const js=readFileSync(new URL('../worker/public/nexo-monitor-v241.js',import.meta.url),'utf8'),html=readFileSync(new URL('../worker/public/historicos.html',import.meta.url),'utf8'),css=readFileSync(new URL('../worker/public/nexo-monitor-v241.css',import.meta.url),'utf8');
  assert.match(js,/const selected=choice\(r\),v=selected==='white'\?r.white:r.colors/);
  assert.match(js,/fetch\('\/api\/monitor-v241'/);assert.doesNotMatch(js,/new Worker/);
- assert.match(js,/advance240\(prev,r.tracking/);assert.match(html,/nexo-monitor-v242\.js\?v=242/);assert.match(css,/nx241-neon/);assert.match(css,/prefers-reduced-motion/);
+ assert.match(js,/advance240\(prev,r.tracking/);assert.match(html,/nexo-monitor-v243\.js\?v=243/);assert.match(css,/nx241-neon/);assert.match(css,/prefers-reduced-motion/);
 });
 test('V241 independent preparation, public read-only route, existing Telegram cycle settlement and deadlines preserved',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8'),idx=read('worker/src/index.js'),adm=read('worker/src/adm.js'),stat=read('worker/src/nexo-stat206.js');

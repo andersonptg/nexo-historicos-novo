@@ -862,7 +862,7 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
    if(o.showDetails&&f.numberEstimates?.length)extras.push('Distribuição descritiva dos números: '+f.numberEstimates.slice().sort((a,b)=>b.estimated-a.estimated).map(n=>n.number+' '+(100*n.estimated).toFixed(2).replace('.',',')+'%').join(' | '));
    if(f.monitor241?.state==='agreement'){
     const m=f.monitor241,fmtPct=x=>x===null?'—':(100*x).toFixed(1).replace('.',',')+'%';
-    if(o.showDetails)extras.push('Painel V242: '+m.sequence.map(n=>(n===0?'⚪':n<=7?'🟠':'⚫')+n).join(' ')+' → '+(m.reference==='red'?'🟠':'⚫')+(m.number??'')+' · '+m.method+(m.number===null?' · sem líder numérico':' · número histórico, não garantido'));
+    if(o.showDetails)extras.push('Painel V243: '+m.sequence.map(n=>(n===0?'⚪':n<=7?'🟠':'⚫')+n).join(' ')+' → '+(m.reference==='red'?'🟠':'⚫')+(m.number??'')+' · '+m.method+(m.number===null?' · sem líder numérico':' · número histórico, não garantido'));
     if(o.showProbability)extras.push('Painel · frequência no teste: cor '+fmtPct(m.direct)+' · número '+fmtPct(m.exact)+' · '+m.observed+' ocorrências da cor. Não é garantia.');
    }
    if(o.showDetails)extras.push((methodLabels211[f.method]||methodLabels207[f.method]||'Correspondência histórica')+' · '+f.length+' pedras · '+f.total+' ocorrências · '+(f.agreeingDays||0)+' dias concordantes');
