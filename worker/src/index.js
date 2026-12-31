@@ -160,7 +160,7 @@ async function v18_1ProcessQueuedSignal(env,job,diagnostics=null,storage206=null
  if(!game||!Array.isArray(job.rows)||!job.rows.length)throw Error('Job de sinais invalido');
  const rows=job.rows,expired=v22IsStale(job);
  if(expired)console.warn('V22: job atrasado descartado para sinais; cursor sera recuperado',job.gameId,Math.max(...rows.map(r=>Number(r.seq)||0)));
- if(storage206&&await stat206Job(env,storage206,game,rows,job.enqueuedAtMs+V22_SIGNAL_TTL_MS,diagnostics,job.catchup||expired))return;
+ if(storage206&&await stat206Job(env,storage206,game,rows,job.enqueuedAtMs+V22_SIGNAL_TTL_MS,diagnostics,job.catchup||expired,254))return;
  if(job.catchup||expired){
   await resetAfterCatchup(env,game,rows);
   if(!V17_WHITE_PAUSED)await resetWhiteAfterCatchup(env,game,rows);
@@ -234,7 +234,7 @@ export class NexoCoordinator {
      }
      // Recupera estado somente uma vez por jogo, sem criar sinais historicos.
      for(const {game,rows} of newest.values()){
-      if(!await stat206Job(this.env,st,game,rows,0,null,true)){await resetAfterCatchup(this.env,game,rows);
+      if(!await stat206Job(this.env,st,game,rows,0,null,true,254)){await resetAfterCatchup(this.env,game,rows);
       if(!V17_WHITE_PAUSED)await resetWhiteAfterCatchup(this.env,game,rows);}
      }
      // Nao apaga qualquer lote antes da confirmacao de recuperacao acima.

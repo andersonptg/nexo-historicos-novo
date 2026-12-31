@@ -42,7 +42,7 @@ import {openToken as generatorBrabetWhiteToken213} from './brabet-branco.js';
 import {admin214} from './nexo-gerador-telegram-v214.js';
 import {requestContext253} from './nexo-cores-fast-v253.js';
 import {requestMonitor241} from './nexo-monitor-shared-v241.js';
-import {estimateText249,galeText249,finalText249,validStage249,mainText252,estimateText252,galeText252,finalText252} from './nexo-mensagens-v249.js';
+import {estimateText249,galeText249,finalText249,validStage249,mainText252,estimateText252,galeText252,finalText252,finalText254} from './nexo-mensagens-v249.js';
 import {galeText248,finishGale248,finishMain248,confirmedGale248} from './nexo-gale-v248.js';
 import {format247,close247,originalTarget247} from './nexo-adaptativo-v247.js';
 import {livePanel245,entryDetails245,admitGroup245,completeGroup245,groupCycles245} from './nexo-auto-painel-v245.js';
@@ -680,7 +680,7 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   const botId=String(deliveryToken).split(':',1)[0],entryId=evt.stat207EntryId;
   const [original,originalEvent]=await Promise.all([getDoc(env,v11StageKey({id:entryId},group.id),null),getDoc(env,eventKey(entryId),null)]);
   const e=validStage249({event:originalEvent,progress:original,entryId,eventId:entryId,chatId:group.id,botId,session:evt.runSession,step:0});
-  if(!e||evt.panel252===true&&originalEvent?.panel252!==true)throw Error('V249: entrada original não confirmada.');
+  if(!e||evt.panel252===true&&originalEvent?.panel252!==true||!!evt.panel254!==!!originalEvent?.panel254)throw Error('V249: entrada original não confirmada.');
   if(evt.panel252===true)reply252={message_id:e.main,allow_sending_without_reply:false};
   const isGale=['gale1','gale2'].includes(evt.type),step=evt.panel248Step||0,previousStep=isGale?step-1:step;
   let ids=e.temps.slice(),already=[],previousGaleId=null;
@@ -688,7 +688,7 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
    const prior=evt.panel248Previous;
    const [previous,previousEvent]=await Promise.all([getDoc(env,v11StageKey({id:prior},group.id),null),getDoc(env,eventKey(prior),null)]);
    const prev=validStage249({event:previousEvent,progress:previous,entryId,eventId:prior,chatId:group.id,botId,session:evt.runSession,step:previousStep});
-   if(!prev||prev.main===e.main||evt.panel252===true&&(previousEvent?.panel252!==true||e.temps.includes(prev.main)))throw Error('V249: Gale anterior não confirmado neste grupo.');
+   if(!prev||prev.main===e.main||evt.panel252===true&&(previousEvent?.panel252!==true||e.temps.includes(prev.main)||!!evt.panel254!==!!previousEvent?.panel254))throw Error('V249: Gale anterior não confirmado neste grupo.');
    previousGaleId=prev.main;
    ids=[...ids,...prev.temps,...prev.carry];
    already=Array.isArray(previous.cleaned249)?previous.cleaned249:[];
@@ -705,7 +705,7 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
     await sendOrEdit('gale-text249',evt.panel249Gale);
     const galeId=Number(progress.confirmed?.['gale-text249']?.messageId);
     if(!Number.isSafeInteger(galeId)||galeId<=0||galeId===e.main||previousGaleId&&galeId!==previousGaleId)throw Error('V252: ID do Gale não confirmado.');
-    await deliver('estimate249','sendMessage',{chat_id:group.id,text:evt.panel249Estimate,disable_web_page_preview:true,reply_parameters:reply252});
+    if(evt.panel254!==true)await deliver('estimate249','sendMessage',{chat_id:group.id,text:evt.panel249Estimate,disable_web_page_preview:true,reply_parameters:reply252});
    }else{
     await sendOrEdit('result-text249',evt.panel249Final);
     const resultId=Number(progress.confirmed?.['result-text249']?.messageId);
@@ -802,7 +802,7 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
    if(!Number.isSafeInteger(mainId)||mainId<=0)throw Error('V252: entrada sem ID confirmado.');
    reply252={message_id:mainId,allow_sending_without_reply:false};
   }
-  await deliver('estimate249','sendMessage',{chat_id:group.id,text:evt.panel249Estimate,disable_web_page_preview:true,...(reply252?{reply_parameters:reply252}:{})});
+  if(evt.panel254!==true)await deliver('estimate249','sendMessage',{chat_id:group.id,text:evt.panel249Estimate,disable_web_page_preview:true,...(reply252?{reply_parameters:reply252}:{})});
   progress.tempBot249=String(deliveryToken).split(':',1)[0];
  }
  if(evt.panel245Notice)await deliver('panel-notice','sendMessage',{chat_id:group.id,text:evt.panel245Notice,disable_web_page_preview:true});
@@ -810,12 +810,12 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   const assets=await getDoc(env,K.media,[]),asset=assets.find(a=>a.id===m.assetId&&a.kind===m.type);
   if(!asset)throw Error('Midia nao encontrada para '+evt.type);
   const method=m.type==='gif'?'sendAnimation':'sendSticker',field=m.type==='gif'?'animation':'sticker';
-  if(asset.fileId)await deliver('media',method,{chat_id:group.id,[field]:asset.fileId,...(reply252?{reply_parameters:reply252}:{})});
+  if(asset.fileId)await deliver('media',method,{chat_id:group.id,[field]:asset.fileId,...(reply252&&evt.panel254!==true?{reply_parameters:reply252}:{})});
   else{
    const obj=await env.R2.get(ROOT+'media/files/'+asset.id);
    if(!obj)throw Error('Arquivo de midia nao encontrado');
    const form=new FormData();form.append('chat_id',group.id);
-   if(reply252)form.append('reply_parameters',JSON.stringify(reply252));
+   if(reply252&&evt.panel254!==true)form.append('reply_parameters',JSON.stringify(reply252));
    form.append(field,new Blob([await obj.arrayBuffer()],{type:asset.mime}),asset.name);
    await deliver('media',method,form);
   }
@@ -1049,19 +1049,20 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
    const f=strategy.stat206Forecast;
    evt.panel249=true;evt.panel250Observation=f.descriptive250===true;
    if(f.messages252===true)evt.panel252=true;
+   if(f.messages252===true&&f.messages254===true)evt.panel254=true;
    delete evt.panel247Edit;delete evt.panel245Notice;delete evt.historyBarV101;
    delete evt.afterPattern;delete evt.stoneAfter;delete evt.registration;delete evt.historyLink168;
    if(['entry_red','entry_black'].includes(type)){
     const base=!globalSaved&&type==='entry_red'?message.replace('VERMELHO 🔴','LARANJA 🟠'):message;
     evt.message=evt.panel252?mainText252(f,strategy.maxGale):f.descriptive250?'🎰 BLITZ PRO VIP 🎰\n\nANÁLISE AO VIVO: '+(f.target==='red'?'LARANJA 🟠':'PRETO ⚫')+'\nEstimativa sem vantagem validada':formatMessage(base,r,strategy,0);evt.media={type:'text',assetId:''};
-    evt.panel249Estimate=evt.panel252?estimateText252(f):estimateText249(f);evt.hideMainEntryV102=false;
+    if(!evt.panel254)evt.panel249Estimate=evt.panel252?estimateText252(f):estimateText249(f);evt.hideMainEntryV102=false;
    }else if(['gale1','gale2'].includes(type)){
-    evt.panel249Gale=evt.panel252?galeText252(f):galeText249(f);evt.panel249Estimate=evt.panel252?estimateText252(f):estimateText249(f);
+    evt.panel249Gale=evt.panel252?galeText252(f):galeText249(f);if(!evt.panel254)evt.panel249Estimate=evt.panel252?estimateText252(f):estimateText249(f);
     evt.panel247EditOnly=true;evt.message='';evt.media={type:'text',assetId:''};
    }else if(['win_black','win_red','win_white','red','cancel247'].includes(type)){
     const last=f.records247?.at(-1);
     if(!last||last.actualSeq!==r.seq||last.actual!==r.number)throw Error('V249: resultado sem referência anterior conferida; revisão necessária.');
-    evt.panel249Final=evt.panel252?finalText252(f,type):finalText249(f,type);evt.panel247EditOnly=true;evt.message='';
+    evt.panel249Final=evt.panel254?finalText254(f,type):evt.panel252?finalText252(f,type):finalText249(f,type);evt.panel247EditOnly=true;evt.message='';
     if(f.cancelled247)evt.media={type:'text',assetId:''};
    }
   }
@@ -2315,7 +2316,7 @@ export async function stat206Job(env,storage,game,rows,deadline,diagnostics,catc
   if(gate.groups<=gate.open)return null;
   if(st.stat250Mode==='acompanhamento'){const fast=await requestContext253(env,head,limit,6500);if(fast)return fast;}
   return requestMonitor241(env,head,limit,6500);
- },preparedState,true,true,protocolVersion===249);
+ },preparedState,true,true,[249,254].includes(protocolVersion),protocolVersion);
  return true;
 }
 export async function stat206Maintenance(env,storage){

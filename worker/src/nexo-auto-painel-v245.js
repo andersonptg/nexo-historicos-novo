@@ -29,7 +29,7 @@ export function entryDetails245(f,o){
  if(o.showDetails)lines.push('Formação: '+f.sequence.map(n=>({red:'🟠',black:'⚫',white:'⚪'}[col(n)])+n).join(' ')+' · '+f.methodLabel+' · '+f.total+' exemplos de treino; '+f.testHit+'/'+f.validationTotal+' no teste reservado.');
  return lines;
 }
-export async function livePanel245(env,storage,settings,rows,deadline,send,baselineSeq=0,catchup=false,request,preparedState,adaptive247=false,gale248=false,strict249=false){
+export async function livePanel245(env,storage,settings,rows,deadline,send,baselineSeq=0,catchup=false,request,preparedState,adaptive247=false,gale248=false,strict249=false,messageVersion=249){
  let s=preparedState;
  if(!s){s=newIndex206();await save206(storage,s);return;}
  if(!s.ready)return;
@@ -87,7 +87,7 @@ export async function livePanel245(env,storage,settings,rows,deadline,send,basel
   const f=forecastPanel245(snapshot,current,strict249,settings.stat250Mode==='acompanhamento');
   const recheck=order((await json(env.R2,PREFIX+'latest.json'))?.items).at(-1);
   if(f&&matches(recheck,current)&&fresh(current)&&(!deadline||Date.now()<deadline-1000)){
-   s.forecast=f;s.pending={...f,...(strict249&&snapshot?.contextVersion===251?{messages252:true}:{}),...(adaptive247?{adaptive247:true,entryTarget247:f.target,referenceSeq247:current.seq,...(gale248?{gale248:true}: {})}:{}),session:settings.runSession,minute_epoch:current.minute_epoch,roundId:current.id,step:0,options:{...(adaptive247?options247(settings):options207(settings))},galeStones:[],firstEvaluated:false};
+   s.forecast=f;s.pending={...f,...(strict249&&snapshot?.contextVersion===251?{messages252:true,...(messageVersion===254?{messages254:true}:{})}:{}),...(adaptive247?{adaptive247:true,entryTarget247:f.target,referenceSeq247:current.seq,...(gale248?{gale248:true}: {})}:{}),session:settings.runSession,minute_epoch:current.minute_epoch,roundId:current.id,step:0,options:{...(adaptive247?options247(settings):options207(settings))},galeStones:[],firstEvaluated:false};
    s.lastEntrySeq=current.seq;if(f.descriptive250)observationLedger250(s).stats.predictions++;else s.stats.predictions++;
    s.signalStatus=f.descriptive250?'V251 · acompanhamento contextual (sem vantagem validada).':strict249?'V251 · análise validada; ciclo aberto.':adaptive247?'Referência do painel V247 · ciclo aberto; opções fixas, análise a cada Gale.':'Referência do painel V245 · ciclo aberto; cor e opções fixas.';
   }else s.signalStatus=strict249?(settings.stat250Mode==='acompanhamento'?(!snapshot?'V253 · projeção contextual ainda indisponível no prazo de envio.':!matches(recheck,current)||!fresh(current)?'V253 · rodada mudou ou está atrasada; sem reenvio.':deadline&&Date.now()>=deadline-1000?'V253 · prazo de envio encerrado.':!f?'V253 · contexto atual sem líder único ou suporte suficiente.':'V253 · aguardando rodada livre.'):'V253 · modo validado aguardando evidência histórica e confirmação ao vivo.'):'Sem referência atual do painel (índice, empate ou rodada mudou). Não usa palpite antigo.';

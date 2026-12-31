@@ -22,9 +22,12 @@ export function validStage249({event,progress,entryId,eventId,chatId,botId,sessi
  const original=step===0,expectedType=original?['entry_red','entry_black']:['gale'+step];
  if(!event||event.panel249!==true||event.id!==eventId||event.runSession!==session||!expectedType.includes(event.type)||(!original&&event.stat207EntryId!==entryId)||(original&&eventId!==entryId)||progress?.eventId!==eventId||String(progress.chatId)!==String(chatId)||progress.completed!==true||progress.tempBot249!==botId)return null;
  const get=k=>Number(progress.confirmed?.[k]?.messageId);
- const main=get(original?'text':'gale-text249'),estimate=get('estimate249');
- if(!Number.isSafeInteger(main)||main<=0||!Number.isSafeInteger(estimate)||estimate<=0||main===estimate)return null;
- const temps=[...(original?[]:[main]),estimate];
+ const main=get(original?'text':'gale-text249'),estimate=get('estimate249'),compact=event.panel254===true;
+ if(!Number.isSafeInteger(main)||main<=0)return null;
+ // Only explicitly versioned compact cycles may complete without an estimate.
+ if(compact){if(event.panel252!==true||progress.confirmed?.estimate249)return null;}
+ else if(!Number.isSafeInteger(estimate)||estimate<=0||main===estimate)return null;
+ const temps=[...(original?[]:[main]),...(compact?[]:[estimate])];
  // Existing pending deletions originate only in this same confirmed chain.
  // Revalidate their provenance by preserving an explicit owner on each item.
  return {main,temps,carry:Array.isArray(progress.cleanupCarry249)?progress.cleanupCarry249.filter(x=>Number.isSafeInteger(x)&&x>0):[]};
@@ -60,4 +63,11 @@ export function finalText252(f,type){
  const lines=finalText249(f,type).split('\n');
  if((f.records247||[]).length)lines[1]=sequence252(f,true,['win_black','win_red','win_white'].includes(type)&&!f.cancelled247);
  return lines.join('\n');
+}
+
+
+// V254: the Telegram group gets the outcome of the color cycle and the actual
+// stone only. The exact-number successes AND misses stay in the audit.
+export function finalText254(f,type){
+ return finalText252(f,type).split('\n').filter(line=>!line.startsWith('Cor estimada:')&&!line.startsWith('🎯 Número estimado:')&&!line.startsWith('Número exato:')).join('\n');
 }
