@@ -40,6 +40,7 @@ import {routeWhiteAdmin} from './white.js';
 import {brancoVipAdmin,openToken as generatorBlitzWhiteToken213} from './branco-vip.js';
 import {openToken as generatorBrabetWhiteToken213} from './brabet-branco.js';
 import {admin214} from './nexo-gerador-telegram-v214.js';
+import {requestContext253} from './nexo-cores-fast-v253.js';
 import {requestMonitor241} from './nexo-monitor-shared-v241.js';
 import {estimateText249,galeText249,finalText249,validStage249,mainText252,estimateText252,galeText252,finalText252} from './nexo-mensagens-v249.js';
 import {galeText248,finishGale248,finishMain248,confirmedGale248} from './nexo-gale-v248.js';
@@ -2305,7 +2306,16 @@ export async function stat206Job(env,storage,game,rows,deadline,diagnostics,catc
   const o=f.options||options207(st);
   const strategy={id:STAT_ID,name:'NEXO Estatístico',gameId:game.id,target:f.target,maxGale:o.maxGale,showAfterPattern:o.showAfterPattern,showStoneAfter:o.showStoneAfter,stat206Forecast:f,stat207Options:o};
   await fireEvent(env,cfg,strategy,r,type,f.step||0,expires,null,null,type.startsWith('entry_')?null:f.roundId,diagnostics?.onCaptureQueued,f.galeStones||null);
- },Number(st.stat206Baseline||0),catchup,async(head,limit,during=false)=>{if(during)return requestMonitor241(env,head,limit,6500);const groups=await getDoc(env,K.groups,[]);const gate=await groupCycles245(env.R2,groups,st.runSession,null);return gate.groups>gate.open?requestMonitor241(env,head,limit,6500):null;},preparedState,true,true,protocolVersion===249);
+ },Number(st.stat206Baseline||0),catchup,async(head,limit,during=false)=>{
+  if(during){
+   if(preparedState?.pending?.descriptive250===true){const fast=await requestContext253(env,head,limit,6500);if(fast)return fast;}
+   return requestMonitor241(env,head,limit,6500);
+  }
+  const groups=await getDoc(env,K.groups,[]),gate=await groupCycles245(env.R2,groups,st.runSession,null);
+  if(gate.groups<=gate.open)return null;
+  if(st.stat250Mode==='acompanhamento'){const fast=await requestContext253(env,head,limit,6500);if(fast)return fast;}
+  return requestMonitor241(env,head,limit,6500);
+ },preparedState,true,true,protocolVersion===249);
  return true;
 }
 export async function stat206Maintenance(env,storage){

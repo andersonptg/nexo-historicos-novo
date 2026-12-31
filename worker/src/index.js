@@ -1,3 +1,4 @@
+import {prepareContext253,publicContext253} from './nexo-cores-fast-v253.js';
 import {prepareMonitor241,publicMonitor241,warmMonitor241} from './nexo-monitor-shared-v241.js';
 import {validator239} from './nexo-validador-v239.js';
 import {publicAnalytics219} from './nexo-public-analytics-v219.js';
@@ -288,6 +289,7 @@ export class NexoCoordinator {
    if(path==='/v214/cron')return maintainGenerator214(this.env,this.state.storage,new URL(request.url).searchParams.get('live')==='1');
    if(path==='/v214/auto-forecast')return sharedAutoRequest2143(request,this.env,this.state.storage);
    if(path==='/v241/monitor-prepare')return prepareMonitor241(request,this.env,this.state.storage);
+   if(path==='/v253/context-prepare')return prepareContext253(request,this.env,this.state.storage);
 
    if(path==='/v11/brabet-colors-v74'&&request.method==='POST'){const b=await request.json();return brabetLiveControl(this.env,b.action,b.body,evt=>this.state.waitUntil(scheduledBrabetCapture78(this.env,evt).catch(()=>console.warn('V98 captura BRABET imediata: falha isolada'))));}
    if(path==='/v113/source'){
@@ -533,6 +535,7 @@ export default {
      return out({games,checked_at:now()});
    }
    if(path==='/api/monitor-v241')return await publicMonitor241(request,env);
+   if(path==='/api/cores-context-v253')return await publicContext253(request,env);
    if(path.startsWith('/api/analytics-v219/')||path.startsWith('/api/analytics-v221/'))return await publicAnalytics219(request,env);
    // NEXO_DAY_V129: read the entire existing daily archive. No ingestion or signals.
    if(path==='/api/history-day-v129'){

@@ -74,7 +74,7 @@ if(panel&&history){
   const b=r.boundary244,w=b?.window,rule=w?.rule||b?.eleven,obs=rule?.observed,rem=w?.remaining,rate=w?rem?.rate:obs?.n?obs.hits[2]/obs.n:null;
   el('nx244-white').dataset.active=w?'1':'0';
   el('nx244-white-label').textContent=w?'Branco · janela '+(w.elapsed+1)+' de 3':'Branco · até 3 após o 11';
-  el('nx244-white-name').textContent=w?(rule?.label?.startsWith('4 … 11')?'4 … 11':'Após 11'):'Aguardando 11';
+  el('nx244-white-name').textContent=w?(rule?.label?.startsWith('4 … 11')?'4 … 11':'Após 11'):r.fastPartial253?'Análise independente pendente':'Aguardando 11';
   el('nx244-white-pct').textContent=fmtP(rate);el('nx244-white-bar').style.width=(Number.isFinite(rate)?100*rate:0)+'%';
   const count=w?rem:obs?.n?{n:obs.n,hit:obs.hits[2]}:null;
   el('nx244-white-note').textContent=(count?.n?fmt(count.hit)+'/'+fmt(count.n)+(w&&w.elapsed?' · restantes':' · histórico'):'Sem amostra')+' · '+(rule?.validated?'evidência histórica':'sem vantagem validada');
@@ -85,7 +85,7 @@ if(panel&&history){
   }
   el('nx244-boundary-info').textContent=lines.join('\n')||'Aguardando dias suficientes.';
   const a=b?.audit,last=b?.last;
-  el('nx244-window-audit').textContent='Janelas ao vivo: '+(a?.n??0)+' conferidas · '+(a?.hit??0)+' com branco · '+(a?.miss??0)+' sem branco · '+(a?.canceled??0)+' canceladas'+(last?' · última: '+(last.status==='seen'?'branco na '+last.house+'ª casa':last.status==='expired'?'fechada sem branco':'cancelada'):'');
+  el('nx244-window-audit').textContent=r.fastPartial253?'Aguardando análise independente do Branco.':'Janelas ao vivo: '+(a?.n??0)+' conferidas · '+(a?.hit??0)+' com branco · '+(a?.miss??0)+' sem branco · '+(a?.canceled??0)+' canceladas'+(last?' · última: '+(last.status==='seen'?'branco na '+last.house+'ª casa':last.status==='expired'?'fechada sem branco':'cancelada'):'');
   el('nx244-spotlight').dataset.stale=valid?'0':'1';
  }
  function render(r){
@@ -96,7 +96,7 @@ if(panel&&history){
   const learn=r.learner243,w=r.white,d=learn?.distribution,ref=whiteMode?whiteRef:contextView?referenceContext250(original):reference246(r,'color'),v=ref?.model;
   tape(ref?.sequence?.length?ref.sequence:r.tail||[]);target(ref);
   slot.update(r.head,ref);chart(d,ref);spotlight(r,ref);panel.dataset.state='ready';
-  put('status','Atualizado · '+time(local240(r.head.minute_epoch).minute)+' · #'+r.head.seq);
+  put('status','Atualizado · '+time(local240(r.head.minute_epoch).minute)+' · #'+r.head.seq+(original.fastPartial253?' · Cores':''));
   put('title',ref?names[ref.target]+(ref.window?' · observação da janela':ref.validated?' · evidência histórica':' · referência histórica'):'Sem referência única');
   put('kind',ref?.window?'Janela de até 3 rodadas · estimativa abaixo é da próxima':'Próxima rodada');
   put('method',ref?.method||'Aguardando referência');
@@ -105,9 +105,10 @@ if(panel&&history){
   put('number-method',ref?.number!==null&&ref?.number!==undefined?(ref.numberValidated?'Evidência histórica, não garantia':'Da mesma cor · sem vantagem validada'):'Sem líder numérico único');
   put('sample',contextView?(fmt(context.rows)+' transições observadas · '+context.evidence.length+' famílias · '+context.evidence.map(x=>x.method+' ('+fmt(x.support)+')').join(' | ')):v?fmt(v.test?.n||0)+' ocorrências no critério · '+learn.methods+' métodos · '+learn.trainingDays+' dias de treino / '+learn.testDays+' de teste':ref?.window?'Janela histórica independente da próxima rodada':'Aguardando histórico suficiente para treino e teste');
   put('validation',!whiteMode?(model?.ready?'Modelo validado · evidência histórica e ao vivo; não é garantia':contextView?(context.state==='sem-lider-claro'?'Empate real ou líder branco · Cores sem referência única':context.state==='sem-contexto'?'Sem contexto suficiente':context.state==='referencia-proxima'?'V251 · diferença '+(100*context.marginColor).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' p.p. entre cores · sem vantagem validada':'V251 · frequência contextual, sem vantagem validada'):model?.historicalEligible?'Validação ao vivo ('+(model.prospective?.color?.n||0)+'/100 mínimos) · sem envio':'Sem vantagem validada'):ref?.window?'Observação de branco em até 3 casas; não é certeza.':v?.prospectiveBlocked?'Método suspenso · desempenho ao vivo abaixo da referência':ref?.validated?'Vantagem retrospectiva · não é garantia':'Sem vantagem validada · referência descritiva');
-  const week=w.weekly,prior=week.sameDay,current=week.current.at(-1);
-  put('weekly','Branco · '+time(local240(r.head.minute_epoch).minute)+' · semana anterior: '+(prior?prior.exact+' branco(s) / '+prior.recorded+' pedras':'sem dados')+' · hoje: '+(current?.exact??0)+' branco(s) / '+(current?.recorded??0)+' pedras');
-  put('weekly-detail','Mesmo dia da semana: '+week.exactDays+'/'+week.comparableDays+' datas com branco no minuto exato. Margem ±1 min · '+week.repeatPairs+' pares de datas repetidas.');
+  if(w?.weekly){const week=w.weekly,prior=week.sameDay,current=week.current.at(-1);
+   put('weekly','Branco · '+time(local240(r.head.minute_epoch).minute)+' · semana anterior: '+(prior?prior.exact+' branco(s) / '+prior.recorded+' pedras':'sem dados')+' · hoje: '+(current?.exact??0)+' branco(s) / '+(current?.recorded??0)+' pedras');
+   put('weekly-detail','Mesmo dia da semana: '+week.exactDays+'/'+week.comparableDays+' datas com branco no minuto exato. Margem ±1 min · '+week.repeatPairs+' pares de datas repetidas.');
+  }else{put('weekly','Branco · aguardando análise independente');put('weekly-detail','Referência rápida de Cores não substitui o Branco.');}
   const a=whiteMode?r.audit246:contextView?original.auditContext250:(original.audit249?{...original.audit249,color:original.audit249.allColor,number:original.audit249.allNumber}:null),prev=a?.last,priorAudit=original.audit243,byMethod=a?.methods?.[r.learner243?.color?.methodId];
   const metric=k=>k?.n?fmt(k.hit)+'/'+fmt(k.n)+' ('+observed(k)+')':'—';
   put('audit','Conferência ao vivo · cor '+metric(a?.color)+' · número da cor '+metric(a?.number));
@@ -126,8 +127,18 @@ if(panel&&history){
    const data=res.ok?await res.json():null,r=data?.result;
    if(!active||generation!==pass||headKey240(head)!==key)return;
    if(data?.version===241&&data.modelVersion===243&&data.boundaryVersion===244&&data.coresVersion===249&&r?.boundary244&&r?.white&&r.tracking&&headKey240(r.head)===key&&fresh(head)){attempt=0;receive(r);return;}
-   state(last?'Atualizando · aguardando referência atual':'Preparando índice no servidor');
-  }catch{if(generation===pass)state(last?'Sincronizando · aguardando referência atual':'Sincronizando com o servidor');}
+   // The independent Cores projection may finish before the full monitor.
+   // Keep polling the complete projection for White and validated metrics.
+   if(mode!=='white'){
+    if(!last?.fastPartial253||headKey240(last.head)!==key){
+     const quick=await fetch('/api/cores-context-v253',{cache:'no-store',signal:ac.signal});
+     const q=quick.ok?await quick.json():null,x=q?.result;
+     if(!active||generation!==pass||headKey240(head)!==key)return;
+     if(q?.transportVersion===253&&q.contextVersion===251&&q.partial===true&&x?.context250?.version===250&&x.tracking&&headKey240(x.head)===key&&fresh(head)){attempt=0;receive({...x,fastPartial253:true});}
+    }
+   }
+   if(!last?.fastPartial253||headKey240(last.head)!==key||mode==='white')state(last?'Atualizando · aguardando referência atual':'Preparando índice no servidor');
+  }catch{if(generation===pass&&(!last?.fastPartial253||headKey240(last.head)!==key||mode==='white'))state(last?'Sincronizando · aguardando referência atual':'Sincronizando com o servidor');}
   finally{clearTimeout(timeout);if(abort===ac)abort=null;}
   if(active&&generation===pass&&fresh(head)){const delay=Math.min(1800,450+attempt++*250);timer=setTimeout(()=>{timer=null;void request(pass,key);},delay);}
  }

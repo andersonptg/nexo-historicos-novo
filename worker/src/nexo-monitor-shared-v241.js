@@ -1,5 +1,6 @@
 // Single writer on an isolated coordinator instance. The public endpoint only
 // reads a projection of confirmed public history, never calls Telegram.
+import {warmContext253} from './nexo-cores-fast-v253.js';
 import {maintain213,latest213,recent213} from './nexo-gerador-index-v213.js';
 import {analyze240,makeIndexDays241,headKey240,locate240} from '../public/nexo-monitor-core-v241.js';
 import {createLearner243,audit243,applyProspective243} from '../public/nexo-learner-v243.js';
@@ -65,7 +66,7 @@ export async function prepareMonitor241(req,env,st,{maintain=maintain213,latest=
  return response({ok:true,...snapshot});
 }
 export async function warmMonitor241(env){
- try{const stub=monitorStub241(env);if(stub)await stub.fetch('https://nexo.internal'+INTERNAL,{method:'POST',body:'{}'});}catch{}
+ await Promise.allSettled([warmContext253(env),(async()=>{const stub=monitorStub241(env);if(stub)await stub.fetch('https://nexo.internal'+INTERNAL,{method:'POST',body:'{}'});})()]);
 }
 export async function requestMonitor241(env,h,deadline=0,maxWaitMs=2200){
  try{
