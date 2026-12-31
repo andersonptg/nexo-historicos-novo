@@ -87,10 +87,10 @@ export async function livePanel245(env,storage,settings,rows,deadline,send,basel
   const f=forecastPanel245(snapshot,current,strict249,settings.stat250Mode==='acompanhamento');
   const recheck=order((await json(env.R2,PREFIX+'latest.json'))?.items).at(-1);
   if(f&&matches(recheck,current)&&fresh(current)&&(!deadline||Date.now()<deadline-1000)){
-   s.forecast=f;s.pending={...f,...(adaptive247?{adaptive247:true,entryTarget247:f.target,referenceSeq247:current.seq,...(gale248?{gale248:true}: {})}:{}),session:settings.runSession,minute_epoch:current.minute_epoch,roundId:current.id,step:0,options:{...(adaptive247?options247(settings):options207(settings))},galeStones:[],firstEvaluated:false};
+   s.forecast=f;s.pending={...f,...(strict249&&snapshot?.contextVersion===251?{messages252:true}:{}),...(adaptive247?{adaptive247:true,entryTarget247:f.target,referenceSeq247:current.seq,...(gale248?{gale248:true}: {})}:{}),session:settings.runSession,minute_epoch:current.minute_epoch,roundId:current.id,step:0,options:{...(adaptive247?options247(settings):options207(settings))},galeStones:[],firstEvaluated:false};
    s.lastEntrySeq=current.seq;if(f.descriptive250)observationLedger250(s).stats.predictions++;else s.stats.predictions++;
    s.signalStatus=f.descriptive250?'V251 · acompanhamento contextual (sem vantagem validada).':strict249?'V251 · análise validada; ciclo aberto.':adaptive247?'Referência do painel V247 · ciclo aberto; opções fixas, análise a cada Gale.':'Referência do painel V245 · ciclo aberto; cor e opções fixas.';
-  }else s.signalStatus=strict249?(settings.stat250Mode==='acompanhamento'?'V251 · aguardando referência contextual única.':'V250 · aguardando evidência histórica e confirmação ao vivo; sem sinal fraco.'):'Sem referência atual do painel (índice, empate ou rodada mudou). Não usa palpite antigo.';
+  }else s.signalStatus=strict249?(settings.stat250Mode==='acompanhamento'?'V252 · acompanhamento aguardando referência contextual única.':'V252 · modo validado aguardando evidência histórica e confirmação ao vivo.'):'Sem referência atual do painel (índice, empate ou rodada mudou). Não usa palpite antigo.';
  }else s.signalStatus='Aguardando uma nova rodada confirmada.';
  await save206(storage,s);
  if(!eligible||deadline&&Date.now()>=deadline)return;

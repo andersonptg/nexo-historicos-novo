@@ -29,3 +29,35 @@ export function validStage249({event,progress,entryId,eventId,chatId,botId,sessi
  // Revalidate their provenance by preserving an explicit owner on each item.
  return {main,temps,carry:Array.isArray(progress.cleanupCarry249)?progress.cleanupCarry249.filter(x=>Number.isSafeInteger(x)&&x>0):[]};
 }
+
+
+// V252 format applies only to cycles opened after the update. A statistical
+// observation is still an observation, not a validated entry.
+export function mainText252(f,maxGale){
+ const max=[0,1,2].includes(maxGale)?maxGale:0;
+ const target=names[f.target]+' '+marks[f.target];
+ const label=f.descriptive250?'ANÁLISE AO VIVO: '+target:'ENTRAR: '+target+' E BRANCO ⚪️';
+ const limit=f.descriptive250?(max?'- - - ATÉ GALE '+max+' · CONFERÊNCIA - - -':'- - - CONFERÊNCIA DIRETA - - -'):(max?'- - - ATÉ '+max+' MARTINGALE - - -':'- - - SEM GALE - - -');
+ return [label,limit,'🧮 BLAZE PRO VIP 🧮',f.descriptive250?'Estimativa sem vantagem validada':null].filter(Boolean).join('\n\n');
+}
+export function estimateText252(f){
+ const n=f.nextNumber,valid=n&&Number.isInteger(n.number)&&n.number>=1&&n.number<=14&&(n.number<=7?'red':'black')===f.target&&Number.isFinite(n.estimate)&&n.estimate>=0&&n.estimate<=1;
+ return ['🎯 Possível pedra: '+(valid?emoji(n.number)+' '+n.number+' · '+percent(n.estimate*100,2):'sem líder único'),f.numberReady249&&valid?'Estimativa para a próxima rodada':'Estimativa sem vantagem validada'].join('\n');
+}
+function sequence252(f,terminal,success){
+ const records=f.records247||[],parts=records.map(x=>emoji(x.actual));
+ if(terminal){if(parts.length)parts[parts.length-1]+=success?'✅':'❌';}
+ else{
+  const max=[0,1,2].includes(f.options?.maxGale)?f.options.maxGale:2;
+  while(parts.length<max+1)parts.push('⌛');
+ }
+ return parts.join('|');
+}
+export function galeText252(f){
+ return ['GALE '+f.step+' · '+names[f.target]+' '+marks[f.target],sequence252(f,false,false),f.descriptive250?'Estimativa sem vantagem validada':null].filter(Boolean).join('\n');
+}
+export function finalText252(f,type){
+ const lines=finalText249(f,type).split('\n');
+ if((f.records247||[]).length)lines[1]=sequence252(f,true,['win_black','win_red','win_white'].includes(type)&&!f.cancelled247);
+ return lines.join('\n');
+}

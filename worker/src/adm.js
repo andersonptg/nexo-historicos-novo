@@ -41,7 +41,7 @@ import {brancoVipAdmin,openToken as generatorBlitzWhiteToken213} from './branco-
 import {openToken as generatorBrabetWhiteToken213} from './brabet-branco.js';
 import {admin214} from './nexo-gerador-telegram-v214.js';
 import {requestMonitor241} from './nexo-monitor-shared-v241.js';
-import {estimateText249,galeText249,finalText249,validStage249} from './nexo-mensagens-v249.js';
+import {estimateText249,galeText249,finalText249,validStage249,mainText252,estimateText252,galeText252,finalText252} from './nexo-mensagens-v249.js';
 import {galeText248,finishGale248,finishMain248,confirmedGale248} from './nexo-gale-v248.js';
 import {format247,close247,originalTarget247} from './nexo-adaptativo-v247.js';
 import {livePanel245,entryDetails245,admitGroup245,completeGroup245,groupCycles245} from './nexo-auto-painel-v245.js';
@@ -666,7 +666,7 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   // A mensagem passou pelo Telegram: persistir ID antes do passo seguinte.
   if(evt.type==='attention'&&result?.message_id)await rememberAttentionMessage(env,evt,group.id,Number(result.message_id));
   if(tracked){
-   progress.confirmed[stage]={messageId:result?.message_id||(['panel-edit247','main-final248','gale-final248'].includes(stage)?body.message_id:null)||null,at:now()};
+   progress.confirmed[stage]={messageId:result?.message_id||(['panel-edit247','main-final248','gale-final248','gale-text249','result-text249'].includes(stage)?body.message_id:null)||null,at:now()};
    progress.inFlight=null;progress.updatedAt=now();
    await putDoc(env,stageKey,progress);
   }
@@ -674,24 +674,43 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   console.log('NEXO V26.4 ETAPA',JSON.stringify({type:evt.type,stage,private:!!group.private,totalMs:v26StageMs,telegramMs:v26TelegramMs,outrasOperacoesMs:Math.max(0,v26StageMs-v26TelegramMs)}));
  };
  // V249: only new cycles. Main message stays immutable.
- let cleanup249=null;
+ let cleanup249=null,reply252=null;
  if(tracked&&evt.panel249&&evt.stat207EntryId){
   const botId=String(deliveryToken).split(':',1)[0],entryId=evt.stat207EntryId;
   const [original,originalEvent]=await Promise.all([getDoc(env,v11StageKey({id:entryId},group.id),null),getDoc(env,eventKey(entryId),null)]);
   const e=validStage249({event:originalEvent,progress:original,entryId,eventId:entryId,chatId:group.id,botId,session:evt.runSession,step:0});
-  if(!e)throw Error('V249: entrada original não confirmada.');
+  if(!e||evt.panel252===true&&originalEvent?.panel252!==true)throw Error('V249: entrada original não confirmada.');
+  if(evt.panel252===true)reply252={message_id:e.main,allow_sending_without_reply:false};
   const isGale=['gale1','gale2'].includes(evt.type),step=evt.panel248Step||0,previousStep=isGale?step-1:step;
-  let ids=e.temps.slice(),already=[];
+  let ids=e.temps.slice(),already=[],previousGaleId=null;
   if(previousStep>0){
    const prior=evt.panel248Previous;
    const [previous,previousEvent]=await Promise.all([getDoc(env,v11StageKey({id:prior},group.id),null),getDoc(env,eventKey(prior),null)]);
    const prev=validStage249({event:previousEvent,progress:previous,entryId,eventId:prior,chatId:group.id,botId,session:evt.runSession,step:previousStep});
-   if(!prev||prev.main===e.main)throw Error('V249: Gale anterior não confirmado neste grupo.');
+   if(!prev||prev.main===e.main||evt.panel252===true&&(previousEvent?.panel252!==true||e.temps.includes(prev.main)))throw Error('V249: Gale anterior não confirmado neste grupo.');
+   previousGaleId=prev.main;
    ids=[...ids,...prev.temps,...prev.carry];
    already=Array.isArray(previous.cleaned249)?previous.cleaned249:[];
   }
   // New message(s) must be confirmed before deleting the previous pair.
-  if(isGale){
+  if(evt.panel252===true){
+   // Same confirmed Gale ID per chat. The original entry is never edited.
+   const sendOrEdit=async(stage,text)=>{
+    const body={chat_id:group.id,text,disable_web_page_preview:true};
+    if(previousGaleId)await deliver(stage,'editMessageText',{...body,message_id:previousGaleId});
+    else await deliver(stage,'sendMessage',{...body,reply_parameters:reply252});
+   };
+   if(isGale){
+    await sendOrEdit('gale-text249',evt.panel249Gale);
+    const galeId=Number(progress.confirmed?.['gale-text249']?.messageId);
+    if(!Number.isSafeInteger(galeId)||galeId<=0||galeId===e.main||previousGaleId&&galeId!==previousGaleId)throw Error('V252: ID do Gale não confirmado.');
+    await deliver('estimate249','sendMessage',{chat_id:group.id,text:evt.panel249Estimate,disable_web_page_preview:true,reply_parameters:reply252});
+   }else{
+    await sendOrEdit('result-text249',evt.panel249Final);
+    const resultId=Number(progress.confirmed?.['result-text249']?.messageId);
+    if(!Number.isSafeInteger(resultId)||resultId<=0||resultId===e.main||previousGaleId&&resultId!==previousGaleId)throw Error('V252: resultado não confirmado.');
+   }
+  }else if(isGale){
    await deliver('gale-text249','sendMessage',{chat_id:group.id,text:evt.panel249Gale,disable_web_page_preview:true});
    await deliver('estimate249','sendMessage',{chat_id:group.id,text:evt.panel249Estimate,disable_web_page_preview:true});
   }else{
@@ -777,7 +796,12 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
  if(!evt.panel247EditOnly&&!suppressEntryV102&&!barHandledV101&&evt.message&&!['sticker','gif'].includes(evt.media?.type))await deliver('text','sendMessage',{chat_id:group.id,text:evt.message,disable_web_page_preview:true});
  const m=evt.media;
  if(evt.panel249&&['entry_red','entry_black'].includes(evt.type)){
-  await deliver('estimate249','sendMessage',{chat_id:group.id,text:evt.panel249Estimate,disable_web_page_preview:true});
+  if(evt.panel252===true){
+   const mainId=Number(progress.confirmed?.text?.messageId);
+   if(!Number.isSafeInteger(mainId)||mainId<=0)throw Error('V252: entrada sem ID confirmado.');
+   reply252={message_id:mainId,allow_sending_without_reply:false};
+  }
+  await deliver('estimate249','sendMessage',{chat_id:group.id,text:evt.panel249Estimate,disable_web_page_preview:true,...(reply252?{reply_parameters:reply252}:{})});
   progress.tempBot249=String(deliveryToken).split(':',1)[0];
  }
  if(evt.panel245Notice)await deliver('panel-notice','sendMessage',{chat_id:group.id,text:evt.panel245Notice,disable_web_page_preview:true});
@@ -785,11 +809,12 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   const assets=await getDoc(env,K.media,[]),asset=assets.find(a=>a.id===m.assetId&&a.kind===m.type);
   if(!asset)throw Error('Midia nao encontrada para '+evt.type);
   const method=m.type==='gif'?'sendAnimation':'sendSticker',field=m.type==='gif'?'animation':'sticker';
-  if(asset.fileId)await deliver('media',method,{chat_id:group.id,[field]:asset.fileId});
+  if(asset.fileId)await deliver('media',method,{chat_id:group.id,[field]:asset.fileId,...(reply252?{reply_parameters:reply252}:{})});
   else{
    const obj=await env.R2.get(ROOT+'media/files/'+asset.id);
    if(!obj)throw Error('Arquivo de midia nao encontrado');
    const form=new FormData();form.append('chat_id',group.id);
+   if(reply252)form.append('reply_parameters',JSON.stringify(reply252));
    form.append(field,new Blob([await obj.arrayBuffer()],{type:asset.mime}),asset.name);
    await deliver('media',method,form);
   }
@@ -1022,19 +1047,20 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
   if(adaptive&&strategy.stat206Forecast.cores249===true){
    const f=strategy.stat206Forecast;
    evt.panel249=true;evt.panel250Observation=f.descriptive250===true;
+   if(f.messages252===true)evt.panel252=true;
    delete evt.panel247Edit;delete evt.panel245Notice;delete evt.historyBarV101;
    delete evt.afterPattern;delete evt.stoneAfter;delete evt.registration;delete evt.historyLink168;
    if(['entry_red','entry_black'].includes(type)){
     const base=!globalSaved&&type==='entry_red'?message.replace('VERMELHO 🔴','LARANJA 🟠'):message;
-    evt.message=f.descriptive250?'🎰 BLITZ PRO VIP 🎰\n\nANÁLISE AO VIVO: '+(f.target==='red'?'LARANJA 🟠':'PRETO ⚫')+'\nEstimativa sem vantagem validada':formatMessage(base,r,strategy,0);evt.media={type:'text',assetId:''};
-    evt.panel249Estimate=estimateText249(f);evt.hideMainEntryV102=false;
+    evt.message=evt.panel252?mainText252(f,strategy.maxGale):f.descriptive250?'🎰 BLITZ PRO VIP 🎰\n\nANÁLISE AO VIVO: '+(f.target==='red'?'LARANJA 🟠':'PRETO ⚫')+'\nEstimativa sem vantagem validada':formatMessage(base,r,strategy,0);evt.media={type:'text',assetId:''};
+    evt.panel249Estimate=evt.panel252?estimateText252(f):estimateText249(f);evt.hideMainEntryV102=false;
    }else if(['gale1','gale2'].includes(type)){
-    evt.panel249Gale=galeText249(f);evt.panel249Estimate=estimateText249(f);
+    evt.panel249Gale=evt.panel252?galeText252(f):galeText249(f);evt.panel249Estimate=evt.panel252?estimateText252(f):estimateText249(f);
     evt.panel247EditOnly=true;evt.message='';evt.media={type:'text',assetId:''};
    }else if(['win_black','win_red','win_white','red','cancel247'].includes(type)){
     const last=f.records247?.at(-1);
     if(!last||last.actualSeq!==r.seq||last.actual!==r.number)throw Error('V249: resultado sem referência anterior conferida; revisão necessária.');
-    evt.panel249Final=finalText249(f,type);evt.panel247EditOnly=true;evt.message='';
+    evt.panel249Final=evt.panel252?finalText252(f,type):finalText249(f,type);evt.panel247EditOnly=true;evt.message='';
     if(f.cancelled247)evt.media={type:'text',assetId:''};
    }
   }
