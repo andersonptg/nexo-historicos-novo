@@ -1,7 +1,8 @@
 // NEXO V245: one source for the site and the automatic Cores bot.
 // Historical reference only: no fabricated validation or inflated Gale rates.
 import {colorReference246,distribution246} from '../public/nexo-reference-v246.js';
-import {newIndex206,save206,observe206,settle206,cancel206,sync206,options207} from './nexo-stat206.js';
+import {feedback247,originalTarget247} from './nexo-adaptativo-v247.js';
+import {newIndex206,save206,observe206,settle206,cancel206,sync206,options207,options247} from './nexo-stat206.js';
 const PREFIX='nexo-v1/games/blitz-double/';
 const col=n=>n===0?'white':n<=7?'red':'black';
 const valid=r=>r&&Number.isSafeInteger(r.seq)&&r.seq>0&&Number.isSafeInteger(r.minute_epoch)&&r.minute_epoch>1600000000&&Number.isInteger(r.number)&&r.number>=0&&r.number<=14&&r.color===col(r.number);
@@ -24,7 +25,7 @@ export function entryDetails245(f,o){
  if(o.showDetails)lines.push('Formação: '+f.sequence.map(n=>({red:'🟠',black:'⚫',white:'⚪'}[col(n)])+n).join(' ')+' · '+f.methodLabel+' · '+f.total+' exemplos de treino; '+f.testHit+'/'+f.validationTotal+' no teste reservado.');
  return lines;
 }
-export async function livePanel245(env,storage,settings,rows,deadline,send,baselineSeq=0,catchup=false,request,preparedState){
+export async function livePanel245(env,storage,settings,rows,deadline,send,baselineSeq=0,catchup=false,request,preparedState,adaptive247=false,gale248=false){
  let s=preparedState;
  if(!s){s=newIndex206();await save206(storage,s);return;}
  if(!s.ready)return;
@@ -40,22 +41,51 @@ export async function livePanel245(env,storage,settings,rows,deadline,send,basel
  for(let i=0;i<incoming.length;i++){
   const r=incoming[i];
   if(stale&&i===0){cancel206(s);if(hadPending)s.lastCloseSeq=r.seq;}
-  else if(!stale)outcome=settle206(s,r,settings.runSession);
+  else if(!stale){
+   const p=s.pending;
+   const count=p?.adaptive247&&p.session===settings.runSession&&(p.lastSeq??p.seq)+1===r.seq;
+   const record=count?feedback247(s,p,r):null;
+   outcome=settle206(s,r,settings.runSession);
+   if(record&&outcome)outcome={...outcome,record247:record};
+  }
   observe206(s,r,(gap||catchup)&&i===0);
  }
  s.forecast=s.pending?.policy==='panel-v245'?{...s.pending}:null;
  const eligible=!stale&&current.seq>baselineSeq;
  if(stale)s.signalStatus='Rodada atrasada ou lacuna: sem reenvio; ciclos interrompidos exigem revisão do grupo.';
- else if(hadPending)s.signalStatus=s.pending?'Ciclo em andamento · cor fixa até GREEN, BRANCO ou RED.':'Ciclo encerrado; próxima rodada confirmada habilita nova análise.';
+ else if(hadPending){
+  if(s.pending?.adaptive247&&outcome?.type.startsWith('gale')){
+   // Resolve the preceding target first. Only then acquire the new head.
+   const snapshot=await request(current,deadline,true);
+   const f=forecastPanel245(snapshot,current);
+   const recheck=order((await json(env.R2,PREFIX+'latest.json'))?.items).at(-1);
+   if(f&&matches(recheck,current)&&fresh(current)&&(!deadline||Date.now()<deadline-1000)){
+    const p=s.pending;
+    Object.assign(p,{target:f.target,sequence:f.sequence,numberedSequence:f.numberedSequence,length:f.length,method:f.method,methodLabel:f.methodLabel,total:f.total,validationTotal:f.validationTotal,agreeingDays:f.agreeingDays,testHit:f.testHit,validated:f.validated,estimate:f.estimate,colors:f.colors,nextNumber:f.nextNumber,referenceSeq247:current.seq});
+    const previousGale248=p.galeEvent248||null;
+    if(p.gale248)p.galeEvent248='stat206_'+current.id+'_'+outcome.type;
+    outcome={...p,previousGale248,type:outcome.type,record247:outcome.record247};s.forecast={...p};
+    s.signalStatus='Gale '+p.step+' · referência atualizada conforme a rodada confirmada.';
+   }else{
+    // No old color, forced switch, or late Gale. Close as interrupted, not RED.
+    const p=s.pending,attempt=outcome.type;
+    s.cycles[attempt]=Math.max(0,(s.cycles[attempt]||0)-1);
+    outcome={...p,step:outcome.record247?.step??Math.max(0,p.step-1),type:'cancel247',cancelled247:true,record247:outcome.record247};
+    cancel206(s);s.lastCloseSeq=current.seq;s.forecast=null;
+    s.signalStatus='Ciclo interrompido: sem referência nova para o Gale. Não conta como RED.';
+    if(!matches(recheck,current)||!fresh(current)||deadline&&Date.now()>=deadline-1000)outcome=null;
+   }
+  }else s.signalStatus=s.pending?'Ciclo em andamento · configuração anterior até o resultado.':'Ciclo encerrado; próxima rodada confirmada habilita nova análise.';
+ }
  else if(eligible&&current.seq>Math.max(s.lastCloseSeq||0,s.lastEntrySeq||0)){
   // Only a free cycle requests a fresh projection. Gale settlement never waits.
   const snapshot=await request(current,deadline);
   const f=forecastPanel245(snapshot,current);
   const recheck=order((await json(env.R2,PREFIX+'latest.json'))?.items).at(-1);
   if(f&&matches(recheck,current)&&fresh(current)&&(!deadline||Date.now()<deadline-1000)){
-   s.forecast=f;s.pending={...f,session:settings.runSession,minute_epoch:current.minute_epoch,roundId:current.id,step:0,options:{...options207(settings)},galeStones:[],firstEvaluated:false};
+   s.forecast=f;s.pending={...f,...(adaptive247?{adaptive247:true,entryTarget247:f.target,referenceSeq247:current.seq,...(gale248?{gale248:true}: {})}:{}),session:settings.runSession,minute_epoch:current.minute_epoch,roundId:current.id,step:0,options:{...(adaptive247?options247(settings):options207(settings))},galeStones:[],firstEvaluated:false};
    s.lastEntrySeq=current.seq;s.stats.predictions++;
-   s.signalStatus='Referência do painel V245 · ciclo aberto; cor e opções fixas.';
+   s.signalStatus=adaptive247?'Referência do painel V247 · ciclo aberto; opções fixas, análise a cada Gale.':'Referência do painel V245 · ciclo aberto; cor e opções fixas.';
   }else s.signalStatus='Sem referência atual do painel (índice, empate ou rodada mudou). Não usa palpite antigo.';
  }else s.signalStatus='Aguardando uma nova rodada confirmada.';
  await save206(storage,s);
@@ -67,7 +97,7 @@ export async function livePanel245(env,storage,settings,rows,deadline,send,basel
 // by a new entry in that chat. Explicit stop/start creates a new session.
 const lockKey=id=>'nexo-v245/group-cycle/'+encodeURIComponent(String(id))+'.json';
 const entry=e=>['entry_red','entry_black'].includes(e.type);
-const terminal=e=>['win_red','win_black','win_white','red'].includes(e.type);
+const terminal=e=>(['win_red','win_black','win_white','red'].includes(e.type)||e.panel247===true&&e.type==='cancel247');
 export async function admitGroup245(bucket,group,evt){
  if(!evt.panel245)return true;
  if(group.private||!String(group.id).startsWith('-'))return false;
@@ -81,12 +111,12 @@ export async function admitGroup245(bucket,group,evt){
  return lock?.session===evt.runSession&&lock.entryId===evt.stat207EntryId;
 }
 export async function completeGroup245(bucket,group,evt,progress){
- if(!evt.panel245||!terminal(evt)||!progress?.completed||!['text','media'].some(k=>Number(progress.confirmed?.[k]?.messageId)>0))return;
+ if(!evt.panel245||!terminal(evt)||!progress?.completed||!['text','media','panel-edit247','main-final248'].some(k=>Number(progress.confirmed?.[k]?.messageId)>0))return;
  const lock=await json(bucket,lockKey(group.id));
  if(lock?.session===evt.runSession&&lock.entryId===evt.stat207EntryId)await bucket.delete(lockKey(group.id));
 }
 export async function groupCycles245(bucket,groups,session,pending){
  const states=await Promise.all(groups.filter(g=>g.selected&&g.admin&&String(g.id).startsWith('-')).slice(0,5).map(g=>json(bucket,lockKey(g.id))));
- const active=states.filter(s=>s?.session===session);const id=pending?.policy==='panel-v245'?'stat206_'+pending.roundId+'_entry_'+pending.target:null;
+ const active=states.filter(s=>s?.session===session);const id=pending?.policy==='panel-v245'?'stat206_'+pending.roundId+'_entry_'+originalTarget247(pending):null;
  return {groups:states.length,open:active.length,review:active.filter(s=>s.entryId!==id).length};
 }

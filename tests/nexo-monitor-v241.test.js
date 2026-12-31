@@ -66,7 +66,7 @@ test('V241 independent preparation, public read-only route, existing Telegram cy
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8'),idx=read('worker/src/index.js'),adm=read('worker/src/adm.js'),stat=read('worker/src/nexo-stat206.js');
  assert.match(idx,/path==='\/v241\/monitor-prepare'/);assert.match(idx,/path==='\/api\/monitor-v241'/);assert.match(idx,/waitUntil\(warmMonitor241\(this.env\)\)/);
  assert.match(adm,/await livePanel245/);assert.doesNotMatch(adm,/requestSharedAuto2143|agreeMonitor241/);assert.match(adm,/requestMonitor241\(env,head,limit,6500\)/);
- assert.match(adm,/catchup,async\(head,limit\)=>/);assert.match(read('worker/src/nexo-auto-painel-v245.js'),/if\(hadPending\)s.signalStatus/);assert.match(stat,/step<max/);assert.match(stat,/Date.now\(\)<deadline/);
+ assert.match(adm,/catchup,async\(head,limit,during=false\)=>/);assert.match(read('worker/src/nexo-auto-painel-v245.js'),/if\(hadPending\)\{/);assert.match(stat,/step<max/);assert.match(stat,/Date.now\(\)<deadline/);
 });
 test('V241 browser update: latest reference changes immediately after response while older observation remains in second round',async()=>{
  const vm=await import('node:vm'),core=await import('../worker/public/nexo-monitor-core-v241.js');

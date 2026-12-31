@@ -35,7 +35,7 @@ export function reference246(r,mode='auto'){
 // Only count snapshots issued by this release, observed in an unbroken next round.
 export function auditReference246(previous,result){
  const old=previous?.result?.audit246,blank=()=>({n:0,hit:0});
- const a={color:{...blank(),...old?.color},number:{...blank(),...old?.number},recent:Array.isArray(old?.recent)?old.recent.slice(-59):[],last:null};
+ const a={color:{...blank(),...old?.color},number:{...blank(),...old?.number},methods:{...old?.methods},recent:Array.isArray(old?.recent)?old.recent.slice(-59):[],last:null};
  const p=previous?.result?.head,h=result?.head,t=result?.tracking?.parts?.at(-1);
  if(p&&h&&p.seq===h.seq)return old||a;
  if(previous?.referenceVersion!==246||!p||!h||h.seq!==p.seq+1||!Number.isFinite(p.minute_epoch)||!Number.isFinite(h.minute_epoch)||h.minute_epoch<p.minute_epoch||h.minute_epoch-p.minute_epoch>120||!t||!Array.isArray(t.a)||t.seq>p.seq||t.seq+t.a.length-1!==h.seq||t.a[p.seq-t.seq]!==p.number||t.a.at(-1)!==h.number)return a;
@@ -43,5 +43,29 @@ export function auditReference246(previous,result){
  const entry={source:p.seq,actual:h.number,expectedColor:ref.target,expectedNumber:ref.number,color:color246(h.number)===ref.target,number:ref.number===null?null:h.number===ref.number};
  a.color.n++;a.color.hit+=+entry.color;
  if(entry.number!==null){a.number.n++;a.number.hit+=+entry.number;}
+ const methodId=ref.model?.methodId;
+ if(Number.isInteger(methodId)&&methodId>=0&&methodId<1000){
+  const m=a.methods[methodId]||{color:blank(),number:blank()};
+  const by={color:{...m.color},number:{...m.number}};
+  by.color.n++;by.color.hit+=+entry.color;
+  if(entry.number!==null){by.number.n++;by.number.hit+=+entry.number;}
+  a.methods[methodId]=by;entry.method=String(ref.method||'').slice(0,100);
+ }
  a.last=entry;a.recent.push(entry);return a;
+}
+
+// Separate prospective feedback for the unified number inside the selected
+// color. Used only to withdraw unsupported validation, never to boost odds.
+export function feedbackReference247(learner,audit){
+ if(!learner)return learner;
+ const upper=(k,n)=>{const z=2.576,p=k/n,d=1+z*z/n;return (p+z*z/(2*n)+z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n)))/d;};
+ const out={...learner};
+ for(const [kind,base] of [['color',7/15],['number',1/15]]){
+  const v=learner[kind],m=audit?.methods?.[v?.methodId]?.[kind];
+  // The historic global number is not the same objective; only use feedback
+  // for its validation if the selected number is also the global candidate.
+  if(kind==='number'&&v?.target!==null){const ref=colorReference246({head:{number:learner.color?.sequence?.at(-1)},learner243:learner});if(ref?.number!==v?.target)continue;}
+  if(v?.validated&&m?.n>=100&&upper(m.hit,m.n)<base)out[kind]={...v,validated:false,prospectiveBlocked:true};
+ }
+ return out;
 }

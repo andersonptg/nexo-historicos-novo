@@ -41,6 +41,8 @@ import {brancoVipAdmin,openToken as generatorBlitzWhiteToken213} from './branco-
 import {openToken as generatorBrabetWhiteToken213} from './brabet-branco.js';
 import {admin214} from './nexo-gerador-telegram-v214.js';
 import {requestMonitor241} from './nexo-monitor-shared-v241.js';
+import {galeText248,finishGale248,finishMain248,confirmedGale248} from './nexo-gale-v248.js';
+import {format247,close247,originalTarget247} from './nexo-adaptativo-v247.js';
 import {livePanel245,entryDetails245,admitGroup245,completeGroup245,groupCycles245} from './nexo-auto-painel-v245.js';
 import {crashAdmin} from './crash-v2.js';
 import {cloudAdmin} from './nexo-cloud-v5.js';
@@ -181,9 +183,9 @@ async function webhookSecret(env){if(typeof env.NEXO_TELEGRAM_WEBHOOK_SECRET==='
  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',UTF.encode('nexo-v4-webhook:'+env.NEXO_BOT_ENCRYPTION_KEY)));
  return [...digest].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
-async function tgUsing(token,method,body){
+async function tgUsing(token,method,body,timeoutMs=12000){
  if(!/^\d{5,15}:[A-Za-z0-9_-]{20,}$/.test(token||''))throw Error('Token Telegram invalido');
- const res=await fetch('https://api.telegram.org/bot'+token+'/'+method,{method:'POST',body:body instanceof FormData?body:JSON.stringify(body),headers:body instanceof FormData?{}:{'Content-Type':'application/json'},signal:AbortSignal.timeout(12000)});
+ const res=await fetch('https://api.telegram.org/bot'+token+'/'+method,{method:'POST',body:body instanceof FormData?body:JSON.stringify(body),headers:body instanceof FormData?{}:{'Content-Type':'application/json'},signal:AbortSignal.timeout(timeoutMs)});
  const data=await res.json();if(!res.ok||!data.ok){const err=Error('Telegram '+method+': '+String(data.description||res.status).slice(0,120));if(method==='sendPhoto'&&res.status===429&&data.ok===false&&data.error_code===429)err.captureRetryAfter=Math.max(5,Math.min(1800,Number(data.parameters?.retry_after)||10));throw err;}return data.result;
 }
 async function tg(env,method,body){return tgUsing(await botToken(env),method,body)}
@@ -646,7 +648,7 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   const v26TelegramStart=Date.now(); // NEXO V26.4 TELEMETRIA
   let v26TelegramMs=0;
   try{
-   result=await tgUsing(deliveryToken,method,body);
+   result=await tgUsing(deliveryToken,method,body,evt.panel248&&evt.expiresAtMs?Math.max(1,Math.min(12000,Math.floor(evt.expiresAtMs-Date.now()))):12000);
    v26TelegramMs=Date.now()-v26TelegramStart;
    console.log('NEXO V26.4 HTTP',JSON.stringify({type:evt.type,stage,private:!!group.private,ms:v26TelegramMs,ok:true}));
   }
@@ -663,13 +665,59 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   // A mensagem passou pelo Telegram: persistir ID antes do passo seguinte.
   if(evt.type==='attention'&&result?.message_id)await rememberAttentionMessage(env,evt,group.id,Number(result.message_id));
   if(tracked){
-   progress.confirmed[stage]={messageId:result?.message_id||null,at:now()};
+   progress.confirmed[stage]={messageId:result?.message_id||(['panel-edit247','main-final248','gale-final248'].includes(stage)?body.message_id:null)||null,at:now()};
    progress.inFlight=null;progress.updatedAt=now();
    await putDoc(env,stageKey,progress);
   }
   const v26StageMs=Date.now()-v26StageStart; // NEXO V26.4 TELEMETRIA
   console.log('NEXO V26.4 ETAPA',JSON.stringify({type:evt.type,stage,private:!!group.private,totalMs:v26StageMs,telegramMs:v26TelegramMs,outrasOperacoesMs:Math.max(0,v26StageMs-v26TelegramMs)}));
  };
+ // V248: a separate Gale balloon; the principal is edited only after
+ // settlement. Do not settle or advance a group with an unconfirmed Gale.
+ if(tracked&&evt.panel248&&evt.stat207EntryId){
+  const botId=String(deliveryToken).split(':',1)[0],entryId=evt.stat207EntryId;
+  const [original,originalEvent]=await Promise.all([getDoc(env,v11StageKey({id:entryId},group.id),null),getDoc(env,eventKey(entryId),null)]);
+  const mainId=Number(original?.confirmed?.text?.messageId);
+  if(!original?.completed||original.entryBotV103!==botId||!Number.isSafeInteger(mainId)||mainId<=0||original.eventId!==entryId||String(original.chatId)!==String(group.id)||!originalEvent?.panel248||originalEvent.runSession!==evt.runSession)throw Error('V248: entrada original não confirmada.');
+  const isGale=['gale1','gale2'].includes(evt.type),step=evt.panel248Step;
+  let previousId=null;
+  const previousStep=isGale?step-1:step;
+  if(previousStep>0){
+   const prior=evt.panel248Previous;
+   if(!prior)throw Error('V248: Gale anterior não identificado; revisão necessária.');
+   const [previous,previousEvent]=await Promise.all([getDoc(env,v11StageKey({id:prior},group.id),null),getDoc(env,eventKey(prior),null)]);
+   previousId=confirmedGale248({event:previousEvent,progress:previous,entryId,chatId:group.id,botId,session:evt.runSession,step:previousStep});
+   if(!previousId||previousId===mainId)throw Error('V248: Gale anterior não confirmado neste grupo.');
+  }
+  if(isGale){
+   await deliver('gale-text248','sendMessage',{chat_id:group.id,text:evt.panel248Gale,disable_web_page_preview:true});
+   const newId=Number(progress.confirmed?.['gale-text248']?.messageId);
+   if(!Number.isSafeInteger(newId)||newId<=0||newId===mainId||newId===previousId)throw Error('V248: nova mensagem de Gale sem ID válido.');
+   progress.galeBot248=botId;
+   await putDoc(env,stageKey,progress);
+   // Cleanup is best-effort and strictly after the complete replacement
+   // text is confirmed. It never targets the entry, links or other chats.
+   if(previousId&&!progress.cleanup248){
+    const mode=await getDoc(env,K.settings,settingsDefault);
+    if(enabled206(mode,true)&&mode.runSession===evt.runSession&&!v22ExpiredEvent(evt)){
+     try{await tgUsing(deliveryToken,'deleteMessage',{chat_id:group.id,message_id:previousId},Math.max(1,Math.min(1200,evt.expiresAtMs?Math.floor(evt.expiresAtMs-Date.now()):1200)));progress.cleanup248='deleted';}
+     catch{progress.cleanup248='not-confirmed';console.warn('V248: Gale antigo não excluído; mantido para revisão.');}
+     await putDoc(env,stageKey,progress);
+    }
+   }
+  }else{
+   if(previousId)await deliver('gale-final248','editMessageText',{chat_id:group.id,message_id:previousId,text:evt.panel248Gale,disable_web_page_preview:true});
+   await deliver('main-final248','editMessageText',{chat_id:group.id,message_id:mainId,text:finishMain248(originalEvent.message,evt.panel248Outcome,evt.type),disable_web_page_preview:true});
+  }
+ }
+ // V247: edit only the exact text ID confirmed for this chat and this bot.
+ // Entry remains one text message; terminal stickers and optional links stay separate.
+ if(tracked&&evt.panel247Edit){
+  const original=await getDoc(env,v11StageKey({id:evt.stat207EntryId},group.id),null);
+  const messageId=Number(original?.confirmed?.text?.messageId);
+  if(!original?.completed||original.entryBotV103!==String(deliveryToken).split(':',1)[0]||!Number.isSafeInteger(messageId)||messageId<=0)throw Error('V247: mensagem original não confirmada para edição.');
+  await deliver('panel-edit247','editMessageText',{chat_id:group.id,message_id:messageId,text:evt.panel247Edit,disable_web_page_preview:true});
+ }
  // V101: update only the dedicated result bar, never the original entry or result sticker.
  let barHandledV101=false;
  let pinnedHistoryV108=false; // NEXO_HISTORICO_UNICO_V108
@@ -696,7 +744,7 @@ async function transmit(env,group,evt,sharedToken='',identity=null){
   }catch(e){console.warn('V101 barra: falha isolada');barHandledV101=isGale;}
  }
  // V12: somente UMA forma de mensagem por evento: TEXTO OU STICKER OU GIF.
- if(!suppressEntryV102&&!barHandledV101&&evt.message&&!['sticker','gif'].includes(evt.media?.type))await deliver('text','sendMessage',{chat_id:group.id,text:evt.message,disable_web_page_preview:true});
+ if(!evt.panel247EditOnly&&!suppressEntryV102&&!barHandledV101&&evt.message&&!['sticker','gif'].includes(evt.media?.type))await deliver('text','sendMessage',{chat_id:group.id,text:evt.message,disable_web_page_preview:true});
  const m=evt.media;
  if(evt.panel245Notice)await deliver('panel-notice','sendMessage',{chat_id:group.id,text:evt.panel245Notice,disable_web_page_preview:true});
  if(!suppressEntryV102&&(m?.type==='sticker'||m?.type==='gif')){
@@ -841,7 +889,7 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
  const savedText=casaModel?casaModel.text:globalSaved?template.text:(strategy.messages?.[type]||'');
  const message=String(savedText||'').trim()?savedText:defaultSignalText(key);
  const media=casaModel?{type:casaModel.type,assetId:casaModel.assetId}:globalSaved?{type:template.type,assetId:template.assetId}:(strategy.media?.[type]||{type:'text'});
- const evt={...(strategy.id===STAT_ID?{stat206:true,stat207:true,stat208:true,...(strategy.stat206Forecast?.policy==='panel-v245'?{panel245:true}:{}),...(entryRoundId?{stat207EntryId:STAT_ID+'_'+entryRoundId+'_entry_'+strategy.target}:{})}:{}),runSession:settings.runSession||'',id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
+ const evt={...(strategy.id===STAT_ID?{stat206:true,stat207:true,stat208:true,...(strategy.stat206Forecast?.policy==='panel-v245'?{panel245:true}:{}),...(entryRoundId?{stat207EntryId:STAT_ID+'_'+entryRoundId+'_entry_'+originalTarget247(strategy.stat206Forecast||strategy)}:{})}:{}),runSession:settings.runSession||'',id:strategy.id+'_'+r.id+'_'+type,seq:r.seq,strategyId:strategy.id,strategyName:strategy.name,type,gameId:strategy.gameId,roundId:r.id,number:r.number,color:r.color,minute_epoch:r.minute_epoch,at:now(),expiresAtMs:deadlineAtMs||0,message:formatMessage(message,r,strategy,step),media,showStoneBeforeMedia:strategy.showStoneBeforeMedia};
   const galeLineV99=galeTextV99(evt.gameId,global.galeFormat,type,galeStones);
   if(galeLineV99!==null){evt.message=galeLineV99;evt.media={type:'text',assetId:''};evt.showStoneBeforeMedia=false;}
   if(evt.gameId==='blitz-double'&&global.galeFormat==='stones'&&entryRoundId&&Array.isArray(galeStones)&&galeStones.length){
@@ -882,13 +930,53 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
    const stoneTemplate=String(sc.text||'🎲 Pedra sorteada: {pedra}').slice(0,400).replace(/\{quadrado(?:_espaco)?\}/g,'{pedra}');
    evt.stoneAfter=formatMessage(stoneTemplate,r,strategy,step);
   }
+  // V247: only automatic Cores. Preserve manually configured color template,
+  // links and terminal media; do not send a second Gale message.
+  const adaptive=strategy.id===STAT_ID&&strategy.stat206Forecast?.adaptive247===true;
+  if(adaptive){
+   const f=strategy.stat206Forecast,o=strategy.stat207Options||options207(settings);
+   evt.panel247=true;
+   if(f.record247)evt.panel247Audit=f.record247;
+   delete evt.historyBarV101;
+   if(['entry_red','entry_black'].includes(type)){
+    const base=!globalSaved&&type==='entry_red'?message.replace('VERMELHO 🔴','LARANJA 🟠'):message;
+    evt.message=format247(formatMessage(base,r,strategy,0),f,o,0);
+    // Optional details stay separate, and are not repeated on Gale.
+    const extras=entryDetails245(f,{...o,showNextNumber:false}).slice(1);
+    const after=global?.afterPattern||{enabled:true,text:V12_2_AFTER_PATTERN_DEFAULT};
+    evt.afterPattern=[after.enabled!==false&&o.showAfterPattern!==false?formatMessage(String(after.text||V12_2_AFTER_PATTERN_DEFAULT).slice(0,400),r,strategy,0):'',...extras].filter(Boolean).join('\n');
+    evt.media={type:'text',assetId:''};delete evt.panel245Notice;evt.hideMainEntryV102=false;
+   }else if(['gale1','gale2'].includes(type)){
+    const entryType='entry_'+f.target,t=global?.templates?.[entryType];
+    const base=t?.saved&&String(t.text||'').trim()?t.text:defaultSignalText(entryType).replace('VERMELHO 🔴','LARANJA 🟠');
+    evt.panel247Edit=format247(formatMessage(base,r,strategy,step),f,o,step);
+    evt.panel247EditOnly=true;evt.message='';evt.media={type:'text',assetId:''};
+   }else if(['win_black','win_red','win_white','red','cancel247'].includes(type)){
+    evt.panel247Edit=close247(f,r,type);
+    if(f.cancelled247){evt.panel247EditOnly=true;evt.message='';evt.media={type:'text',assetId:''};delete evt.stoneAfter;evt.panel247Cancelled=true;}
+   }
+  }
+  // V248: V247-format entries remain compact. Gales are sent separately;
+  // preserve the original entry and its actual target until final edit.
+  if(adaptive&&strategy.stat206Forecast.gale248===true){
+   const f=strategy.stat206Forecast,o=strategy.stat207Options||options207(settings);
+   evt.panel248=true;
+   if(['gale1','gale2'].includes(type)){
+    evt.panel248Step=f.step;evt.panel248Previous=f.previousGale248||null;evt.panel248Gale=galeText248(f,o);
+    delete evt.panel247Edit;evt.panel247EditOnly=true;
+   }else if(['win_black','win_red','win_white','red','cancel247'].includes(type)){
+    evt.panel248Step=f.step||0;evt.panel248Previous=f.galeEvent248||null;evt.panel248Gale=finishGale248(f,type);
+    evt.panel248Outcome={step:f.step||0,records247:f.records247||[],cancelled247:!!f.cancelled247};
+    delete evt.panel247Edit;
+   }
+  }
   // NEXO Blitz V5.1: mensagem de entrada sem rodape automatico est N.
  await putDoc(env,eventKey(evt.id),evt);
  const v26EventSavedAt=Date.now(); // NEXO V26.4 TELEMETRIA
  if(type==='attention'&&settings.botEnabled)await beginAttention(env,evt);
  await dispatch(env,settings,evt);
  // NEXO_COLORS_CAPTURE_V2: apenas fila de registros encerrados; nenhuma captura nesta execução.
- if(settings.botEnabled&&(strategy.id!==STAT_ID||strategy.stat207Options?.showCapture!==false)&&evt.gameId==='blitz-double'&&['win_black','win_red','win_white','red'].includes(evt.type)){try{const captureEvent={...evt,entryRoundId};if(await queueCapture(env,captureEvent)){if(typeof onCaptureQueued==='function')onCaptureQueued(captureEvent);}}catch(e){console.warn('Fila Cores: falha isolada');}}
+ if(!evt.panel247Cancelled&&settings.botEnabled&&(strategy.id!==STAT_ID||strategy.stat207Options?.showCapture!==false)&&evt.gameId==='blitz-double'&&['win_black','win_red','win_white','red'].includes(evt.type)){try{const captureEvent={...evt,entryRoundId};if(await queueCapture(env,captureEvent)){if(typeof onCaptureQueued==='function')onCaptureQueued(captureEvent);}}catch(e){console.warn('Fila Cores: falha isolada');}}
  console.log('NEXO V26.4 EVENTO',JSON.stringify({type,seq:r.seq,totalMs:Date.now()-v26FireStart,preDespachoMs:v26EventSavedAt-v26FireStart,despachoMs:Date.now()-v26EventSavedAt}));
 }
 // NEXO_V163_CASAS: configuração exclusiva; nunca grava catálogo legado.
@@ -1400,7 +1488,7 @@ export async function routeAdmin(req,env,url,coordStorage206=null){
   if(!b||!['on','off','rebuild','configure'].includes(b.action)||b.confirm!==true)return err('Confirme a ação.',400);
   if(b.action==='configure'){
    if(!validOptions207(b.options))return err('Opções inválidas: Gale 0–2 e campos de exibição.',400);
-   const next={...st,stat207Options:options207({stat207Options:b.options}),updatedAt:now()};
+   const next={...st,stat207Options:options207({stat207Options:b.options}),stat247NumberConfigured:true,updatedAt:now()};
    await putDoc(env,K.settings,next);
    // An open cycle has its own immutable options snapshot.
    return json({ok:true,...status206(index,next,true)});
@@ -1412,7 +1500,7 @@ export async function routeAdmin(req,env,url,coordStorage206=null){
   if(b.action==='rebuild'){
    if(mode206(st)==='stat')return err('Desligue o motor estatístico para reconstruir o índice.',409);
    if(index)cancel206(index);
-   const next=newIndex206();if(index){next.stats=index.stats;next.audit211=index.audit211||null;next.audit214=index.audit214||null;next.cycles=index.cycles;next.priorStats=index.priorStats;next.priorStats207=index.priorStats207;next.lastEntrySeq=index.lastEntrySeq||0;next.lastCloseSeq=index.lastCloseSeq||0;}await save206(coordStorage206,next);
+   const next=newIndex206();if(index){next.stats=index.stats;next.audit211=index.audit211||null;next.audit214=index.audit214||null;next.audit247=index.audit247||null;next.cycles=index.cycles;next.priorStats=index.priorStats;next.priorStats207=index.priorStats207;next.lastEntrySeq=index.lastEntrySeq||0;next.lastCloseSeq=index.lastCloseSeq||0;}await save206(coordStorage206,next);
    return json({ok:true,...status206(next,st,true)});
   }
   if(mode206(st)==='stat')return json({ok:true,...status206(index,st,true)});
@@ -2121,7 +2209,7 @@ export async function stat206Job(env,storage,game,rows,deadline,diagnostics,catc
   const o=f.options||options207(st);
   const strategy={id:STAT_ID,name:'NEXO Estatístico',gameId:game.id,target:f.target,maxGale:o.maxGale,showAfterPattern:o.showAfterPattern,showStoneAfter:o.showStoneAfter,stat206Forecast:f,stat207Options:o};
   await fireEvent(env,cfg,strategy,r,type,f.step||0,expires,null,null,type.startsWith('entry_')?null:f.roundId,diagnostics?.onCaptureQueued,f.galeStones||null);
- },Number(st.stat206Baseline||0),catchup,async(head,limit)=>{const groups=await getDoc(env,K.groups,[]);const gate=await groupCycles245(env.R2,groups,st.runSession,null);return gate.groups>gate.open?requestMonitor241(env,head,limit,6500):null;},preparedState);
+ },Number(st.stat206Baseline||0),catchup,async(head,limit,during=false)=>{if(during)return requestMonitor241(env,head,limit,6500);const groups=await getDoc(env,K.groups,[]);const gate=await groupCycles245(env.R2,groups,st.runSession,null);return gate.groups>gate.open?requestMonitor241(env,head,limit,6500):null;},preparedState,true,true);
  return true;
 }
 export async function stat206Maintenance(env,storage){

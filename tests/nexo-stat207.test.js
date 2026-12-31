@@ -111,13 +111,13 @@ test('long-color and number search performance is bounded by corpus size, no max
  const s={...newCorpus207(),lastSeq:70000};for(let i=0;i<70000;i++)append207(s,(i*7+Math.floor(i/37))%15);
  const f=forecast207(s);assert.equal(f.methods.length,4);assert.ok(f.methods.some(m=>m.observedLength>100));assert.ok(f.sequence.length<=33);
 });
-test('V245 dashboard and Telegram delivery: actual entry, Gale and WIN with optional information disabled',async()=>{
+test('V248 dashboard and Telegram delivery: separate Gale and terminal edits',async()=>{
  const {stat206Job}=await import('../worker/src/adm.js');
  const st=storage(),s=newIndex206(),nums=[];
  validatedFixture214(s,nums,row,now);await save206(st,s);
  const docs=new Map(),group='-1001234567890',settings='nexo-v3/admin/settings.json';
  const opts={...options207({}),maxGale:1,showAfterPattern:false,showProbability:false,showDetails:false,showStoneAfter:false,showRegistration:false,showHistoryLink:false,showCapture:false};
- docs.set(settings,{runSession:'stat-session',runStartedAt:now-20,botEnabled:false,stat206Enabled:true,privateOnly:true,stat207Options:opts});
+ docs.set(settings,{runSession:'stat-session',runStartedAt:now-20,botEnabled:false,stat206Enabled:true,privateOnly:true,stat207Options:opts,stat247NumberConfigured:true});
  docs.set('nexo-v3/telegram/groups.json',[{id:group,selected:true,admin:true}]);
  docs.set('nexo-v3/telegram/owner.json',{id:'123456789'});
  docs.set('nexo-v3/admin/global-signals.json',{sendMainEntryV102:false,templates:{}});
@@ -136,7 +136,7 @@ test('V245 dashboard and Telegram delivery: actual entry, Gale and WIN with opti
   let seq=nums.length;let latest=[];
   async function go(n){const r=row(++seq,n);observe206(s,r);latest=[r,...latest];docs.set(prefix+'latest.json',{items:latest});
    const numbers=[.06,.07,.07,.07,.13,.07,.07,.07,.06,.06,.06,.06,.06,.06,.03];
-   // Change the leader mid-cycle. Telegram must ignore it until settlement.
+   // Change the leader mid-cycle. Telegram must send a separate Gale message.
    const target=n===12||n===8?1:0;
    if(target===1){for(let i=1;i<=7;i++){const tmp=numbers[i];numbers[i]=numbers[i+7];numbers[i+7]=tmp;}}
    const colors=[numbers.slice(1,8).reduce((a,b)=>a+b,0),numbers.slice(8).reduce((a,b)=>a+b,0),numbers[0]];
@@ -144,15 +144,21 @@ test('V245 dashboard and Telegram delivery: actual entry, Gale and WIN with opti
    assert.equal(await stat206Job(env,st,{id:'blitz-double'},[r],Date.now()+10000,null),true);}
   await go(0);await go(12);await go(4);
   const events=[...docs.entries()].filter(([k])=>k.startsWith('nexo-v3/events/')).map(([,v])=>v);
-  assert.deepEqual(events.map(e=>e.type),['entry_red','gale1','win_red']);assert.ok(events.every(e=>e.stat207));
-  assert.equal(events[0].afterPattern,'');assert.match(events[0].message,/sem vantagem validada/);assert.doesNotMatch(events[0].message,/Número mais observado/);assert.equal(events[0].hideMainEntryV102,false);assert.equal(events[0].registration,undefined);assert.equal(events[0].historyLink168,undefined);
+  assert.deepEqual(events.map(e=>e.type),['entry_red','gale1','red']);assert.ok(events.every(e=>e.stat207));
+  assert.equal(events[0].afterPattern,'');assert.match(events[0].message,/Estimativa histórica, sem garantia/);assert.doesNotMatch(events[0].message,/Número mais observado/);assert.equal(events[0].hideMainEntryV102,false);assert.equal(events[0].registration,undefined);assert.equal(events[0].historyLink168,undefined);
   assert.equal(events[2].stoneAfter,undefined);
-  assert.equal(calls.filter(c=>c.method==='sendMessage').length,3);assert.ok(calls.filter(c=>c.method==='sendMessage').every(c=>c.args.chat_id===group));
+  assert.equal(calls.filter(c=>c.method==='sendMessage').length,3);
+  const edits=calls.filter(c=>c.method==='editMessageText');assert.equal(edits.length,2);
+  assert.equal(edits[0].args.message_id,902);assert.equal(edits[1].args.message_id,901);
+  assert.match(edits[0].args.text,/GALE 1/);assert.match(edits[0].args.text,/RED/);assert.match(edits[1].args.text,/RED · Gale 1/);
+  const gale=calls.find(c=>c.method==='sendMessage'&&c.args.text.startsWith('GALE 1'));assert.match(gale.args.text,/PRETO/);assert.match(gale.args.text,/⚫ \| ⏳/);
+  assert.equal(events[1].stat207EntryId,events[0].id);assert.equal(events[2].stat207EntryId,events[0].id);
+  assert.equal(events[1].panel247Audit.expectedColor,'red');assert.equal(events[2].panel247Audit.expectedColor,'black');assert.ok(calls.filter(c=>c.method==='sendMessage').every(c=>c.args.chat_id===group));
   assert.equal(docs.get(settings).botEnabled,false);assert.equal(docs.get(settings).stat206Enabled,true);
   docs.get(settings).stat207Options={...opts,showNextNumber:true};
   await go(8);
-  const next=[...docs.values()].find(x=>x.type==='entry_black'&&x.stat206);assert.ok(next);assert.match(next.afterPattern,/⚫11 · 13,00%/);
-  assert.ok(calls.some(c=>c.method==='sendMessage'&&c.args.chat_id===group&&c.args.text.includes('⚫11 · 13,00%')));
+  const next=[...docs.values()].find(x=>x.type==='entry_black'&&x.stat206);assert.ok(next);assert.match(next.message,/⚫ 11 · 13,0%/);
+  assert.ok(calls.some(c=>c.method==='sendMessage'&&c.args.chat_id===group&&c.args.text.includes('⚫ 11 · 13,0%')));
  }finally{globalThis.fetch=old;}
 });
 test('configuration route is authenticated, validates fields, and keeps manual/stat mode untouched',async()=>{

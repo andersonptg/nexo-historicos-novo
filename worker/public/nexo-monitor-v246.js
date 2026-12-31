@@ -101,11 +101,11 @@ if(panel&&history){
   const week=w.weekly,prior=week.sameDay,current=week.current.at(-1);
   put('weekly','Branco · '+time(local240(r.head.minute_epoch).minute)+' · semana anterior: '+(prior?prior.exact+' branco(s) / '+prior.recorded+' pedras':'sem dados')+' · hoje: '+(current?.exact??0)+' branco(s) / '+(current?.recorded??0)+' pedras');
   put('weekly-detail','Mesmo dia da semana: '+week.exactDays+'/'+week.comparableDays+' datas com branco no minuto exato. Margem ±1 min · '+week.repeatPairs+' pares de datas repetidas.');
-  const a=r.audit246,prev=a?.last,priorAudit=r.audit243;
+  const a=r.audit246,prev=a?.last,priorAudit=r.audit243,byMethod=a?.methods?.[r.learner243?.color?.methodId];
   const metric=k=>k?.n?fmt(k.hit)+'/'+fmt(k.n)+' ('+observed(k)+')':'—';
-  put('audit','Cores ao vivo V246 · cor '+metric(a?.color)+' · número da cor '+metric(a?.number));
-  el('nx246-audit-prior').textContent='Conferências V243 preservadas · cor '+metric(priorAudit?.color)+' · número geral (não restrito à cor) '+metric(priorAudit?.number)+' · branco '+metric(priorAudit?.white);
-  put('audit-recent',a?.recent?.length?a.recent.slice(-8).reverse().map(x=>'#'+x.source+' → '+x.actual+' · cor '+names[x.expectedColor]+(x.color?' ✓':' ×')+' · número da cor '+(x.expectedNumber===null?'—':x.expectedNumber+(x.number?' ✓':' ×'))).join('\n'):'Aguardando conferências da referência unificada V246.');
+  put('audit','Conferência ao vivo · cor '+metric(a?.color)+' · número da cor '+metric(a?.number));
+  el('nx246-audit-prior').textContent='Conferências V243 preservadas · cor '+metric(priorAudit?.color)+' · número geral (não restrito à cor) '+metric(priorAudit?.number)+' · branco '+metric(priorAudit?.white)+(byMethod?' · Método atual: cor '+metric(byMethod.color)+' · número '+metric(byMethod.number):'');
+  put('audit-recent',a?.recent?.length?a.recent.slice(-8).reverse().map(x=>'#'+x.source+' → '+x.actual+' · cor '+names[x.expectedColor]+(x.color?' ✓':' ×')+' · número da cor '+(x.expectedNumber===null?'—':x.expectedNumber+(x.number?' ✓':' ×'))+(x.method?' · '+x.method:'')).join('\n'):'Aguardando conferências da referência unificada V246.');
   if(prev){mark('Rodada conferida','done');put('marker-info','Cores · saiu '+prev.actual+' · cor '+names[prev.expectedColor]+(prev.color?' ✓':' ×')+' · número '+(prev.expectedNumber===null?'—':prev.expectedNumber+(prev.number?' ✓':' ×')));}
   else{mark('Nova análise','idle');put('marker-info','Aguardando primeira conferência V246.');}
 
