@@ -1,7 +1,7 @@
 import {color240,headKey240,fresh240,validHead240,local240} from './nexo-monitor-core-v241.js?v=241';
 import {createSlot246} from './nexo-next-slot-v246.js?v=246';
-import {projectContext250,referenceContext250} from './nexo-context-v250.js?v=250';
-import {projectCores249} from './nexo-cores-v249.js?v=249';
+import {projectContext250,referenceContext250} from './nexo-context-v250.js?v=251';
+import {projectCores249} from './nexo-cores-v249.js?v=251';
 import {reference246,distribution246} from './nexo-reference-v246.js?v=246';
 const el=id=>document.getElementById(id),panel=el('nx240'),history=el('n67-history');
 if(panel&&history){
@@ -39,7 +39,7 @@ if(panel&&history){
  }
  function observed(k){return k?.n?pct(k.hit,k.n):'—';}
  const chartColors=el('nx243-colors'),chartNumbers=el('nx243-numbers');
- const isContext250=d=>typeof d?.method==='string'&&d.method.startsWith('Contexto V250');
+ const isContext250=d=>typeof d?.method==='string'&&/^Contexto V25[01]/.test(d.method);
  const fmtP=p=>Number.isFinite(p)?pct(p,1):'—';
  const colorPct=p=>Number.isFinite(p)?(p*100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%':'—';
  function clearChart(){
@@ -70,7 +70,7 @@ if(panel&&history){
   el('nx246-leader-label').textContent=ref?.window?'Número 0 · próxima rodada':'Número da cor · próxima rodada';
   el('nx244-leader-name').textContent=k!==null?String(k)+' · '+names[ref.target]:ref?'Sem líder único':valid?'Sem referência':'Sem estimativa';
   el('nx244-leader-pct').textContent=k!==null?colorPct(ref.numberEstimate):'—';el('nx244-leader-bar').style.width=(k!==null?100*ref.numberEstimate:0)+'%';
-  el('nx244-leader-note').textContent=!ref?'Nenhum número indicado nesta rodada':ref.window?'Janela observada, não é previsão certa':ref.number===null?'Empate entre números da cor':ref.numberValidated?'Número com evidência histórica':'Sem vantagem validada · próxima rodada';
+  el('nx244-leader-note').textContent=!ref?'Nenhum número indicado nesta rodada':ref.window?'Janela observada, não é previsão certa':ref.number===null?'Empate entre números da cor':ref.numberValidated?'Número com evidência histórica':ref.weakNumber?'Números muito próximos · referência descritiva':'Sem vantagem validada · próxima rodada';
   const b=r.boundary244,w=b?.window,rule=w?.rule||b?.eleven,obs=rule?.observed,rem=w?.remaining,rate=w?rem?.rate:obs?.n?obs.hits[2]/obs.n:null;
   el('nx244-white').dataset.active=w?'1':'0';
   el('nx244-white-label').textContent=w?'Branco · janela '+(w.elapsed+1)+' de 3':'Branco · até 3 após o 11';
@@ -104,7 +104,7 @@ if(panel&&history){
   put('number',ref?.number!==null&&ref?.number!==undefined?String(ref.number)+' · '+colorPct(ref.numberEstimate):'—');
   put('number-method',ref?.number!==null&&ref?.number!==undefined?(ref.numberValidated?'Evidência histórica, não garantia':'Da mesma cor · sem vantagem validada'):'Sem líder numérico único');
   put('sample',contextView?(fmt(context.rows)+' transições observadas · '+context.evidence.length+' famílias · '+context.evidence.map(x=>x.method+' ('+fmt(x.support)+')').join(' | ')):v?fmt(v.test?.n||0)+' ocorrências no critério · '+learn.methods+' métodos · '+learn.trainingDays+' dias de treino / '+learn.testDays+' de teste':ref?.window?'Janela histórica independente da próxima rodada':'Aguardando histórico suficiente para treino e teste');
-  put('validation',!whiteMode?(model?.ready?'Modelo validado · evidência histórica e ao vivo; não é garantia':contextView?(context.state==='sem-lider-claro'?'V250 · diferença pequena, sem líder claro':context.state==='sem-contexto'?'V250 · sem contexto suficiente':'V250 · frequência contextual, sem vantagem validada'):model?.historicalEligible?'Validação ao vivo ('+(model.prospective?.color?.n||0)+'/100 mínimos) · sem envio':'Sem vantagem validada'):ref?.window?'Observação de branco em até 3 casas; não é certeza.':v?.prospectiveBlocked?'Método suspenso · desempenho ao vivo abaixo da referência':ref?.validated?'Vantagem retrospectiva · não é garantia':'Sem vantagem validada · referência descritiva');
+  put('validation',!whiteMode?(model?.ready?'Modelo validado · evidência histórica e ao vivo; não é garantia':contextView?(context.state==='sem-lider-claro'?'Empate real ou líder branco · Cores sem referência única':context.state==='sem-contexto'?'Sem contexto suficiente':context.state==='referencia-proxima'?'V251 · diferença '+(100*context.marginColor).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' p.p. entre cores · sem vantagem validada':'V251 · frequência contextual, sem vantagem validada'):model?.historicalEligible?'Validação ao vivo ('+(model.prospective?.color?.n||0)+'/100 mínimos) · sem envio':'Sem vantagem validada'):ref?.window?'Observação de branco em até 3 casas; não é certeza.':v?.prospectiveBlocked?'Método suspenso · desempenho ao vivo abaixo da referência':ref?.validated?'Vantagem retrospectiva · não é garantia':'Sem vantagem validada · referência descritiva');
   const week=w.weekly,prior=week.sameDay,current=week.current.at(-1);
   put('weekly','Branco · '+time(local240(r.head.minute_epoch).minute)+' · semana anterior: '+(prior?prior.exact+' branco(s) / '+prior.recorded+' pedras':'sem dados')+' · hoje: '+(current?.exact??0)+' branco(s) / '+(current?.recorded??0)+' pedras');
   put('weekly-detail','Mesmo dia da semana: '+week.exactDays+'/'+week.comparableDays+' datas com branco no minuto exato. Margem ±1 min · '+week.repeatPairs+' pares de datas repetidas.');

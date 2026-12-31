@@ -1,10 +1,11 @@
 const emoji=n=>n===0?'⚪':n<=7?'🟠':'⚫';
 const marks={red:'🟠',black:'⚫',white:'⚪'},names={red:'LARANJA',black:'PRETO',white:'BRANCO'};
-const percent=x=>Number.isFinite(x)?x.toFixed(1).replace('.',',')+'%':'—';
+const percent=(x,digits=1)=>Number.isFinite(x)?x.toFixed(digits).replace('.',',')+'%':'—';
 export function estimateText249(f){
- const p=(f.colors||[]).map(c=>marks[c.color]+' '+percent(c.percentage)).join(' | ');
+ const digits=f.descriptive250&&Number.isFinite(f.marginColor251)?2:1;
+ const p=(f.colors||[]).map(c=>marks[c.color]+' '+percent(c.percentage,digits)).join(' | ');
  const n=f.nextNumber;
- return ['📊 Estimativa · próxima rodada',p,n?'🎯 Número: '+emoji(n.number)+' '+n.number+' · '+percent(n.estimate*100)+(f.numberReady249?'':' (sem vantagem validada)'):'🎯 Número: sem líder único'].join('\n');
+ return ['📊 Estimativa · próxima rodada',p,n?'🎯 Número: '+emoji(n.number)+' '+n.number+' · '+percent(n.estimate*100,digits)+(f.numberReady249?'':' (sem vantagem validada)'):'🎯 Número: sem líder único',f.descriptive250&&Number.isFinite(f.marginColor251)?'Diferença de cores: '+(f.marginColor251*100).toFixed(2).replace('.',',')+' p.p.'+(f.weakColor251?' · próximas':''):null].filter(Boolean).join('\n');
 }
 export function galeText249(f){
  const seq=(f.records247||[]).map(x=>emoji(x.actual)+' '+x.actual).join(' | ');

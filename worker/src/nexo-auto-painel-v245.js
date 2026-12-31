@@ -15,12 +15,12 @@ const fresh=(r,now=Date.now())=>!!r&&now/1000-r.minute_epoch<=150&&r.minute_epoc
 const json=(bucket,key)=>bucket.get(key).then(o=>o?o.json():null);
 export function forecastPanel245(snapshot,head,strict249=false,allowContext250=false){
  const official=strict249?projectCores249(snapshot?.result):snapshot?.result;
- const observed=!!(strict249&&allowContext250&&official?.cores249?.ready!==true&&snapshot?.contextVersion===250);
+ const observed=!!(strict249&&allowContext250&&official?.cores249?.ready!==true&&[250,251].includes(snapshot?.contextVersion));
  const r=observed?projectContext250(snapshot?.result):official,l=r?.learner243,v=l?.color,d=l?.distribution;
  if(snapshot?.version!==241||snapshot.modelVersion!==243||!valid(head)||!matches(r?.head,head)||r.head.game!=='blitz-double')return null;
  const ref=observed?referenceContext250(snapshot.result):colorReference246(r),dist=distribution246(d);if(!ref||!dist||strict249&&(snapshot.coresVersion!==249||!observed&&(r.cores249?.ready!==true||ref.validated!==true)))return null;
  const cs=dist.colors,seq=ref.sequence,nextNumber=ref.number===null?null:{number:ref.number,estimate:ref.numberEstimate};
- return {policy:'panel-v245',...(strict249?{cores249:true,descriptive250:observed,numberReady249:!observed&&r.cores249.numberReady===true}:{}),seq:head.seq,target:['red','black'][ref.target],sequence:seq.slice(),numberedSequence:seq.slice(),length:seq.length,method:'panel245',methodLabel:String(v.method||d.method||'Painel').slice(0,160),total:d.support,validationTotal:v.test?.n||0,agreeingDays:v.test?.days||0,testHit:v.test?.hit||0,validated:ref.validated,estimate:ref.estimate,colors:['red','black','white'].map((color,i)=>({color,percentage:100*cs[i]})),nextNumber};
+ return {policy:'panel-v245',...(strict249?{cores249:true,descriptive250:observed,marginColor251:ref.marginColor??null,weakColor251:!!ref.weakColor,weakNumber251:!!ref.weakNumber,numberReady249:!observed&&r.cores249.numberReady===true}:{}),seq:head.seq,target:['red','black'][ref.target],sequence:seq.slice(),numberedSequence:seq.slice(),length:seq.length,method:'panel245',methodLabel:String(v.method||d.method||'Painel').slice(0,160),total:d.support,validationTotal:v.test?.n||0,agreeingDays:v.test?.days||0,testHit:v.test?.hit||0,validated:ref.validated,estimate:ref.estimate,colors:['red','black','white'].map((color,i)=>({color,percentage:100*cs[i]})),nextNumber};
 }
 export function entryDetails245(f,o){
  const lines=[f.validated?'Referência do painel · evidência histórica, sem garantia.':'Referência histórica do painel · sem vantagem validada; não é previsão garantida.'];
@@ -65,7 +65,7 @@ export async function livePanel245(env,storage,settings,rows,deadline,send,basel
    const recheck=order((await json(env.R2,PREFIX+'latest.json'))?.items).at(-1);
    if(f&&matches(recheck,current)&&fresh(current)&&(!deadline||Date.now()<deadline-1000)){
     const p=s.pending;
-    Object.assign(p,{target:f.target,sequence:f.sequence,numberedSequence:f.numberedSequence,length:f.length,method:f.method,methodLabel:f.methodLabel,total:f.total,validationTotal:f.validationTotal,agreeingDays:f.agreeingDays,testHit:f.testHit,validated:f.validated,estimate:f.estimate,colors:f.colors,nextNumber:f.nextNumber,numberReady249:f.numberReady249,referenceSeq247:current.seq});
+    Object.assign(p,{target:f.target,sequence:f.sequence,numberedSequence:f.numberedSequence,length:f.length,method:f.method,methodLabel:f.methodLabel,total:f.total,validationTotal:f.validationTotal,agreeingDays:f.agreeingDays,testHit:f.testHit,validated:f.validated,estimate:f.estimate,colors:f.colors,nextNumber:f.nextNumber,numberReady249:f.numberReady249,marginColor251:f.marginColor251,weakColor251:f.weakColor251,weakNumber251:f.weakNumber251,referenceSeq247:current.seq});
     const previousGale248=p.galeEvent248||null;
     if(p.gale248)p.galeEvent248='stat206_'+current.id+'_'+outcome.type;
     outcome={...p,previousGale248,type:outcome.type,record247:outcome.record247};s.forecast={...p};
@@ -89,8 +89,8 @@ export async function livePanel245(env,storage,settings,rows,deadline,send,basel
   if(f&&matches(recheck,current)&&fresh(current)&&(!deadline||Date.now()<deadline-1000)){
    s.forecast=f;s.pending={...f,...(adaptive247?{adaptive247:true,entryTarget247:f.target,referenceSeq247:current.seq,...(gale248?{gale248:true}: {})}:{}),session:settings.runSession,minute_epoch:current.minute_epoch,roundId:current.id,step:0,options:{...(adaptive247?options247(settings):options207(settings))},galeStones:[],firstEvaluated:false};
    s.lastEntrySeq=current.seq;if(f.descriptive250)observationLedger250(s).stats.predictions++;else s.stats.predictions++;
-   s.signalStatus=f.descriptive250?'V250 · acompanhamento contextual (sem vantagem validada).':strict249?'V250 · análise validada; ciclo aberto.':adaptive247?'Referência do painel V247 · ciclo aberto; opções fixas, análise a cada Gale.':'Referência do painel V245 · ciclo aberto; cor e opções fixas.';
-  }else s.signalStatus=strict249?(settings.stat250Mode==='acompanhamento'?'V250 · aguardando contexto com líder claro.':'V250 · aguardando evidência histórica e confirmação ao vivo; sem sinal fraco.'):'Sem referência atual do painel (índice, empate ou rodada mudou). Não usa palpite antigo.';
+   s.signalStatus=f.descriptive250?'V251 · acompanhamento contextual (sem vantagem validada).':strict249?'V251 · análise validada; ciclo aberto.':adaptive247?'Referência do painel V247 · ciclo aberto; opções fixas, análise a cada Gale.':'Referência do painel V245 · ciclo aberto; cor e opções fixas.';
+  }else s.signalStatus=strict249?(settings.stat250Mode==='acompanhamento'?'V251 · aguardando referência contextual única.':'V250 · aguardando evidência histórica e confirmação ao vivo; sem sinal fraco.'):'Sem referência atual do painel (índice, empate ou rodada mudou). Não usa palpite antigo.';
  }else s.signalStatus='Aguardando uma nova rodada confirmada.';
  await save206(storage,s);
  if(!eligible||deadline&&Date.now()>=deadline)return;

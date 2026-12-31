@@ -4,7 +4,7 @@ import {maintain213,latest213,recent213} from './nexo-gerador-index-v213.js';
 import {analyze240,makeIndexDays241,headKey240,locate240} from '../public/nexo-monitor-core-v241.js';
 import {createLearner243,audit243,applyProspective243} from '../public/nexo-learner-v243.js';
 import {auditReference246,feedbackReference247} from '../public/nexo-reference-v246.js';
-import {createContext250,auditContext250,keys250,labels250,table250} from '../public/nexo-context-v250.js';
+import {createContext250,auditContext250,keys251,labels251,table250} from '../public/nexo-context-v250.js';
 import {createCores249,auditCores249,applyAudit249} from '../public/nexo-cores-v249.js';
 import {createBoundary244,advanceBoundary244} from '../public/nexo-boundary-v244.js';
 const ROOT='nexo-v241-monitor/',KEY=ROOT+'latest.json',INTERNAL='/v241/monitor-prepare';
@@ -29,7 +29,7 @@ export async function prepareMonitor241(req,env,st,{maintain=maintain213,latest=
  if(!recent213(h,now()))return response({ok:false,status:'stale'},409);
  if(b?.head&&!same(b.head,h))return response({ok:false,status:'head-changed'},409);
  const previous=await get(env,KEY);
- if(previous?.version===241&&previous.modelVersion===243&&previous.boundaryVersion===244&&previous.coresVersion===249&&previous.contextVersion===250&&same(previous.result?.head,h))return response({ok:true,...previous});
+ if(previous?.version===241&&previous.modelVersion===243&&previous.boundaryVersion===244&&previous.coresVersion===249&&previous.contextVersion===251&&same(previous.result?.head,h))return response({ok:true,...previous});
  // Initial indexing is batched and never blocks the main collector. A live
  // delivery request can wait only a short bounded time.
  let s=null;
@@ -46,17 +46,19 @@ export async function prepareMonitor241(req,env,st,{maintain=maintain213,latest=
   result.boundary244=advanceBoundary244(previous,result,analysis);
   result.audit246=auditReference246(previous,result);
   result.learner243=feedbackReference247(result.learner243,result.audit246);
-  let cores=cores249.get(st);if(!cores){cores=createCores249({keys:keys250,labels:labels250,version:250,tableFactory:table250});cores249.set(st,cores);}
+  let cores=cores249.get(st);if(!cores){cores=createCores249({keys:keys251,labels:labels251,version:251,tableFactory:table250});cores249.set(st,cores);}
   // A changed feature family cannot inherit V249's validation sample.
-  result.audit249Prior=previous?.result?.audit249Prior||(previous?.contextVersion!==250?previous?.result?.audit249||null:null);
-  result.audit249=auditCores249(previous?.contextVersion===250?previous:null,result);
+  result.auditModel250=previous?.result?.auditModel250||(previous?.contextVersion===250?previous?.result?.audit249||null:null);
+  result.audit249Prior=previous?.result?.audit249Prior||(previous?.contextVersion!==251?previous?.result?.audit249||null:null);
+  result.audit249=auditCores249(previous?.contextVersion===251?previous:null,result);
   try{result.cores249=applyAudit249(cores(days,head(h)),result.audit249);}catch{result.cores249=null;result.cores250Status='indisponível';}
-  let contextual=context250.get(st);if(!contextual){contextual=createContext250();context250.set(st,contextual);}
-  result.auditContext250=auditContext250(previous,result);
+  let contextual=context250.get(st);if(!contextual){contextual=createContext250({keys:keys251,labels:labels251,version:251});context250.set(st,contextual);}
+  result.auditContextPrior250=previous?.result?.auditContextPrior250||(previous?.contextVersion!==251?previous?.result?.auditContext250||null:null);
+  result.auditContext250=auditContext250(previous?.contextVersion===251?previous:null,result);
   try{result.context250=contextual(days,head(h));}catch{result.context250=null;result.context250Status='indisponível';}
  }
  if(!result||!same(await latest(env),h)||!recent213(h,now()))return response({ok:false,status:'head-changed'},409);
- const snapshot={version:241,modelVersion:243,boundaryVersion:244,referenceVersion:246,coresVersion:249,contextVersion:250,at:now(),processingMs:now()-began,result};
+ const snapshot={version:241,modelVersion:243,boundaryVersion:244,referenceVersion:246,coresVersion:249,contextVersion:251,at:now(),processingMs:now()-began,result};
  // All fields are derived solely from the public history. No settings,
  // owner IDs, credentials, destinations or bot data are included.
  await env.R2.put(KEY,JSON.stringify(snapshot),{httpMetadata:{contentType:'application/json'}});

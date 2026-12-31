@@ -12,7 +12,7 @@ const keys=(a,i)=>{
  return [a[i],key(2,15,id),key(3,15,id),key(2,3,col),key(4,3,col),key(6,3,col),key(3,15,id,true),key(4,3,col,true)];
 };
 const counter=()=>new Uint32Array(16);
-function walk(days,fn,featureKeys=keys){for(const d of days)for(const p of d.parts)for(let i=0;i+1<p.a.length;i++)fn(featureKeys(p.a,i),p.a[i+1],d.day);}
+function walk(days,fn,featureKeys=keys){for(const d of days){const weekday=new Date(d.day+'T00:00:00Z').getUTCDay();for(const p of d.parts)for(let i=0;i+1<p.a.length;i++)fn(featureKeys(p.a,i,p.m,weekday),p.a[i+1],d.day);}}
 function estimate(tables,k,base,weight){
  const out=Array(N).fill(0);let wsum=0,support=0,used=0;
  for(let i=0;i<tables.length;i++){const row=tables[i].get(k[i]);if(!row||row[15]<40)continue;
@@ -55,7 +55,7 @@ export function trainCores249(prior,config={}){
   const v=agree[c.target].get(d)||[0,0];v[0]++;v[1]+=+(col(n)===c.target);agree[c.target].set(d,v);
  },featureKeys);
  return {predict(live){
-  const key=featureKeys(live.p.a,live.p.a.length-1),{p,support,used}=estimate(tables,key,base,weight),c=choices(p),m=c.target===null?null:byColor[c.target];
+  const key=featureKeys(live.p.a,live.p.a.length-1,live.p.m,new Date((live.d?.day||'1970-01-01')+'T00:00:00Z').getUTCDay()),{p,support,used}=estimate(tables,key,base,weight),c=choices(p),m=c.target===null?null:byColor[c.target];
   const daysOk=c.target===null?0:[...agree[c.target].values()].filter(([n,h])=>n>=20&&h/n>7/15).length;
   const tested=c.target===null?0:agree[c.target].size;
   const validated=!!(weight&&support>=100&&m&&passes(overall.color,'color',300)&&passes(m.color,'color',200,false)&&tested>=5&&daysOk>=Math.ceil(tested*.6));
