@@ -21,14 +21,16 @@ export function close247(f,r,type){
  return result+' · '+(f.cancelled247?'sem nova entrada':f.step?'Gale '+f.step:'Entrada')+'\nPedra observada: '+emoji[r.color]+' '+r.number+(reviewed(f)?'\nConferidas: '+reviewed(f):'');
 }
 export function feedback247(s,p,r){
- const a=s.audit247||(s.audit247={color:{n:0,hit:0},number:{n:0,hit:0},recent:[],last:null});
+ const ledger=p.descriptive250?s.observation250:s;
+ if(!ledger)return null;
+ const a=ledger.audit247||(ledger.audit247={color:{n:0,hit:0},number:{n:0,hit:0},recent:[],last:null});
  const source=p.referenceSeq247??p.seq;
  if(!Number.isSafeInteger(source)||source+1!==r.seq||a.last?.actualSeq>=r.seq)return null;
  const n=p.nextNumber?.number;
  const x={source,actualSeq:r.seq,actual:r.number,expectedColor:p.target,expectedNumber:Number.isInteger(n)?n:null,step:p.step||0,method:p.methodLabel||'',color:p.target===r.color,number:Number.isInteger(n)?n===r.number:null};
  a.color.n++;a.color.hit+=+x.color;
  if(x.number!==null){a.number.n++;a.number.hit+=+x.number;}
- if(p.cores249===true){
+ if(p.cores249===true&&!p.descriptive250){
   const sent=s.audit249Sent||(s.audit249Sent={steps:Array.from({length:3},()=>({n:0,colorHit:0,white:0,numberN:0,numberHit:0}))});
   const q=sent.steps[x.step];if(q){q.n++;q.colorHit+=+x.color;q.white+=+(r.number===0);if(x.number!==null){q.numberN++;q.numberHit+=+x.number;}}
  }

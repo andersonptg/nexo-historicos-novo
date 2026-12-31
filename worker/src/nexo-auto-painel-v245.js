@@ -1,9 +1,10 @@
 // NEXO V245: one source for the site and the automatic Cores bot.
 // Historical reference only: no fabricated validation or inflated Gale rates.
 import {colorReference246,distribution246} from '../public/nexo-reference-v246.js';
+import {projectContext250,referenceContext250} from '../public/nexo-context-v250.js';
 import {projectCores249} from '../public/nexo-cores-v249.js';
 import {feedback247,originalTarget247} from './nexo-adaptativo-v247.js';
-import {newIndex206,save206,observe206,settle206,cancel206,sync206,options207,options247} from './nexo-stat206.js';
+import {newIndex206,save206,observe206,settle206,cancel206,sync206,options207,options247,observationLedger250} from './nexo-stat206.js';
 const PREFIX='nexo-v1/games/blitz-double/';
 const col=n=>n===0?'white':n<=7?'red':'black';
 const valid=r=>r&&Number.isSafeInteger(r.seq)&&r.seq>0&&Number.isSafeInteger(r.minute_epoch)&&r.minute_epoch>1600000000&&Number.isInteger(r.number)&&r.number>=0&&r.number<=14&&r.color===col(r.number);
@@ -12,12 +13,14 @@ const pct=x=>(100*x).toFixed(2).replace('.',',')+'%';
 const matches=(a,b)=>a&&b&&a.seq===b.seq&&a.number===b.number&&a.minute_epoch===b.minute_epoch;
 const fresh=(r,now=Date.now())=>!!r&&now/1000-r.minute_epoch<=150&&r.minute_epoch-now/1000<=30;
 const json=(bucket,key)=>bucket.get(key).then(o=>o?o.json():null);
-export function forecastPanel245(snapshot,head,strict249=false){
- const r=strict249?projectCores249(snapshot?.result):snapshot?.result,l=r?.learner243,v=l?.color,d=l?.distribution;
+export function forecastPanel245(snapshot,head,strict249=false,allowContext250=false){
+ const official=strict249?projectCores249(snapshot?.result):snapshot?.result;
+ const observed=!!(strict249&&allowContext250&&official?.cores249?.ready!==true&&snapshot?.contextVersion===250);
+ const r=observed?projectContext250(snapshot?.result):official,l=r?.learner243,v=l?.color,d=l?.distribution;
  if(snapshot?.version!==241||snapshot.modelVersion!==243||!valid(head)||!matches(r?.head,head)||r.head.game!=='blitz-double')return null;
- const ref=colorReference246(r),dist=distribution246(d);if(!ref||!dist||strict249&&(snapshot.coresVersion!==249||r.cores249?.ready!==true||ref.validated!==true))return null;
+ const ref=observed?referenceContext250(snapshot.result):colorReference246(r),dist=distribution246(d);if(!ref||!dist||strict249&&(snapshot.coresVersion!==249||!observed&&(r.cores249?.ready!==true||ref.validated!==true)))return null;
  const cs=dist.colors,seq=ref.sequence,nextNumber=ref.number===null?null:{number:ref.number,estimate:ref.numberEstimate};
- return {policy:'panel-v245',...(strict249?{cores249:true,numberReady249:r.cores249.numberReady===true}:{}),seq:head.seq,target:['red','black'][ref.target],sequence:seq.slice(),numberedSequence:seq.slice(),length:seq.length,method:'panel245',methodLabel:String(v.method||d.method||'Painel').slice(0,160),total:d.support,validationTotal:v.test?.n||0,agreeingDays:v.test?.days||0,testHit:v.test?.hit||0,validated:ref.validated,estimate:ref.estimate,colors:['red','black','white'].map((color,i)=>({color,percentage:100*cs[i]})),nextNumber};
+ return {policy:'panel-v245',...(strict249?{cores249:true,descriptive250:observed,numberReady249:!observed&&r.cores249.numberReady===true}:{}),seq:head.seq,target:['red','black'][ref.target],sequence:seq.slice(),numberedSequence:seq.slice(),length:seq.length,method:'panel245',methodLabel:String(v.method||d.method||'Painel').slice(0,160),total:d.support,validationTotal:v.test?.n||0,agreeingDays:v.test?.days||0,testHit:v.test?.hit||0,validated:ref.validated,estimate:ref.estimate,colors:['red','black','white'].map((color,i)=>({color,percentage:100*cs[i]})),nextNumber};
 }
 export function entryDetails245(f,o){
  const lines=[f.validated?'Referência do painel · evidência histórica, sem garantia.':'Referência histórica do painel · sem vantagem validada; não é previsão garantida.'];
@@ -58,7 +61,7 @@ export async function livePanel245(env,storage,settings,rows,deadline,send,basel
   if(s.pending?.adaptive247&&outcome?.type.startsWith('gale')){
    // Resolve the preceding target first. Only then acquire the new head.
    const snapshot=await request(current,deadline,true);
-   const f=forecastPanel245(snapshot,current,s.pending?.cores249===true);
+   const f=forecastPanel245(snapshot,current,s.pending?.cores249===true,s.pending?.descriptive250===true);
    const recheck=order((await json(env.R2,PREFIX+'latest.json'))?.items).at(-1);
    if(f&&matches(recheck,current)&&fresh(current)&&(!deadline||Date.now()<deadline-1000)){
     const p=s.pending;
@@ -70,7 +73,7 @@ export async function livePanel245(env,storage,settings,rows,deadline,send,basel
    }else{
     // No old color, forced switch, or late Gale. Close as interrupted, not RED.
     const p=s.pending,attempt=outcome.type;
-    s.cycles[attempt]=Math.max(0,(s.cycles[attempt]||0)-1);
+    const cycles=p.descriptive250?s.observation250.cycles:s.cycles;cycles[attempt]=Math.max(0,(cycles[attempt]||0)-1);
     outcome={...p,step:outcome.record247?.step??Math.max(0,p.step-1),type:'cancel247',cancelled247:true,record247:outcome.record247};
     cancel206(s);s.lastCloseSeq=current.seq;s.forecast=null;
     s.signalStatus='Ciclo interrompido: sem referência nova para o Gale. Não conta como RED.';
@@ -81,13 +84,13 @@ export async function livePanel245(env,storage,settings,rows,deadline,send,basel
  else if(eligible&&current.seq>Math.max(s.lastCloseSeq||0,s.lastEntrySeq||0)){
   // Only a free cycle requests a fresh projection. Gale settlement never waits.
   const snapshot=await request(current,deadline);
-  const f=forecastPanel245(snapshot,current,strict249);
+  const f=forecastPanel245(snapshot,current,strict249,settings.stat250Mode==='acompanhamento');
   const recheck=order((await json(env.R2,PREFIX+'latest.json'))?.items).at(-1);
   if(f&&matches(recheck,current)&&fresh(current)&&(!deadline||Date.now()<deadline-1000)){
    s.forecast=f;s.pending={...f,...(adaptive247?{adaptive247:true,entryTarget247:f.target,referenceSeq247:current.seq,...(gale248?{gale248:true}: {})}:{}),session:settings.runSession,minute_epoch:current.minute_epoch,roundId:current.id,step:0,options:{...(adaptive247?options247(settings):options207(settings))},galeStones:[],firstEvaluated:false};
-   s.lastEntrySeq=current.seq;s.stats.predictions++;
-   s.signalStatus=strict249?'V249 · análise validada; ciclo aberto.':adaptive247?'Referência do painel V247 · ciclo aberto; opções fixas, análise a cada Gale.':'Referência do painel V245 · ciclo aberto; cor e opções fixas.';
-  }else s.signalStatus=strict249?'V249 · aguardando evidência histórica e confirmação ao vivo; sem sinal fraco.':'Sem referência atual do painel (índice, empate ou rodada mudou). Não usa palpite antigo.';
+   s.lastEntrySeq=current.seq;if(f.descriptive250)observationLedger250(s).stats.predictions++;else s.stats.predictions++;
+   s.signalStatus=f.descriptive250?'V250 · acompanhamento contextual (sem vantagem validada).':strict249?'V250 · análise validada; ciclo aberto.':adaptive247?'Referência do painel V247 · ciclo aberto; opções fixas, análise a cada Gale.':'Referência do painel V245 · ciclo aberto; cor e opções fixas.';
+  }else s.signalStatus=strict249?(settings.stat250Mode==='acompanhamento'?'V250 · aguardando contexto com líder claro.':'V250 · aguardando evidência histórica e confirmação ao vivo; sem sinal fraco.'):'Sem referência atual do painel (índice, empate ou rodada mudou). Não usa palpite antigo.';
  }else s.signalStatus='Aguardando uma nova rodada confirmada.';
  await save206(storage,s);
  if(!eligible||deadline&&Date.now()>=deadline)return;

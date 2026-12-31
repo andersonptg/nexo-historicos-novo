@@ -8,14 +8,14 @@ export function estimateText249(f){
 }
 export function galeText249(f){
  const seq=(f.records247||[]).map(x=>emoji(x.actual)+' '+x.actual).join(' | ');
- return ['GALE '+f.step+' · '+names[f.target]+' '+marks[f.target]+' E BRANCO ⚪',seq].filter(Boolean).join('\n');
+ return ['GALE '+f.step+' · '+names[f.target]+' '+marks[f.target]+(f.descriptive250?' · estimativa sem vantagem validada':' E BRANCO ⚪'),seq].filter(Boolean).join('\n');
 }
 export function finalText249(f,type){
  const records=f.records247||[],last=records.at(-1),result=f.cancelled247?'CICLO INTERROMPIDO':type==='win_white'?'BRANCO':type==='red'?'RED':'GREEN';
  const step=last?.step??f.step??0;
  const line=records.map(x=>emoji(x.actual)+' '+x.actual).join(' | ');
  const expected=last?.expectedNumber;
- return [result+' · '+(step?'Gale '+step:'Entrada direta'),line,last?'Cor estimada: '+marks[last.expectedColor]+' '+names[last.expectedColor]+(last.color?' ✅':' ❌'):null,last?'🎯 Número estimado: '+(Number.isInteger(expected)?emoji(expected)+' '+expected:'sem líder único'):null,last?'🎲 Pedra sorteada: '+emoji(last.actual)+' '+last.actual:null,Number.isInteger(expected)?'Número exato: '+(last.number?'✅':'❌'):null,f.cancelled247?'Sem nova referência validada.':null].filter(Boolean).join('\n');
+ return [result+' · '+(step?'Gale '+step:'Entrada direta')+(f.descriptive250?' · conferência estatística':''),line,last?'Cor estimada: '+marks[last.expectedColor]+' '+names[last.expectedColor]+(last.color?' ✅':' ❌'):null,last?'🎯 Número estimado: '+(Number.isInteger(expected)?emoji(expected)+' '+expected:'sem líder único'):null,last?'🎲 Pedra sorteada: '+emoji(last.actual)+' '+last.actual:null,Number.isInteger(expected)?'Número exato: '+(last.number?'✅':'❌'):null,f.cancelled247?'Sem nova referência atual.':null].filter(Boolean).join('\n');
 }
 export function validStage249({event,progress,entryId,eventId,chatId,botId,session,step}){
  const original=step===0,expectedType=original?['entry_red','entry_black']:['gale'+step];

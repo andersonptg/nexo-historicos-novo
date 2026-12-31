@@ -19,8 +19,8 @@ function mount(){
  <div class="nx206-status"><div class="nx206-state"><span class="nx206-dot"></span><span id="nx206-state">Consultando…</span></div><p class="nx206-sub" id="nx206-other">—</p><div class="nx206-actions"><button class="nx208-power" id="nx206-toggle" type="button" aria-pressed="false" aria-busy="true" disabled><span class="nx208-power-icon" aria-hidden="true"></span><span class="nx208-power-copy"><strong id="nx206-power-label">Consultando…</strong><small id="nx206-power-status">Verificando o motor</small></span></button></div><p class="nx206-msg" id="nx206-msg" role="status"></p></div>
  <div class="nx206-grid"><div class="nx206-card"><small>Pedras verificadas</small><b id="nx206-rows">—</b></div><div class="nx206-card"><small>Dias indexados</small><b id="nx206-days">—</b></div><div class="nx206-card"><small>Transições válidas</small><b id="nx206-transitions">—</b></div></div>
  <div class="nx206-section"><h3>Configuração dos sinais</h3>
- <div class="nx207-fields"><label>Quantidade de Gale<select id="nx206-maxGale"><option value="0">Sem Gale</option><option value="1">Até Gale 1</option><option value="2">Até Gale 2</option></select></label></div>
- <p class="nx206-sub">Fonte única: análise V249 do histórico. Sem evidência histórica e ao vivo, não envia. Estimativas e Gales temporários; resultado e sticker separados. A entrada não é editada.</p>
+ <div class="nx207-fields"><label>Modo de Cores<select id="nx206-stat250Mode"><option value="validado">Validado</option><option value="acompanhamento">Acompanhamento ao vivo</option></select></label><label>Quantidade de Gale<select id="nx206-maxGale"><option value="0">Sem Gale</option><option value="1">Até Gale 1</option><option value="2">Até Gale 2</option></select></label></div>
+ <p class="nx206-sub">V250 · Contextos de números, cores e 4…11. Validado exige evidência; acompanhamento publica frequências contextuais, sem vantagem validada. Mensagens e Gales temporários, resultado separado.</p>
  <div class="nx207-toggles" style="display:none">${Object.entries(toggles).map(([k,v])=>`<label class="nx207-toggle"><input id="nx206-${k}" type="checkbox"><span>${v}</span></label>`).join('')}</div>
  <p class="nx206-sub">V249 envia porcentagens temporárias e mantém somente entrada, resultado final e mídia configurada. As opções antigas ficam preservadas para os ciclos anteriores. O limite de Gale vale a partir do próximo ciclo.</p>
  <button id="nx206-save-options" type="button" disabled>Salvar opções de envio</button></div>
@@ -35,13 +35,13 @@ function mount(){
  document.body.append(panel);
  el('close').onclick=()=>panel.close();el('toggle').onclick=()=>{if(last&&!command)last.mode==='stat'?action('off'):action('on');};el('rebuild').onclick=()=>action('rebuild');el('refresh').onclick=()=>refresh();el('telegram').onclick=()=>panel.close();
  el('save-options').onclick=saveOptions;
- for(const name of ['maxGale',...Object.keys(toggles)])el(name).addEventListener('input',()=>{dirty=true;el('save-options').disabled=!!command||!last;});
+ for(const name of ['maxGale','stat250Mode',...Object.keys(toggles)])el(name).addEventListener('input',()=>{dirty=true;el('save-options').disabled=!!command||!last;});
  panel.addEventListener('close',()=>{clearInterval(timer);timer=null;});
 
 }
 function display(j){
  last=j;panel.dataset.mode=j.mode;
- if(!dirty&&j.options){for(const name of ['maxGale'])el(name).value=String(j.options[name]);for(const name of Object.keys(toggles))el(name).checked=j.options[name]===true;}
+ if(!dirty&&j.options){el('stat250Mode').value=j.stat250Mode||'validado';for(const name of ['maxGale'])el(name).value=String(j.options[name]);for(const name of Object.keys(toggles))el(name).checked=j.options[name]===true;}
  el('save-options').disabled=!!command||!dirty;
  el('state').textContent=j.mode==='stat'?(j.ready?'ESTATÍSTICO LIGADO':'ESTATÍSTICO · INDEXANDO'):j.mode==='legacy'?'ESTATÍSTICO DESLIGADO':'MOTORES DE CORES DESLIGADOS';
  el('other').textContent=j.mode==='legacy'?'Robô de estratégias: LIGADO':j.mode==='stat'?'Robô de estratégias: DESLIGADO':'Robô de estratégias: DESLIGADO';
@@ -64,7 +64,8 @@ function display(j){
  }
  const cycle=j.activeCycle;el('cycle').textContent=cycle?'CICLO ATIVO · '+(names[cycle.target]||'')+' · '+(cycle.step?'Gale '+cycle.step:'Entrada')+' / até '+cycle.maxGale:'Nenhum ciclo em andamento.';
  el('signal').textContent=(j.signalStatus||'Aguardando nova rodada.')+(j.groupCycles245?' · Grupos: '+format(j.groupCycles245.groups)+' · '+format(j.groupCycles245.open)+' com ciclo aberto'+(j.groupCycles245.review?' · '+format(j.groupCycles245.review)+' aguardando revisão do resultado no Telegram.':''):'');
- const a247=j.audit247;const cs=j.cycles||{};el('cycles').textContent='Ciclos acumulados: '+format(cs.win)+' WIN · '+format(cs.white)+' BRANCO · '+format(cs.red)+' RED · G1 '+format(cs.gale1)+' · G2 '+format(cs.gale2)+' · '+format(cs.cancelled)+' cancelados.'+(a247?' · V247+ (cada casa): cor '+format(a247.color?.hit)+'/'+format(a247.color?.n)+' · número '+format(a247.number?.hit)+'/'+format(a247.number?.n):'')+(j.audit249Sent?.steps?' · V249: '+j.audit249Sent.steps.map((s,i)=>(i?'G'+i:'G0')+' cor '+format(s.colorHit)+'/'+format(s.n)+' · branco '+format(s.white)+' · número '+format(s.numberHit)+'/'+format(s.numberN)).join(' | '):'');
+ const a247=j.audit247;const cs=j.cycles||{};el('cycles').textContent='Ciclos validados acumulados: '+format(cs.win)+' WIN · '+format(cs.white)+' BRANCO · '+format(cs.red)+' RED · G1 '+format(cs.gale1)+' · G2 '+format(cs.gale2)+' · '+format(cs.cancelled)+' cancelados.'+(a247?' · V247+ (cada casa): cor '+format(a247.color?.hit)+'/'+format(a247.color?.n)+' · número '+format(a247.number?.hit)+'/'+format(a247.number?.n):'')+(j.audit249Sent?.steps?' · V249: '+j.audit249Sent.steps.map((s,i)=>(i?'G'+i:'G0')+' cor '+format(s.colorHit)+'/'+format(s.n)+' · branco '+format(s.white)+' · número '+format(s.numberHit)+'/'+format(s.numberN)).join(' | '):'');
+ if(j.observation250){const q=j.observation250;el('cycles').textContent+=' · Acompanhamento: '+format(q.stats?.predictions)+' análises · cor direta '+format(q.stats?.exact)+' · divergentes '+format(q.stats?.miss)+' · número '+format(q.audit247?.number?.hit)+'/'+format(q.audit247?.number?.n);}
  el('prior').textContent=[j.priorStats?'V206: '+format(j.priorStats.predictions)+' estimativas':null,j.priorStats207?'V207: '+format(j.priorStats207.predictions)+' estimativas':null].filter(Boolean).join(' · ');
  const rules=j.criteria;el('criteria').textContent=j.patternVersion===245?'V249: treino, calibração e teste cronológico · validação prospectiva · reavaliação em cada Gale.':rules?'Todos os tamanhos a partir de 2 · '+format(rules.minMatches)+' exemplos de aprendizado · '+format(rules.minDays)+' dias concordantes · '+format(rules.minValidation||0)+' exemplos de teste separados.':'Verificando evidência histórica…';
 
@@ -94,10 +95,11 @@ async function refresh(){
 }
 async function saveOptions(){
  if(command||!last)return;
- const options={maxGale:Number(el('maxGale').value)};
+ const options={maxGale:Number(el('maxGale').value)},stat250Mode=el('stat250Mode').value;
+ if(stat250Mode==='acompanhamento'&&last.stat250Mode!=='acompanhamento'&&!confirm('Enviar estimativas contextuais sem vantagem validada aos grupos autorizados de Cores? Elas serão identificadas como observação, não indicação confiável.'))return;
  for(const name of Object.keys(toggles))options[name]=el(name).checked;
  command='configure';epoch++;renderPower();message('Salvando opções…');
- try{const j=await call({action:'configure',confirm:true,options});command=null;dirty=false;display(j);message('Opções salvas. Valem para o próximo ciclo.');}
+ try{const j=await call({action:'configure',confirm:true,options,stat250Mode,confirmObservation:stat250Mode==='acompanhamento'});command=null;dirty=false;display(j);message('Opções salvas. Valem para o próximo ciclo.');}
  catch(e){command=null;renderPower();message(e.message,true);}
 }
 async function action(a){

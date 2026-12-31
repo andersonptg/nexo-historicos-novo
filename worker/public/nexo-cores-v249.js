@@ -12,7 +12,7 @@ const keys=(a,i)=>{
  return [a[i],key(2,15,id),key(3,15,id),key(2,3,col),key(4,3,col),key(6,3,col),key(3,15,id,true),key(4,3,col,true)];
 };
 const counter=()=>new Uint32Array(16);
-function walk(days,fn){for(const d of days)for(const p of d.parts)for(let i=0;i+1<p.a.length;i++)fn(keys(p.a,i),p.a[i+1],d.day);}
+function walk(days,fn,featureKeys=keys){for(const d of days)for(const p of d.parts)for(let i=0;i+1<p.a.length;i++)fn(featureKeys(p.a,i),p.a[i+1],d.day);}
 function estimate(tables,k,base,weight){
  const out=Array(N).fill(0);let wsum=0,support=0,used=0;
  for(let i=0;i<tables.length;i++){const row=tables[i].get(k[i]);if(!row||row[15]<40)continue;
@@ -37,35 +37,36 @@ function add(m,p,n,target,number,base,kind){
 }
 function metric(m){return {...m,rate:m.n?m.hit/m.n:null,brierMean:m.n?m.brier/m.n:null,baseBrierMean:m.n?m.baseBrier/m.n:null};}
 function passes(m,kind,min,compareHit=true){return m.n>=min&&lower(m.hit,m.n)>(kind==='color'?7/15:1/15)&&(!compareHit||m.hit>m.baseHit)&&m.brier<Math.min(m.baseBrier,m.fairBrier);}
-export function trainCores249(prior){
+export function trainCores249(prior,config={}){
+ const featureKeys=config.keys||keys,featureLabels=config.labels||labels;
  const days=prior.slice().sort((a,b)=>a.day.localeCompare(b.day));
  if(days.length<18)return null;
  const hold=Math.max(5,Math.floor(days.length*.23)),cal=Math.max(5,Math.floor(days.length*.23)),fit=days.slice(0,-hold-cal),selection=days.slice(-hold-cal,-hold),test=days.slice(-hold);
  if(fit.length<8)return null;
- const tables=labels.map(()=>new Map()),global=counter();
- walk(fit,(k,n)=>{global[n]++;global[15]++;for(let i=0;i<k.length;i++){if(k[i]<0)continue;let row=tables[i].get(k[i]);if(!row){row=counter();tables[i].set(k[i],row);}row[n]++;row[15]++;}});
+ const tables=featureLabels.map((_,i)=>config.tableFactory?config.tableFactory(i):new Map()),global=counter();
+ walk(fit,(k,n)=>{global[n]++;global[15]++;for(let i=0;i<k.length;i++){if(k[i]<0)continue;let row=tables[i].get(k[i]);if(!row){row=tables[i].ensure?tables[i].ensure(k[i]):counter();if(!tables[i].ensure)tables[i].set(k[i],row);}row[n]++;row[15]++;}},featureKeys);
  if(global[15]<1000)return null;
  const base=Array.from(global.slice(0,N),x=>(x+1)/(global[15]+N)),weights=[0,.25,.5,.75,1],scores=weights.map(()=>0);
- walk(selection,(k,n)=>{const raw=estimate(tables,k,base,1).p;for(let i=0;i<weights.length;i++){const p=raw.map((x,j)=>base[j]+weights[i]*(x-base[j]));scores[i]+=objective(p,n);}});
+ walk(selection,(k,n)=>{const raw=estimate(tables,k,base,1).p;for(let i=0;i<weights.length;i++){const p=raw.map((x,j)=>base[j]+weights[i]*(x-base[j]));scores[i]+=objective(p,n);}},featureKeys);
  const weight=weights[scores.indexOf(Math.min(...scores))];
  const overall={color:blank(),number:blank()},byColor=[{color:blank(),number:blank()},{color:blank(),number:blank()}],agree=[new Map(),new Map()];
  walk(test,(k,n,d)=>{const {p,support}=estimate(tables,k,base,weight),c=choices(p);if(!weight||!support||c.target===null)return;
   for(const kind of ['color','number']){add(overall[kind],p,n,c.target,c.number,base,kind);add(byColor[c.target][kind],p,n,c.target,c.number,base,kind);}
   const v=agree[c.target].get(d)||[0,0];v[0]++;v[1]+=+(col(n)===c.target);agree[c.target].set(d,v);
- });
+ },featureKeys);
  return {predict(live){
-  const key=keys(live.p.a,live.p.a.length-1),{p,support,used}=estimate(tables,key,base,weight),c=choices(p),m=c.target===null?null:byColor[c.target];
+  const key=featureKeys(live.p.a,live.p.a.length-1),{p,support,used}=estimate(tables,key,base,weight),c=choices(p),m=c.target===null?null:byColor[c.target];
   const daysOk=c.target===null?0:[...agree[c.target].values()].filter(([n,h])=>n>=20&&h/n>7/15).length;
   const tested=c.target===null?0:agree[c.target].size;
   const validated=!!(weight&&support>=100&&m&&passes(overall.color,'color',300)&&passes(m.color,'color',200,false)&&tested>=5&&daysOk>=Math.ceil(tested*.6));
   const numberValidated=!!(validated&&c.number!==null&&passes(overall.number,'number',300)&&passes(m.number,'number',200,false));
-  const method='Ensemble de padrões V249 · ajuste '+Math.round(weight*100)+'%';
+  const method='Ensemble de padrões V'+(config.version||249)+' · ajuste '+Math.round(weight*100)+'%';
   const distribution={numbers:p,colors:colors(p),support:Math.max(1,support||global[15]),method,baseline:!weight||!support,validated};
   const sequence=Array.from(live.p.a.slice(-6));
-  return {version:249,base,distribution,color:c.target===null?null:{target:c.target,estimate:distribution.colors[c.target],sequence,method,validated,test:{...metric(m.color),days:tested}},number:c.number===null?null:{target:c.number,estimate:p[c.number],validated:numberValidated,test:{...metric(m.number),days:tested}},methods:labels.length,trainingDays:fit.length,selectionDays:selection.length,testDays:test.length,trainRows:global[15],weight,used,overall:{color:metric(overall.color),number:metric(overall.number)},historicalEligible:validated};
+  return {version:249,base,distribution,color:c.target===null?null:{target:c.target,estimate:distribution.colors[c.target],sequence,method,validated,test:{...metric(m.color),days:tested}},number:c.number===null?null:{target:c.number,estimate:p[c.number],validated:numberValidated,test:{...metric(m.number),days:tested}},methods:featureLabels.length,trainingDays:fit.length,selectionDays:selection.length,testDays:test.length,trainRows:global[15],weight,used,overall:{color:metric(overall.color),number:metric(overall.number)},historicalEligible:validated};
  }};
 }
-export function createCores249(){let refs=[],model=null;return(days,h)=>{const live=locate240(days,h);if(!live)return null;const prior=days.filter(d=>d.day<live.d.day);if(prior.length!==refs.length||prior.some((d,i)=>d!==refs[i])){model=trainCores249(prior);refs=prior;}return model?.predict(live)||null;};}
+export function createCores249(config={}){let refs=[],model=null;return(days,h)=>{const live=locate240(days,h);if(!live)return null;const prior=days.filter(d=>d.day<live.d.day);if(prior.length!==refs.length||prior.some((d,i)=>d!==refs[i])){model=trainCores249(prior,config);refs=prior;}return model?.predict(live)||null;};}
 // Only the immutable previous snapshot is evaluated; missing or nonconsecutive
 // history is never counted. Keep all metrics, even for suppressed messages.
 export function auditCores249(previous,result){

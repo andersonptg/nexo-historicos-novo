@@ -16,6 +16,7 @@ export function validOptions207(o){
 }
 const cycleStats207=()=>({win:0,white:0,red:0,gale1:0,gale2:0,cancelled:0});
 const cycleScores=s=>s.cycles||(s.cycles=cycleStats207());
+export const observationLedger250=s=>s.observation250||(s.observation250={stats:{predictions:0,exact:0,miss:0,unresolved:0},cycles:cycleStats207()});
 
 export const mode206=s=>s?.stat206Enabled===true?(s.botEnabled===true?'off':'stat'):s?.botEnabled===true?'legacy':'off';
 export const enabled206=(s,stat)=>mode206(s)===(stat?'stat':'legacy');
@@ -48,24 +49,24 @@ async function read(bucket,key){const o=await bucket.get(key);return o?o.json():
 export async function load206(storage,skipForecast=false){
  const old=await storage.get(STAT_KEY);if(!old)return null;
  if(old.version===208){try{const hydrated=await hydrate207(storage,old);if(!skipForecast&&!['validated-v214','panel-v245'].includes(hydrated.forecast?.policy)&&hydrated.ready){hydrated.forecast=forecast214(hydrated);hydrated.signalStatus='V214: análise histórica atualizada; aguardando nova rodada.';}return hydrated;}catch(e){
-  const reset=newIndex206();reset.stats=old.stats||reset.stats;reset.audit211=old.audit211||null;reset.audit214=old.audit214||null;reset.audit247=old.audit247||null;reset.audit249Sent=old.audit249Sent||null;if(old.pending)reset.stats.unresolved++;reset.priorStats=old.priorStats||null;reset.priorStats207=old.priorStats207||null;reset.cycles=old.cycles||cycleStats207();if(old.pending)reset.cycles.cancelled++;reset.error=String(e.message).slice(0,150);return reset;
+  const reset=newIndex206();reset.stats=old.stats||reset.stats;reset.audit211=old.audit211||null;reset.audit214=old.audit214||null;reset.audit247=old.audit247||null;reset.audit249Sent=old.audit249Sent||null;reset.observation250=old.observation250||null;if(old.pending)(old.pending.descriptive250?observationLedger250(reset):reset).stats.unresolved++;reset.priorStats=old.priorStats||null;reset.priorStats207=old.priorStats207||null;reset.cycles=old.cycles||cycleStats207();if(old.pending)cycleScores(old.pending.descriptive250?observationLedger250(reset):reset).cancelled++;reset.error=String(e.message).slice(0,150);return reset;
  }}
  // Earlier versions have no day evidence. Rebuild while retaining evaluations.
  const reset=newIndex206();
- if(old.version===207){reset.priorStats=old.priorStats||null;reset.priorStats207={...old.stats};if(old.pending&&!old.pending.firstEvaluated)reset.priorStats207.unresolved=(reset.priorStats207.unresolved||0)+1;reset.cycles=old.cycles||cycleStats207();if(old.pending)reset.cycles.cancelled++;reset.lastEntrySeq=old.lastEntrySeq||0;reset.lastCloseSeq=old.lastCloseSeq||0;}
+ if(old.version===207){reset.priorStats=old.priorStats||null;reset.priorStats207={...old.stats};if(old.pending&&!old.pending.firstEvaluated)reset.priorStats207.unresolved=(reset.priorStats207.unresolved||0)+1;reset.cycles=old.cycles||cycleStats207();if(old.pending)cycleScores(old.pending.descriptive250?observationLedger250(reset):reset).cancelled++;reset.lastEntrySeq=old.lastEntrySeq||0;reset.lastCloseSeq=old.lastCloseSeq||0;}
  else {reset.priorStats={...old.stats};if(old.pending)reset.priorStats.unresolved=(reset.priorStats.unresolved||0)+1;}
  return reset;
 }
 export async function save206(storage,s){s.updatedAt=Date.now();await persist207(storage,STAT_KEY,s);}
 
-export function status206(s,settings,panel=false){return {mode:mode206(settings),ready:!!s?.ready,requested:!!s?.requested,rows:s?.rows||0,days:s?.days||0,firstAt:s?.firstAt||null,lastAt:s?.lastAt||null,lastSeq:s?.lastSeq||0,transitions:s?.transitions||0,excluded:s?.excluded||0,breaks:s?.breaks||0,forecast:panel&&s?.forecast?.policy!=='panel-v245'?null:s?.forecast||null,stats:s?.stats||{predictions:0,exact:0,miss:0,unresolved:0},updatedAt:s?.updatedAt||null,criteria:panel?null:evidence214(s),minMatches:panel?null:evidence214(s).minMatches,patternVersion:panel?245:214,options:panel?options247(settings):options207(settings),priorStats:s?.priorStats||null,priorStats207:s?.priorStats207||null,cycles:s?.cycles||cycleStats207(),audit211:s?.audit211||{count:0,exact:0,brierSum:0,baseSum:0},audit214:s?.sharedAudit2143||auditStatus214(s?.audit214),activeCycle:s?.pending?{target:s.pending.target,step:s.pending.step||0,maxGale:s.pending.options?.maxGale||0,method:s.pending.method,length:s.pending.length}:null,audit247:panel?s?.audit247||null:null,audit249Sent:panel?s?.audit249Sent||null:null,signalStatus:s?.signalStatus||null,error:s?.error||null};}
+export function status206(s,settings,panel=false){return {mode:mode206(settings),ready:!!s?.ready,requested:!!s?.requested,rows:s?.rows||0,days:s?.days||0,firstAt:s?.firstAt||null,lastAt:s?.lastAt||null,lastSeq:s?.lastSeq||0,transitions:s?.transitions||0,excluded:s?.excluded||0,breaks:s?.breaks||0,forecast:panel&&s?.forecast?.policy!=='panel-v245'?null:s?.forecast||null,stats:s?.stats||{predictions:0,exact:0,miss:0,unresolved:0},updatedAt:s?.updatedAt||null,criteria:panel?null:evidence214(s),minMatches:panel?null:evidence214(s).minMatches,patternVersion:panel?245:214,options:panel?options247(settings):options207(settings),priorStats:s?.priorStats||null,priorStats207:s?.priorStats207||null,cycles:s?.cycles||cycleStats207(),audit211:s?.audit211||{count:0,exact:0,brierSum:0,baseSum:0},audit214:s?.sharedAudit2143||auditStatus214(s?.audit214),activeCycle:s?.pending?{target:s.pending.target,step:s.pending.step||0,maxGale:s.pending.options?.maxGale||0,method:s.pending.method,length:s.pending.length}:null,audit247:panel?s?.audit247||null:null,audit249Sent:panel?s?.audit249Sent||null:null,stat250Mode:settings?.stat250Mode==='acompanhamento'?'acompanhamento':'validado',observation250:panel?s?.observation250||null:null,signalStatus:s?.signalStatus||null,error:s?.error||null};}
 export function settle206(s,r,session){
  const p=s.pending;if(!p)return null;
  const priorSeq=p.lastSeq??p.seq,priorMinute=p.lastMinute??p.minute_epoch;
  if(r.seq<=priorSeq)return null;
  if(p.session!==session||r.seq!==priorSeq+1||!valid(r)||r.minute_epoch<priorMinute||r.minute_epoch-priorMinute>120||s.gapAfter.includes(priorSeq)){cancel206(s);s.lastCloseSeq=r.seq;return null;}
- const exact=r.color===p.target;const stats=cycleScores(s);
- if(!p.firstEvaluated){s.stats[exact?'exact':'miss']++;p.firstEvaluated=true;}
+ const exact=r.color===p.target,ledger=p.descriptive250?observationLedger250(s):s;const stats=cycleScores(ledger);
+ if(!p.firstEvaluated){ledger.stats[exact?'exact':'miss']++;p.firstEvaluated=true;}
  p.lastSeq=r.seq;p.lastMinute=r.minute_epoch;p.galeStones=[...(p.galeStones||[]),{number:r.number,color:r.color}].slice(-3);
  const step=p.step||0,max=p.options?.maxGale??0;
  let type;
@@ -76,7 +77,7 @@ export function settle206(s,r,session){
  s.pending=null;s.lastCloseSeq=r.seq;
  return {...p,exact,type,step};
 }
-export function cancel206(s){if(s?.pending){if(!s.pending.firstEvaluated)s.stats.unresolved++;cycleScores(s).cancelled++;s.pending=null;}return s;}
+export function cancel206(s){if(s?.pending){const ledger=s.pending.descriptive250?observationLedger250(s):s;if(!s.pending.firstEvaluated)ledger.stats.unresolved++;cycleScores(ledger).cancelled++;s.pending=null;}return s;}
 export async function build206(env,storage,s,settings={}){
  if(!s||s.ready)return s;
  // Explicit source gap records: do not train across reconnections.
@@ -103,7 +104,7 @@ export async function build206(env,storage,s,settings={}){
   // bridge the cursor, restart rather than silently claiming full coverage.
   const appended=order(latest?.items||[]).filter(r=>r.seq>s.lastSeq);
   if(s.lastSeq&&appended.length&&appended[0].seq>s.lastSeq+1){
-   const reset=newIndex206();reset.stats=s.stats;reset.audit211=s.audit211||null;reset.audit214=s.audit214||null;reset.audit247=s.audit247||null;reset.audit249Sent=s.audit249Sent||null;reset.cycles=s.cycles;reset.priorStats=s.priorStats;reset.priorStats207=s.priorStats207;reset.lastEntrySeq=s.lastEntrySeq||0;reset.lastCloseSeq=s.lastCloseSeq||0;reset.error='Arquivo avançou durante indexação; reconstruindo.';await save206(storage,reset);return reset;
+   const reset=newIndex206();reset.stats=s.stats;reset.audit211=s.audit211||null;reset.audit214=s.audit214||null;reset.audit247=s.audit247||null;reset.audit249Sent=s.audit249Sent||null;reset.observation250=s.observation250||null;reset.cycles=s.cycles;reset.priorStats=s.priorStats;reset.priorStats207=s.priorStats207;reset.lastEntrySeq=s.lastEntrySeq||0;reset.lastCloseSeq=s.lastCloseSeq||0;reset.error='Arquivo avançou durante indexação; reconstruindo.';await save206(storage,reset);return reset;
   }
   for(const r of appended)observe206(s,r);
   if(!s.days||!head||s.lastSeq!==head.seq){s.error='Histórico diário ou rodada recente indisponível';await save206(storage,s);return s;}
@@ -115,7 +116,7 @@ export async function sync206(env,storage,s,session=null,breakBefore=false,setti
  if(!s?.ready)return s;
  const latest=await read(env.R2,PREFIX+'latest.json'),rows=order(latest?.items||[]).filter(r=>r.seq>s.lastSeq);
  if(rows.length&&rows[0].seq>s.lastSeq+1){
-  const reset=newIndex206();reset.stats=s.stats;reset.audit211=s.audit211||null;reset.audit214=s.audit214||null;reset.audit247=s.audit247||null;reset.audit249Sent=s.audit249Sent||null;reset.cycles=s.cycles;reset.priorStats=s.priorStats;reset.priorStats207=s.priorStats207;reset.lastEntrySeq=s.lastEntrySeq||0;reset.lastCloseSeq=s.lastCloseSeq||0;cancel206(s);reset.error='Janela recente não cobre o intervalo; reindexando.';await save206(storage,reset);return reset;
+  const reset=newIndex206();reset.stats=s.stats;reset.audit211=s.audit211||null;reset.audit214=s.audit214||null;reset.audit247=s.audit247||null;reset.audit249Sent=s.audit249Sent||null;reset.observation250=s.observation250||null;reset.cycles=s.cycles;reset.priorStats=s.priorStats;reset.priorStats207=s.priorStats207;reset.lastEntrySeq=s.lastEntrySeq||0;reset.lastCloseSeq=s.lastCloseSeq||0;cancel206(s);reset.error='Janela recente não cobre o intervalo; reindexando.';await save206(storage,reset);return reset;
  }
  for(let i=0;i<rows.length;i++){if(breakBefore&&i===0)cancel206(s);else settle206(s,rows[i],session);observe206(s,rows[i],breakBefore&&i===0);}
  if(rows.length){if(analyze){s.forecast=forecast214(s);}await save206(storage,s);}

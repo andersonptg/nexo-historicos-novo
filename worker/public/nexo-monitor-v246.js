@@ -1,5 +1,6 @@
 import {color240,headKey240,fresh240,validHead240,local240} from './nexo-monitor-core-v241.js?v=241';
 import {createSlot246} from './nexo-next-slot-v246.js?v=246';
+import {projectContext250,referenceContext250} from './nexo-context-v250.js?v=250';
 import {projectCores249} from './nexo-cores-v249.js?v=249';
 import {reference246,distribution246} from './nexo-reference-v246.js?v=246';
 const el=id=>document.getElementById(id),panel=el('nx240'),history=el('n67-history');
@@ -38,6 +39,7 @@ if(panel&&history){
  }
  function observed(k){return k?.n?pct(k.hit,k.n):'—';}
  const chartColors=el('nx243-colors'),chartNumbers=el('nx243-numbers');
+ const isContext250=d=>typeof d?.method==='string'&&d.method.startsWith('Contexto V250');
  const fmtP=p=>Number.isFinite(p)?pct(p,1):'—';
  const colorPct=p=>Number.isFinite(p)?(p*100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%':'—';
  function clearChart(){
@@ -56,7 +58,7 @@ if(panel&&history){
   const colors=a.map((p,i)=>{const box=document.createElement('div'),name=document.createElement('span'),value=document.createElement('b'),track=document.createElement('span'),bar=document.createElement('i');box.className='nx243-color-row';box.dataset.color=String(i);box.dataset.selected=ref?.target===i?'1':'0';name.textContent=names[i];value.textContent=colorPct(p);track.className='nx243-track';bar.style.width=(p*100)+'%';track.append(bar);box.append(name,value,track);return box;});
   const nums=ps.map((p,i)=>{const box=document.createElement('div'),val=document.createElement('small'),track=document.createElement('span'),bar=document.createElement('i'),name=document.createElement('b');box.className='nx243-number-col';box.dataset.color=String(color240(i));box.dataset.selected=ref?.number===i?'1':'0';val.textContent=fmtP(p);name.textContent=String(i);track.className='nx243-num-track';bar.style.height=(p/max*100)+'%';track.append(bar);box.append(val,track,name);return box;});
   chartColors.replaceChildren(...colors);chartNumbers.replaceChildren(...nums);chartColors.dataset.stale='0';chartNumbers.dataset.stale='0';
-  put('chart-caption',(d.baseline?'Frequência geral de treino':'Estimativa do modelo')+' · '+d.method+(ref?.validated?' · evidência histórica validada':' · sem vantagem validada')+' · escala das pedras 0–'+fmtP(max));
+  put('chart-caption',(d.baseline?'Frequência geral de treino':isContext250(d)?'Frequência contextual ajustada':'Estimativa do modelo')+' · '+d.method+(ref?.validated?' · evidência histórica validada':' · sem vantagem validada')+' · escala das pedras 0–'+fmtP(max));
  }
  function spotlight(r,ref){
   const valid=!!distribution246(r.learner243?.distribution),k=ref?.number??null,lead=el('nx244-leader'),tile=el('nx244-leader-stone');
@@ -89,9 +91,9 @@ if(panel&&history){
  function render(r){
   const original=r,whiteRef=reference246(original,mode);
   const whiteMode=mode==='white'||(mode==='auto'&&whiteRef?.target===2);
-  const model=original.cores249,projected=projectCores249(original);
+  const model=original.cores249,context=original.context250||{state:'sem-contexto',rows:0,evidence:[]},contextView=!whiteMode&&Object.prototype.hasOwnProperty.call(original,'context250')&&!model?.ready,projected=contextView?projectContext250(original):projectCores249(original);
   if(!whiteMode)r=projected||{...original,learner243:null};
-  const learn=r.learner243,w=r.white,d=learn?.distribution,ref=whiteMode?whiteRef:reference246(r,'color'),v=ref?.model;
+  const learn=r.learner243,w=r.white,d=learn?.distribution,ref=whiteMode?whiteRef:contextView?referenceContext250(original):reference246(r,'color'),v=ref?.model;
   tape(ref?.sequence?.length?ref.sequence:r.tail||[]);target(ref);
   slot.update(r.head,ref);chart(d,ref);spotlight(r,ref);panel.dataset.state='ready';
   put('status','Atualizado · '+time(local240(r.head.minute_epoch).minute)+' · #'+r.head.seq);
@@ -101,12 +103,12 @@ if(panel&&history){
   put('direct',colorPct(ref?.estimate));put('horizon-label','Acerto no teste reservado');put('total',observed(v?.test));
   put('number',ref?.number!==null&&ref?.number!==undefined?String(ref.number)+' · '+colorPct(ref.numberEstimate):'—');
   put('number-method',ref?.number!==null&&ref?.number!==undefined?(ref.numberValidated?'Evidência histórica, não garantia':'Da mesma cor · sem vantagem validada'):'Sem líder numérico único');
-  put('sample',v?fmt(v.test?.n||0)+' ocorrências no critério · '+learn.methods+' métodos · '+learn.trainingDays+' dias de treino / '+learn.testDays+' de teste':ref?.window?'Janela histórica independente da próxima rodada':'Aguardando histórico suficiente para treino e teste');
-  put('validation',!whiteMode?(model?.ready?'V249 · evidência histórica e ao vivo; não é garantia':model?.historicalEligible?'V249 · validação ao vivo ('+(model.prospective?.color?.n||0)+'/100 mínimos) · sem envio':'V249 · sem vantagem validada · sem envio'):ref?.window?'Observação de branco em até 3 casas; não é certeza.':v?.prospectiveBlocked?'Método suspenso · desempenho ao vivo abaixo da referência':ref?.validated?'Vantagem retrospectiva · não é garantia':'Sem vantagem validada · referência descritiva');
+  put('sample',contextView?(fmt(context.rows)+' transições observadas · '+context.evidence.length+' famílias · '+context.evidence.map(x=>x.method+' ('+fmt(x.support)+')').join(' | ')):v?fmt(v.test?.n||0)+' ocorrências no critério · '+learn.methods+' métodos · '+learn.trainingDays+' dias de treino / '+learn.testDays+' de teste':ref?.window?'Janela histórica independente da próxima rodada':'Aguardando histórico suficiente para treino e teste');
+  put('validation',!whiteMode?(model?.ready?'Modelo validado · evidência histórica e ao vivo; não é garantia':contextView?(context.state==='sem-lider-claro'?'V250 · diferença pequena, sem líder claro':context.state==='sem-contexto'?'V250 · sem contexto suficiente':'V250 · frequência contextual, sem vantagem validada'):model?.historicalEligible?'Validação ao vivo ('+(model.prospective?.color?.n||0)+'/100 mínimos) · sem envio':'Sem vantagem validada'):ref?.window?'Observação de branco em até 3 casas; não é certeza.':v?.prospectiveBlocked?'Método suspenso · desempenho ao vivo abaixo da referência':ref?.validated?'Vantagem retrospectiva · não é garantia':'Sem vantagem validada · referência descritiva');
   const week=w.weekly,prior=week.sameDay,current=week.current.at(-1);
   put('weekly','Branco · '+time(local240(r.head.minute_epoch).minute)+' · semana anterior: '+(prior?prior.exact+' branco(s) / '+prior.recorded+' pedras':'sem dados')+' · hoje: '+(current?.exact??0)+' branco(s) / '+(current?.recorded??0)+' pedras');
   put('weekly-detail','Mesmo dia da semana: '+week.exactDays+'/'+week.comparableDays+' datas com branco no minuto exato. Margem ±1 min · '+week.repeatPairs+' pares de datas repetidas.');
-  const a=whiteMode?r.audit246:(original.audit249?{...original.audit249,color:original.audit249.allColor,number:original.audit249.allNumber}:null),prev=a?.last,priorAudit=original.audit243,byMethod=a?.methods?.[r.learner243?.color?.methodId];
+  const a=whiteMode?r.audit246:contextView?original.auditContext250:(original.audit249?{...original.audit249,color:original.audit249.allColor,number:original.audit249.allNumber}:null),prev=a?.last,priorAudit=original.audit243,byMethod=a?.methods?.[r.learner243?.color?.methodId];
   const metric=k=>k?.n?fmt(k.hit)+'/'+fmt(k.n)+' ('+observed(k)+')':'—';
   put('audit','Conferência ao vivo · cor '+metric(a?.color)+' · número da cor '+metric(a?.number));
   el('nx246-audit-prior').textContent='Conferências V243 preservadas · cor '+metric(priorAudit?.color)+' · número geral (não restrito à cor) '+metric(priorAudit?.number)+' · branco '+metric(priorAudit?.white)+(byMethod?' · Método atual: cor '+metric(byMethod.color)+' · número '+metric(byMethod.number):'');

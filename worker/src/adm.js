@@ -1021,12 +1021,12 @@ async function fireEvent(env,settings,strategy,r,type,step,deadlineAtMs=0,global
   }
   if(adaptive&&strategy.stat206Forecast.cores249===true){
    const f=strategy.stat206Forecast;
-   evt.panel249=true;
+   evt.panel249=true;evt.panel250Observation=f.descriptive250===true;
    delete evt.panel247Edit;delete evt.panel245Notice;delete evt.historyBarV101;
    delete evt.afterPattern;delete evt.stoneAfter;delete evt.registration;delete evt.historyLink168;
    if(['entry_red','entry_black'].includes(type)){
     const base=!globalSaved&&type==='entry_red'?message.replace('VERMELHO 🔴','LARANJA 🟠'):message;
-    evt.message=formatMessage(base,r,strategy,0);evt.media={type:'text',assetId:''};
+    evt.message=f.descriptive250?'🎰 BLITZ PRO VIP 🎰\n\nANÁLISE AO VIVO: '+(f.target==='red'?'LARANJA 🟠':'PRETO ⚫')+'\nEstimativa sem vantagem validada':formatMessage(base,r,strategy,0);evt.media={type:'text',assetId:''};
     evt.panel249Estimate=estimateText249(f);evt.hideMainEntryV102=false;
    }else if(['gale1','gale2'].includes(type)){
     evt.panel249Gale=galeText249(f);evt.panel249Estimate=estimateText249(f);
@@ -1556,7 +1556,9 @@ export async function routeAdmin(req,env,url,coordStorage206=null){
   if(!b||!['on','off','rebuild','configure'].includes(b.action)||b.confirm!==true)return err('Confirme a ação.',400);
   if(b.action==='configure'){
    if(!validOptions207(b.options))return err('Opções inválidas: Gale 0–2 e campos de exibição.',400);
-   const next={...st,stat207Options:options207({stat207Options:b.options}),stat247NumberConfigured:true,updatedAt:now()};
+   if(b.stat250Mode!==undefined&&!['validado','acompanhamento'].includes(b.stat250Mode))return err('Modo inválido.',400);
+   if(b.stat250Mode==='acompanhamento'&&b.confirmObservation!==true)return err('Confirme o acompanhamento de estimativas não validadas.',400);
+   const next={...st,stat207Options:options207({stat207Options:b.options}),stat247NumberConfigured:true,...(b.stat250Mode?{stat250Mode:b.stat250Mode}:{}),updatedAt:now()};
    await putDoc(env,K.settings,next);
    // An open cycle has its own immutable options snapshot.
    return json({ok:true,...status206(index,next,true)});
@@ -1568,7 +1570,7 @@ export async function routeAdmin(req,env,url,coordStorage206=null){
   if(b.action==='rebuild'){
    if(mode206(st)==='stat')return err('Desligue o motor estatístico para reconstruir o índice.',409);
    if(index)cancel206(index);
-   const next=newIndex206();if(index){next.stats=index.stats;next.audit211=index.audit211||null;next.audit214=index.audit214||null;next.audit247=index.audit247||null;next.audit249Sent=index.audit249Sent||null;next.cycles=index.cycles;next.priorStats=index.priorStats;next.priorStats207=index.priorStats207;next.lastEntrySeq=index.lastEntrySeq||0;next.lastCloseSeq=index.lastCloseSeq||0;}await save206(coordStorage206,next);
+   const next=newIndex206();if(index){next.stats=index.stats;next.audit211=index.audit211||null;next.audit214=index.audit214||null;next.audit247=index.audit247||null;next.audit249Sent=index.audit249Sent||null;next.observation250=index.observation250||null;next.cycles=index.cycles;next.priorStats=index.priorStats;next.priorStats207=index.priorStats207;next.lastEntrySeq=index.lastEntrySeq||0;next.lastCloseSeq=index.lastCloseSeq||0;}await save206(coordStorage206,next);
    return json({ok:true,...status206(next,st,true)});
   }
   if(mode206(st)==='stat')return json({ok:true,...status206(index,st,true)});
