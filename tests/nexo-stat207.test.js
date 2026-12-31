@@ -141,7 +141,7 @@ test('V248 dashboard and Telegram delivery: separate Gale and terminal edits',as
    if(target===1){for(let i=1;i<=7;i++){const tmp=numbers[i];numbers[i]=numbers[i+7];numbers[i+7]=tmp;}}
    const colors=[numbers.slice(1,8).reduce((a,b)=>a+b,0),numbers.slice(8).reduce((a,b)=>a+b,0),numbers[0]];
    docs.set('nexo-v241-monitor/latest.json',{version:241,modelVersion:243,result:{head:{...r,game:'blitz-double'},learner243:{color:{target,sequence:[n],estimate:colors[target],method:'fixture do painel',validated:false,test:{n:200,hit:92,days:9}},distribution:{numbers,colors,support:1000}}}});
-   assert.equal(await stat206Job(env,st,{id:'blitz-double'},[r],Date.now()+10000,null),true);}
+   assert.equal(await stat206Job(env,st,{id:'blitz-double'},[r],Date.now()+10000,null,false,248),true);}
   await go(0);await go(12);await go(4);
   const events=[...docs.entries()].filter(([k])=>k.startsWith('nexo-v3/events/')).map(([,v])=>v);
   assert.deepEqual(events.map(e=>e.type),['entry_red','gale1','red']);assert.ok(events.every(e=>e.stat207));

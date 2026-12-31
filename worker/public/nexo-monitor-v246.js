@@ -1,5 +1,6 @@
 import {color240,headKey240,fresh240,validHead240,local240} from './nexo-monitor-core-v241.js?v=241';
 import {createSlot246} from './nexo-next-slot-v246.js?v=246';
+import {projectCores249} from './nexo-cores-v249.js?v=249';
 import {reference246,distribution246} from './nexo-reference-v246.js?v=246';
 const el=id=>document.getElementById(id),panel=el('nx240'),history=el('n67-history');
 if(panel&&history){
@@ -86,7 +87,11 @@ if(panel&&history){
   el('nx244-spotlight').dataset.stale=valid?'0':'1';
  }
  function render(r){
-  const learn=r.learner243,w=r.white,d=learn?.distribution,ref=reference246(r,mode),v=ref?.model;
+  const original=r,whiteRef=reference246(original,mode);
+  const whiteMode=mode==='white'||(mode==='auto'&&whiteRef?.target===2);
+  const model=original.cores249,projected=projectCores249(original);
+  if(!whiteMode)r=projected||{...original,learner243:null};
+  const learn=r.learner243,w=r.white,d=learn?.distribution,ref=whiteMode?whiteRef:reference246(r,'color'),v=ref?.model;
   tape(ref?.sequence?.length?ref.sequence:r.tail||[]);target(ref);
   slot.update(r.head,ref);chart(d,ref);spotlight(r,ref);panel.dataset.state='ready';
   put('status','Atualizado · '+time(local240(r.head.minute_epoch).minute)+' · #'+r.head.seq);
@@ -97,17 +102,17 @@ if(panel&&history){
   put('number',ref?.number!==null&&ref?.number!==undefined?String(ref.number)+' · '+colorPct(ref.numberEstimate):'—');
   put('number-method',ref?.number!==null&&ref?.number!==undefined?(ref.numberValidated?'Evidência histórica, não garantia':'Da mesma cor · sem vantagem validada'):'Sem líder numérico único');
   put('sample',v?fmt(v.test?.n||0)+' ocorrências no critério · '+learn.methods+' métodos · '+learn.trainingDays+' dias de treino / '+learn.testDays+' de teste':ref?.window?'Janela histórica independente da próxima rodada':'Aguardando histórico suficiente para treino e teste');
-  put('validation',ref?.window?'Observação de branco em até 3 casas; não é certeza.':v?.prospectiveBlocked?'Método suspenso · desempenho ao vivo abaixo da referência':ref?.validated?'Vantagem retrospectiva · não é garantia':'Sem vantagem validada · referência descritiva');
+  put('validation',!whiteMode?(model?.ready?'V249 · evidência histórica e ao vivo; não é garantia':model?.historicalEligible?'V249 · validação ao vivo ('+(model.prospective?.color?.n||0)+'/100 mínimos) · sem envio':'V249 · sem vantagem validada · sem envio'):ref?.window?'Observação de branco em até 3 casas; não é certeza.':v?.prospectiveBlocked?'Método suspenso · desempenho ao vivo abaixo da referência':ref?.validated?'Vantagem retrospectiva · não é garantia':'Sem vantagem validada · referência descritiva');
   const week=w.weekly,prior=week.sameDay,current=week.current.at(-1);
   put('weekly','Branco · '+time(local240(r.head.minute_epoch).minute)+' · semana anterior: '+(prior?prior.exact+' branco(s) / '+prior.recorded+' pedras':'sem dados')+' · hoje: '+(current?.exact??0)+' branco(s) / '+(current?.recorded??0)+' pedras');
   put('weekly-detail','Mesmo dia da semana: '+week.exactDays+'/'+week.comparableDays+' datas com branco no minuto exato. Margem ±1 min · '+week.repeatPairs+' pares de datas repetidas.');
-  const a=r.audit246,prev=a?.last,priorAudit=r.audit243,byMethod=a?.methods?.[r.learner243?.color?.methodId];
+  const a=whiteMode?r.audit246:(original.audit249?{...original.audit249,color:original.audit249.allColor,number:original.audit249.allNumber}:null),prev=a?.last,priorAudit=original.audit243,byMethod=a?.methods?.[r.learner243?.color?.methodId];
   const metric=k=>k?.n?fmt(k.hit)+'/'+fmt(k.n)+' ('+observed(k)+')':'—';
   put('audit','Conferência ao vivo · cor '+metric(a?.color)+' · número da cor '+metric(a?.number));
   el('nx246-audit-prior').textContent='Conferências V243 preservadas · cor '+metric(priorAudit?.color)+' · número geral (não restrito à cor) '+metric(priorAudit?.number)+' · branco '+metric(priorAudit?.white)+(byMethod?' · Método atual: cor '+metric(byMethod.color)+' · número '+metric(byMethod.number):'');
-  put('audit-recent',a?.recent?.length?a.recent.slice(-8).reverse().map(x=>'#'+x.source+' → '+x.actual+' · cor '+names[x.expectedColor]+(x.color?' ✓':' ×')+' · número da cor '+(x.expectedNumber===null?'—':x.expectedNumber+(x.number?' ✓':' ×'))+(x.method?' · '+x.method:'')).join('\n'):'Aguardando conferências da referência unificada V246.');
-  if(prev){mark('Rodada conferida','done');put('marker-info','Cores · saiu '+prev.actual+' · cor '+names[prev.expectedColor]+(prev.color?' ✓':' ×')+' · número '+(prev.expectedNumber===null?'—':prev.expectedNumber+(prev.number?' ✓':' ×')));}
-  else{mark('Nova análise','idle');put('marker-info','Aguardando primeira conferência V246.');}
+  put('audit-recent',a?.recent?.length?a.recent.slice(-8).reverse().map(x=>'#'+x.source+' → '+x.actual+' · cor '+(names[x.expectedColor]||'—')+(x.color?' ✓':' ×')+' · número da cor '+(x.expectedNumber===null?'—':x.expectedNumber+(x.number?' ✓':' ×'))+(x.method?' · '+x.method:'')).join('\n'):whiteMode?'Aguardando conferências da referência V246.':'Aguardando conferências V249.');
+  if(prev){mark('Rodada conferida','done');put('marker-info','Cores · saiu '+prev.actual+' · cor '+(names[prev.expectedColor]||'—')+(prev.color?' ✓':' ×')+' · número '+(prev.expectedNumber===null?'—':prev.expectedNumber+(prev.number?' ✓':' ×')));}
+  else{mark('Nova análise','idle');put('marker-info',whiteMode?'Aguardando primeira conferência V246.':'Aguardando primeira conferência V249.');}
 
  }
  function receive(r){last=r;render(r);}
@@ -118,7 +123,7 @@ if(panel&&history){
    const res=await fetch('/api/monitor-v241',{cache:'no-store',signal:ac.signal});
    const data=res.ok?await res.json():null,r=data?.result;
    if(!active||generation!==pass||headKey240(head)!==key)return;
-   if(data?.version===241&&data.modelVersion===243&&data.boundaryVersion===244&&r?.boundary244&&r?.white&&r.tracking&&headKey240(r.head)===key&&fresh(head)){attempt=0;receive(r);return;}
+   if(data?.version===241&&data.modelVersion===243&&data.boundaryVersion===244&&data.coresVersion===249&&r?.boundary244&&r?.white&&r.tracking&&headKey240(r.head)===key&&fresh(head)){attempt=0;receive(r);return;}
    state(last?'Atualizando · aguardando referência atual':'Preparando índice no servidor');
   }catch{if(generation===pass)state(last?'Sincronizando · aguardando referência atual':'Sincronizando com o servidor');}
   finally{clearTimeout(timeout);if(abort===ac)abort=null;}

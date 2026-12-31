@@ -20,9 +20,9 @@ function mount(){
  <div class="nx206-grid"><div class="nx206-card"><small>Pedras verificadas</small><b id="nx206-rows">—</b></div><div class="nx206-card"><small>Dias indexados</small><b id="nx206-days">—</b></div><div class="nx206-card"><small>Transições válidas</small><b id="nx206-transitions">—</b></div></div>
  <div class="nx206-section"><h3>Configuração dos sinais</h3>
  <div class="nx207-fields"><label>Quantidade de Gale<select id="nx206-maxGale"><option value="0">Sem Gale</option><option value="1">Até Gale 1</option><option value="2">Até Gale 2</option></select></label></div>
- <p class="nx206-sub">Fonte única: análise do histórico (V248). Cada Gale tem um balão próprio, e a entrada é editada no encerramento. O limite permanece fixo.</p>
- <div class="nx207-toggles">${Object.entries(toggles).map(([k,v])=>`<label class="nx207-toggle"><input id="nx206-${k}" type="checkbox"><span>${v}</span></label>`).join('')}</div>
- <p class="nx206-sub">Os controles opcionais respeitam as configurações globais existentes. Alterações valem para a próxima entrada; o ciclo aberto conserva suas opções.</p>
+ <p class="nx206-sub">Fonte única: análise V249 do histórico. Sem evidência histórica e ao vivo, não envia. Estimativas e Gales temporários; resultado e sticker separados. A entrada não é editada.</p>
+ <div class="nx207-toggles" style="display:none">${Object.entries(toggles).map(([k,v])=>`<label class="nx207-toggle"><input id="nx206-${k}" type="checkbox"><span>${v}</span></label>`).join('')}</div>
+ <p class="nx206-sub">V249 envia porcentagens temporárias e mantém somente entrada, resultado final e mídia configurada. As opções antigas ficam preservadas para os ciclos anteriores. O limite de Gale vale a partir do próximo ciclo.</p>
  <button id="nx206-save-options" type="button" disabled>Salvar opções de envio</button></div>
  <div class="nx206-section"><h3>Reconhecimento em tempo real</h3><p class="nx206-sub" id="nx206-criteria">Verificando evidência histórica…</p><div id="nx206-methods" class="nx207-methods"></div><p id="nx206-cycle" class="nx206-msg">Nenhum ciclo em andamento.</p><p id="nx206-signal" class="nx206-msg"></p></div>
  <div class="nx206-section"><h3>Melhor formação analisada</h3><div class="nx206-seq" id="nx206-seq">—</div><p class="nx206-sub" id="nx206-matches">Aguardando dados do histórico.</p>
@@ -49,7 +49,7 @@ function display(j){
  for(const k of ['rows','days','transitions'])el(k).textContent=format(j[k]);
  for(const k of ['predictions','exact','miss'])el(k).textContent=format(j.stats?.[k]);
  const total=(j.stats?.exact||0)+(j.stats?.miss||0);
- el('accuracy').textContent=(total?'Acerto exato: '+(100*j.stats.exact/total).toFixed(2).replace('.',',')+'% · ':'')+'Não resolvidas: '+format(j.stats?.unresolved);
+ el('accuracy').textContent=(total?'Acerto de cor na primeira rodada: '+(100*j.stats.exact/total).toFixed(2).replace('.',',')+'% · ':'')+'Não resolvidas: '+format(j.stats?.unresolved);
  el('range').textContent='Histórico: '+date(j.firstAt)+' – '+date(j.lastAt)+' · '+format(j.excluded)+' registros sem ordem válida excluídos · '+format(j.breaks)+' quebras.';
  const f=j.forecast;el('seq').replaceChildren();
  if(f?.sequence?.length)for(const n of f.sequence){const stone=document.createElement('span');stone.className='nx206-stone';if(typeof n==='number'){stone.dataset.color=colorOf(n);stone.textContent=n;}else if(n==='…'){stone.textContent='…';}else{stone.dataset.color=n;stone.textContent='●';stone.setAttribute('aria-label',names[n]||'Cor');}el('seq').append(stone);}
@@ -64,9 +64,9 @@ function display(j){
  }
  const cycle=j.activeCycle;el('cycle').textContent=cycle?'CICLO ATIVO · '+(names[cycle.target]||'')+' · '+(cycle.step?'Gale '+cycle.step:'Entrada')+' / até '+cycle.maxGale:'Nenhum ciclo em andamento.';
  el('signal').textContent=(j.signalStatus||'Aguardando nova rodada.')+(j.groupCycles245?' · Grupos: '+format(j.groupCycles245.groups)+' · '+format(j.groupCycles245.open)+' com ciclo aberto'+(j.groupCycles245.review?' · '+format(j.groupCycles245.review)+' aguardando revisão do resultado no Telegram.':''):'');
- const a247=j.audit247;const cs=j.cycles||{};el('cycles').textContent='Ciclos acumulados: '+format(cs.win)+' WIN · '+format(cs.white)+' BRANCO · '+format(cs.red)+' RED · G1 '+format(cs.gale1)+' · G2 '+format(cs.gale2)+' · '+format(cs.cancelled)+' cancelados.'+(a247?' · V247+ (cada casa): cor '+format(a247.color?.hit)+'/'+format(a247.color?.n)+' · número '+format(a247.number?.hit)+'/'+format(a247.number?.n):'');
+ const a247=j.audit247;const cs=j.cycles||{};el('cycles').textContent='Ciclos acumulados: '+format(cs.win)+' WIN · '+format(cs.white)+' BRANCO · '+format(cs.red)+' RED · G1 '+format(cs.gale1)+' · G2 '+format(cs.gale2)+' · '+format(cs.cancelled)+' cancelados.'+(a247?' · V247+ (cada casa): cor '+format(a247.color?.hit)+'/'+format(a247.color?.n)+' · número '+format(a247.number?.hit)+'/'+format(a247.number?.n):'')+(j.audit249Sent?.steps?' · V249: '+j.audit249Sent.steps.map((s,i)=>(i?'G'+i:'G0')+' cor '+format(s.colorHit)+'/'+format(s.n)+' · branco '+format(s.white)+' · número '+format(s.numberHit)+'/'+format(s.numberN)).join(' | '):'');
  el('prior').textContent=[j.priorStats?'V206: '+format(j.priorStats.predictions)+' estimativas':null,j.priorStats207?'V207: '+format(j.priorStats207.predictions)+' estimativas':null].filter(Boolean).join(' · ');
- const rules=j.criteria;el('criteria').textContent=j.patternVersion===245?'Análise única do painel · reavaliação em cada Gale · nenhuma entrada duplicada.':rules?'Todos os tamanhos a partir de 2 · '+format(rules.minMatches)+' exemplos de aprendizado · '+format(rules.minDays)+' dias concordantes · '+format(rules.minValidation||0)+' exemplos de teste separados.':'Verificando evidência histórica…';
+ const rules=j.criteria;el('criteria').textContent=j.patternVersion===245?'V249: treino, calibração e teste cronológico · validação prospectiva · reavaliação em cada Gale.':rules?'Todos os tamanhos a partir de 2 · '+format(rules.minMatches)+' exemplos de aprendizado · '+format(rules.minDays)+' dias concordantes · '+format(rules.minValidation||0)+' exemplos de teste separados.':'Verificando evidência histórica…';
 
  for(const c of Object.keys(names)){const r=f?.colors?.find(x=>x.color===c);const pct=r?.estimated??r?.percentage;el('p-'+c).textContent=pct!=null?pct.toFixed(2).replace('.',',')+'% estimado'+(f?.policy==='panel-v245'?'':r.percentage!=null?' · observado '+r.percentage.toFixed(1).replace('.',',')+'% ('+format(r.count)+')':' · referência geral'):'—';el('bar-'+c).style.width=(pct??0)+'%';}
  const v=f?.validation,a=j.audit214;

@@ -37,7 +37,7 @@ async function simulation(fn,{failSend=false,failDelete=false,maxGale=2,groups=[
  async function go(seq,n,target=0){
   const r=row(seq,n);docs.set(key,{items:[r,...(docs.get(key)?.items||[])]});
   docs.set('nexo-v241-monitor/latest.json',snapshot(r,target));
-  await stat206Job(env,storage,{id:'blitz-double'},[r],Date.now()+10000,null);
+  await stat206Job(env,storage,{id:'blitz-double'},[r],Date.now()+10000,null,false,248);
  }
  try{await fn({go,calls,docs,storage,groups});}finally{globalThis.fetch=old;}
 }
